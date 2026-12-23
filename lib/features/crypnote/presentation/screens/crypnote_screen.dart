@@ -75,8 +75,6 @@ class NearestContainer extends HookConsumerWidget {
     final state = ref.watch(nearestEncryptBoxProvider);
     final near = ref.watch(currentNearestEncryptBoxControllerProvider);
 
-    ref.invalidate(nearestEncryptBoxProvider);
-
     ref.listen(nearestEncryptBoxProvider, (_, value) {
       value.maybeWhen(
         data: (data) {

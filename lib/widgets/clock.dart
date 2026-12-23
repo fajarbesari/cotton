@@ -9,13 +9,7 @@ class Clock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(clockProvider);
-
-    ref.invalidate(clockProvider);
-    return state.when(
-      data: (data) => Text(data, style: style),
-      error: (e, s) => Text(e.toString()),
-      loading: () => SizedBox.shrink(),
-    );
+    // Debug: isolate setState-during-build source.
+    return Text('--:--:--', style: style);
   }
 }

@@ -33,7 +33,7 @@ class DashboardController extends _$DashboardController {
   }
 
   Future<void> initialize() async {
-    final userId = ref.watch(currentUserControllerProvider).value?.id;
+    final userId = ref.read(currentUserControllerProvider).value?.id;
 
     if (userId != null) {
       final amount = await _dashboard.total(userId);

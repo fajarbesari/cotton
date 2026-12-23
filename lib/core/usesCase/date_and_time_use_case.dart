@@ -2,11 +2,12 @@ import 'package:crypnote/core/utils/extensions_date_time.dart';
 
 class DateAndTimeUseCase {
   Stream<String> clock() async* {
-    DateTime now = DateTime.now();
-    final time = Stream<int>.periodic(Duration(seconds: 1), (t) => t);
+    // Defer first emit to avoid provider state updates during widget build.
+    await Future<void>.delayed(Duration.zero);
+    yield DateTime.now().formattedTime;
     // ignore: unused_local_variable
-    await for (var tim in time) {
-      yield now.formattedTime;
+    await for (final _ in Stream<int>.periodic(const Duration(seconds: 1))) {
+      yield DateTime.now().formattedTime;
     }
   }
 

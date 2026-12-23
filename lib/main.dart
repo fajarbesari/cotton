@@ -2,6 +2,7 @@ import 'package:crypnote/core/controllers/current_language_controller.dart';
 import 'package:crypnote/core/router/router_provider.dart';
 import 'package:crypnote/features/crypnote/providers/current_localization_controller.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'features/profile/providers/current_theme_controller.dart';
 import 'core/locator_service.dart';
@@ -48,10 +49,14 @@ class _EigerInitialization extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(currentLanguageControllerProvider.notifier).initialize();
+    useEffect(() {
+      Future.microtask(
+        () => ref.read(currentLanguageControllerProvider.notifier).initialize(),
+      );
+      FlutterNativeSplash.remove();
+      return null;
+    }, const []);
 
-    // whenever your initialization is completed, remove the splash screen:
-    FlutterNativeSplash.remove();
     return child;
   }
 }
