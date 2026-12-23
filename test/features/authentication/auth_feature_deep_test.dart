@@ -106,6 +106,13 @@ class _ThrowingDeleteSecureStorage extends FakeSecureStorage {
   }
 }
 
+class _FailingSendPreferences extends FakePreferences {
+  @override
+  Future<bool> send(String key, String value) async {
+    return false;
+  }
+}
+
 void main() {
   group('RegisterModel (login/register feature)', () {
     late RegisterModel model;
@@ -242,6 +249,29 @@ void main() {
       userRepo.users.add(User(id: 10, login: Login(username: 'alice01', password: hashed), firstname: 'alice01'));
 
       await expectLater(() => auth.authentication(wrong), throwsA(isA<CrypnoteException>()));
+    });
+
+    test('negative: authentication rolls back partial session on persist failure', () async {
+      await locator.reset();
+      userRepo = FakeUserRepository();
+      final failingPrefs = _FailingSendPreferences();
+      secure = FakeSecureStorage();
+      locator.registerSingleton<UserRepository>(userRepo);
+      locator.registerSingleton<Preferences>(failingPrefs);
+      locator.registerSingleton<SecureStorage>(secure);
+
+      final auth = AuthModel();
+      const login = Login(username: 'alice01', password: 'password123');
+      final hashed = (await Tokenize.create('password123')).encoded;
+      final user = User(id: 10, login: Login(username: 'alice01', password: hashed), firstname: 'alice01');
+      userRepo.users.add(user);
+
+      await expectLater(() => auth.authentication(login), throwsA(isA<AuthException>()));
+
+      // rollback should clear any partially written secure session keys
+      expect(secure.store.containsKey('PASSWORD_SECURE_KEY'), isFalse);
+      expect(secure.store.containsKey(hashed), isFalse);
+      expect(failingPrefs.store.containsKey('TOKEN_SECURE_KEY'), isFalse);
     });
 
     test('migration: legacy-mid hash authenticates and upgrades to v2', () async {
