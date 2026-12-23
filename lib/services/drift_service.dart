@@ -1,9 +1,9 @@
-import 'package:drift/drift.dart';
+﻿import 'package:drift/drift.dart';
 
-// part 'drift_service.g.dart';
+// NOTE: Drift schema is scaffolded but not wired into the app runtime yet.
+// The active runtime database is SqfliteService.
 
-@DataClassName('User')
-class User extends Table {
+class Users extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get login => text()();
   TextColumn get firstname => text().nullable()();
@@ -11,8 +11,7 @@ class User extends Table {
   TextColumn get pin => text().nullable()();
 }
 
-@DataClassName('EncryptBox')
-class EncryptBox extends Table {
+class EncryptBoxes extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get userId => integer()();
   TextColumn get cipherText => text().nullable()();
@@ -20,6 +19,3 @@ class EncryptBox extends Table {
   TextColumn get nonce => text().nullable()();
   TextColumn get secretKey => text().nullable()();
 }
-
-// @DriftDatabase(tables: [User, EncryptBox])
-// class DriftService extends _$DriftService {}

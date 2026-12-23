@@ -1,13 +1,12 @@
+import 'dart:convert';
+
 import '../core/exceptions/crypnote_exception.dart';
-import 'sqflite_service.dart';
-import '../features/authentication/domain/entities/user.dart';
 import '../core/locator_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class SecureStorage {
   final FlutterSecureStorage _flutterSecureStorage =
       locator<FlutterSecureStorage>();
-  final SqfliteService _databaseHelper = locator<SqfliteService>();
 
   // save value with username key
   Future<bool> save(String key, String value) async {
@@ -27,41 +26,21 @@ class SecureStorage {
     }
   }
 
-  // query based on the password hash
+  /// Reads a stored user payload by the password hash key.
+  /// Returns the decoded user map previously saved during registration/login bootstrap.
   Future<Map<String, dynamic>> query(String passwordHash) async {
-    try {
-      // get user from db with firstname
-      final users = await _databaseHelper.take(
-        SqfliteService.databaseUserTableName,
-        // where: "json_extract(loginModel, '\$.password') = ?",
-        // whereArgs: [passwordHash],
-        // limit: 1,
-      );
+    final userSecure = await _flutterSecureStorage.read(key: passwordHash);
 
-      final user = UserDbX.fromDbMap(
-        users.firstWhere(
-          (element) =>
-              UserDbX.fromDbMap(element).login.password == passwordHash,
-        ),
-      );
-
-      // read user on secure storage
-      final userSecure = await _flutterSecureStorage.read(key: passwordHash);
-
-      // if empty throw error
-      if (userSecure == null) {
-        throw CrypnoteException('could not found value key');
-      }
-
-      // if value doesn't contain firstname throw error
-      if (!userSecure.contains(user.login.password)) {
-        throw CrypnoteException('could not found user');
-      }
-
-      return user.toDbMap();
-    } catch (e) {
-      rethrow;
+    if (userSecure == null || userSecure.isEmpty) {
+      throw CrypnoteException('Could not find stored session for key');
     }
+
+    final decoded = jsonDecode(userSecure);
+    if (decoded is! Map<String, dynamic>) {
+      throw CrypnoteException('Stored session payload is invalid');
+    }
+
+    return decoded;
   }
 
   Future<bool> delete(String key) async {

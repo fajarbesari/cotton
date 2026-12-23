@@ -1,32 +1,35 @@
-import 'package:hive_flutter/hive_flutter.dart';
+﻿import 'package:hive_flutter/hive_flutter.dart';
 
 class HiveBoxService {
-  final String _appConfigBoxName = 'App_Config_Box';
+  static const String _appConfigBoxName = 'App_Config_Box';
 
-  Future<Box<String>> get box => Hive.openBox(_appConfigBoxName);
+  Future<Box<String>> get _box async => Hive.openBox<String>(_appConfigBoxName);
 
   Future<String?> read(String key) async {
     try {
-      return (await box).get(key);
-    } catch (e) {
+      final box = await _box;
+      return box.get(key);
+    } catch (_) {
       return null;
     }
   }
 
   Future<bool> insert(String key, String value) async {
     try {
-      (await box).put(key, value);
+      final box = await _box;
+      await box.put(key, value);
       return true;
-    } catch (e) {
+    } catch (_) {
       return false;
     }
   }
 
   Future<bool> delete(String key) async {
     try {
-      (await box).delete(key);
+      final box = await _box;
+      await box.delete(key);
       return true;
-    } catch (e) {
+    } catch (_) {
       return false;
     }
   }

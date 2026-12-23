@@ -1,38 +1,28 @@
-import '../../../../services/encryptor_service.dart';
-import '../../../../services/preferences.dart';
+﻿import 'package:cryptography/cryptography.dart';
+
 import '../../../../core/locator_service.dart';
-import 'package:cryptography/cryptography.dart';
+import '../../../../services/encryptor_service.dart';
 
 class CipherModel {
-  final _encryptorService = locator<EncryptorService>();
-  final _prefs = locator<Preferences>();
+  final EncryptorService _encryptorService = locator<EncryptorService>();
 
-  String get cipherKey => _encryptorService.cipherKey;
-  String get secretKeyKey => _encryptorService.secretKeyKey;
+  String get cipherKey => EncryptorService.cipherKey;
+  String get secretKeyKey => EncryptorService.secretKeyKey;
 
-  List<String> get names =>
-      _encryptorService.ciphers.map((e) => e.name).toList();
+  List<String> get names => _encryptorService.ciphers.map((e) => e.name).toList();
 
   Cipher get algorithm => _encryptorService.algorithm;
-
   SecretKey? get secretKey => _encryptorService.secretKey;
 
   Future<Cipher> changeAlgorithm(String name) async {
     final algorithm = CipherX.fromName(name);
-    // updating the cipher
-    _encryptorService.algorithm = algorithm;
-    // store to persistance
-    _prefs.send(cipherKey, name);
-
+    await _encryptorService.setAlgorithm(algorithm);
     return algorithm;
   }
 
   Future<SecretKey> genererateSecretKey() async {
-    final updateScretKey = await _encryptorService.secretKeyHelper
-        .createSecretKey();
-    final name = await updateScretKey.asString;
-    _prefs.send(secretKeyKey, name);
-    _encryptorService.secretKey = updateScretKey;
-    return updateScretKey;
+    final updatedSecretKey = await _encryptorService.secretKeyHelper.createSecretKey();
+    await _encryptorService.setSecretKey(updatedSecretKey);
+    return updatedSecretKey;
   }
 }

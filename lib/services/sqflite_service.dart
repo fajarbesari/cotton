@@ -1,63 +1,65 @@
-import 'package:flutter/foundation.dart';
+﻿import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart'
-    show databaseFactoryFfiWeb;
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart' show databaseFactoryFfiWeb;
 
 class SqfliteService {
-  static final int databaseVersion = 2;
-  static final String databaseCrypnoteTableName = 'encryptbox';
-  static final String databaseUserTableName = 'user';
+  static const int databaseVersion = 2;
+  static const String databaseCrypnoteTableName = 'encryptbox';
+  static const String databaseUserTableName = 'user';
 
-  // open the database by the path
+  Database? _db;
+
   Future<Database> initialize() async {
+    final existing = _db;
+    if (existing != null && existing.isOpen) return existing;
+
     DatabaseFactory dbFactory;
     if (kIsWeb) {
-      // Use the specialized web factory for persistent storage
       dbFactory = databaseFactoryFfiWeb;
     } else {
-      // Standard initialization for Mobile/Desktop
       sqfliteFfiInit();
       dbFactory = databaseFactoryFfi;
     }
 
-    // Set global factory for APIs like getDatabasesPath() that rely on it.
     databaseFactory = dbFactory;
-
     final path = join(await dbFactory.getDatabasesPath(), 'crypnote.db');
 
-    return await dbFactory.openDatabase(
+    _db = await dbFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
         version: databaseVersion,
         onCreate: (db, version) async {
-          await db.execute(
-            'CREATE TABLE $databaseUserTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, login TEXT NOT NULL, firstname TEXT, lastname TEXT , pin TEXT)',
-          );
-          await db.execute(
-            'CREATE TABLE $databaseCrypnoteTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, algorithm TEXT NOT NULL, userId INTEGER NOT NULL, codecrypt INTEGER NOT NULL, cipherText TEXT NOT NULL, nonce TEXT NOT NULL, mac TEXT NOT NULL, secretKey TEXT NOT NULL, latestDecryptionAt TEXT, scheduleAt TEXT , deletedAt TEXT, FOREIGN KEY(userId) REFERENCES user(id))',
-          );
+          await _createSchema(db);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          // Add migrations here as schema evolves.
+          if (oldVersion < 2) {
+            await _createSchema(db, safe: true);
+          }
         },
       ),
     );
+
+    return _db!;
   }
 
-  Future<Map<String, dynamic>> insert(
-    String databaseTableName,
-    Map<String, dynamic> value,
-  ) async {
-    try {
-      final db = await initialize();
+  Future<void> _createSchema(Database db, {bool safe = false}) async {
+    final prefix = safe ? 'CREATE TABLE IF NOT EXISTS' : 'CREATE TABLE';
+    await db.execute(
+      '$prefix $databaseUserTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, login TEXT NOT NULL, firstname TEXT, lastname TEXT , pin TEXT)',
+    );
+    await db.execute(
+      '$prefix $databaseCrypnoteTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, algorithm TEXT NOT NULL, userId INTEGER NOT NULL, codecrypt INTEGER NOT NULL, cipherText TEXT NOT NULL, nonce TEXT NOT NULL, mac TEXT NOT NULL, secretKey TEXT NOT NULL, latestDecryptionAt TEXT, scheduleAt TEXT , deletedAt TEXT, FOREIGN KEY(userId) REFERENCES user(id))',
+    );
+  }
 
-      final row = await db.insert(databaseTableName, value);
-      final record = Map<String, dynamic>.from(value);
-
-      record['id'] = row;
-
-      return record;
-    } catch (e) {
-      rethrow;
-    }
+  Future<Map<String, dynamic>> insert(String databaseTableName, Map<String, dynamic> value) async {
+    final db = await initialize();
+    final id = await db.insert(databaseTableName, value, conflictAlgorithm: ConflictAlgorithm.replace);
+    final record = Map<String, dynamic>.from(value);
+    record['id'] = id;
+    return record;
   }
 
   Future<List<Map<String, dynamic>>> take(
@@ -66,54 +68,42 @@ class SqfliteService {
     List<Object?>? whereArgs,
     int? limit,
   }) async {
-    try {
-      final db = await initialize();
-
-      return await db.query(
-        databaseTableName,
-        where: where,
-        whereArgs: whereArgs,
-        limit: limit,
-      );
-    } catch (e) {
-      rethrow;
-    }
+    final db = await initialize();
+    return db.query(
+      databaseTableName,
+      where: where,
+      whereArgs: whereArgs,
+      limit: limit,
+    );
   }
 
   Future<int> delete(String databaseTableName, int id) async {
-    try {
-      final db = await initialize();
-
-      return await db.delete(
-        databaseTableName,
-        where: 'id = ?',
-        whereArgs: [id],
-      );
-    } catch (e) {
-      rethrow;
-    }
+    final db = await initialize();
+    return db.delete(
+      databaseTableName,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<Map<String, dynamic>> update({
     required String databaseTableName,
     required Map<String, dynamic> updatedValue,
   }) async {
-    try {
-      final db = await initialize();
-
-      final row = await db.insert(
-        databaseTableName,
-        updatedValue,
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-
-      final record = Map<String, dynamic>.from(updatedValue);
-
-      record['id'] = row;
-
-      return record;
-    } catch (e) {
-      rethrow;
+    final db = await initialize();
+    final id = updatedValue['id'];
+    if (id == null) {
+      return insert(databaseTableName, updatedValue);
     }
+
+    await db.update(
+      databaseTableName,
+      updatedValue,
+      where: 'id = ?',
+      whereArgs: [id],
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+
+    return Map<String, dynamic>.from(updatedValue);
   }
 }

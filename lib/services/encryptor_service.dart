@@ -1,86 +1,111 @@
-import 'dart:convert';
-import '../features/crypnote/domain/entities/encryptbox.dart';
-import '../core/exceptions/crypnote_exception.dart';
-import 'preferences.dart';
-import '../core/locator_service.dart';
+﻿import 'dart:convert';
+
 import 'package:cryptography/cryptography.dart';
 
+import '../core/exceptions/crypnote_exception.dart';
+import '../core/locator_service.dart';
+import '../features/crypnote/domain/entities/encryptbox.dart';
+import 'preferences.dart';
+
 class EncryptorService {
-  final _prefs = locator<Preferences>();
+  final Preferences _prefs = locator<Preferences>();
   final SecretKeyHelper secretKeyHelper = locator<SecretKeyHelper>();
 
-  late Cipher algorithm;
-  late SecretKey secretKey;
+  Cipher? _algorithm;
+  SecretKey? _secretKey;
+  List<int>? _modifiedKey;
 
-  List<int>? modifiedKey;
-  set setModifiedKey(List<int> updated) => modifiedKey = updated;
+  Cipher get algorithm => _algorithm ?? AesGcm.with128bits();
+  SecretKey get secretKey => _secretKey ?? SecretKeyData.random(length: 32);
+  List<int>? get modifiedKey => _modifiedKey;
+  set modifiedKey(List<int>? value) => _modifiedKey = value;
 
-  String get cipherKey => 'CIPHER_KEY';
-  String get secretKeyKey => 'SECRET_KEY';
+  static const String cipherKey = 'CIPHER_KEY';
+  static const String secretKeyKey = 'SECRET_KEY';
 
   List<Cipher> get ciphers => CipherX.ciphers;
 
-  Future<List> get() async {
-    // read from prefs
-    final alsk = await Future.wait([
+  Future<void> initialize() async {
+    final stored = await Future.wait<String?>([
       _prefs.get(cipherKey),
       _prefs.get(secretKeyKey),
     ]);
 
-    if (alsk.any((e) => e == null || e.isEmpty)) {
-      algorithm = AesGcm.with128bits();
-      secretKey = await secretKeyHelper.createSecretKey();
-      final name = await secretKey.asString;
-      Future.wait([
-        _prefs.send(cipherKey, algorithm.name),
-        _prefs.send(secretKeyKey, name),
-      ]);
+    final storedCipherName = stored[0];
+    final storedSecret = stored[1];
+
+    if (storedCipherName == null || storedCipherName.isEmpty || storedSecret == null || storedSecret.isEmpty) {
+      final defaultAlgorithm = AesGcm.with128bits();
+      final defaultSecret = await secretKeyHelper.createSecretKey();
+      await setConfig(algorithm: defaultAlgorithm, secretKey: defaultSecret);
+      return;
     }
 
-    final al = CipherX.fromName(alsk.first!);
-    final sk = SecretKeyX.fromName(alsk.last!);
+    _algorithm = CipherX.fromName(storedCipherName);
+    _secretKey = SecretKeyX.fromName(storedSecret);
+  }
 
-    algorithm = al;
-    secretKey = sk;
-
+  /// Backward-compatible accessor used by existing controllers.
+  Future<List<dynamic>> get() async {
+    await _ensureInitialized();
     return [algorithm, secretKey];
   }
 
-  Future<SecretBox?> encrypt(String crypnote) async {
+  Future<void> setConfig({required Cipher algorithm, required SecretKey secretKey}) async {
+    _algorithm = algorithm;
+    _secretKey = secretKey;
+    final encodedSecret = await secretKey.asString;
+    await Future.wait([
+      _prefs.send(cipherKey, algorithm.name),
+      _prefs.send(secretKeyKey, encodedSecret),
+    ]);
+  }
+
+  Future<void> setAlgorithm(Cipher value) async {
+    await _ensureInitialized();
+    await setConfig(algorithm: value, secretKey: secretKey);
+  }
+
+  Future<void> setSecretKey(SecretKey value) async {
+    await _ensureInitialized();
+    await setConfig(algorithm: algorithm, secretKey: value);
+  }
+
+  Future<SecretBox> encrypt(String crypnote) async {
     try {
-      // keychanger from secretkey all in one depend on the alorithm
+      await _ensureInitialized();
       final sc = await secretKeyHelper.keyChanger(algorithm, secretKey);
-      // modified key store to db with the secret box emited
-      // temporary store to modified variable
-      modifiedKey = await sc.extractBytes();
+      _modifiedKey = await sc.extractBytes();
 
       final wand = await algorithm.newCipherWandFromSecretKey(sc);
       return await wand.encryptString(crypnote);
     } catch (e) {
-      throw CrypnoteException(e.toString());
+      throw CrypnoteException('Encryption failed', e);
     }
   }
 
   Future<String> decrypt(EncryptBox encryptBox) async {
     try {
-      // checking cipher
       final al = CipherX.fromName(encryptBox.algorithm);
-
       final wand = await al.newCipherWandFromSecretKey(
         SecretKey(encryptBox.secretKey),
       );
 
-      final decrypted = await wand.decryptString(
+      return await wand.decryptString(
         SecretBox(
           encryptBox.cipherText,
           nonce: encryptBox.nonce,
           mac: Mac(encryptBox.mac),
         ),
       );
-
-      return decrypted;
     } catch (e) {
-      throw CrypnoteException(e.toString());
+      throw CrypnoteException('Decryption failed', e);
+    }
+  }
+
+  Future<void> _ensureInitialized() async {
+    if (_algorithm == null || _secretKey == null) {
+      await initialize();
     }
   }
 }
@@ -100,36 +125,39 @@ class SecretKeyHelper {
   }
 }
 
-// ignore: constant_identifier_names
-enum CiphersName { AesGcm, Chacha20, Xchacha20 }
+enum CiphersName { aesGcm, chacha20, xchacha20 }
 
 extension CipherX on Cipher {
   String get name =>
       toString().split(RegExp(r'[(.]')).first.replaceAll('Dart', '');
 
   static Cipher fromName(String name) {
-    if (name == 'AesGcm') return AesGcm.with128bits();
-    if (name == 'Chacha20') return Chacha20.poly1305Aead();
-    if (name == 'Xchacha20') return Xchacha20.poly1305Aead();
-    throw UnsupportedError('Unknown cipher: $name');
+    switch (name) {
+      case 'AesGcm':
+        return AesGcm.with128bits();
+      case 'Chacha20':
+        return Chacha20.poly1305Aead();
+      case 'Xchacha20':
+        return Xchacha20.poly1305Aead();
+      default:
+        throw UnsupportedError('Unknown cipher: $name');
+    }
   }
 
   static List<Cipher> get ciphers => [
-    AesGcm.with128bits(),
-    Chacha20.poly1305Aead(),
-    Xchacha20.poly1305Aead(),
-  ];
+        AesGcm.with128bits(),
+        Chacha20.poly1305Aead(),
+        Xchacha20.poly1305Aead(),
+      ];
 }
 
 extension SecretKeyX on SecretKey {
   Future<String> get asString async => jsonEncode(await extractBytes());
 
   static SecretKey fromName(String name) =>
-      SecretKey(List<int>.from(jsonDecode(name)));
+      SecretKey(List<int>.from(jsonDecode(name) as List));
 }
 
 extension SecretKeyDataX on SecretKeyData {
-  List<int> get bytes => this.bytes;
-  static SecretKey fromBytes(List<int> bytes) =>
-      SecretKey(List<int>.from(bytes));
+  static SecretKey fromBytes(List<int> bytes) => SecretKey(List<int>.from(bytes));
 }
