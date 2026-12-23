@@ -134,7 +134,7 @@ class AuthModel {
 
       // return created user
       // user must go to login screen
-      _userRepository.createUser(registeredUser);
+      await _userRepository.createUser(registeredUser);
       return registeredUser;
     } catch (e) {
       rethrow;

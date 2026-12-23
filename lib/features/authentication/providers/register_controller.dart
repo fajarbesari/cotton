@@ -36,10 +36,11 @@ class RegisterController extends _$RegisterController {
       ref.read(currentLanguageControllerProvider.notifier).current;
 
   String? usernameValidator(String? value) {
+    final currentLang = lang;
     final result = _register.usernameValidator(
       value,
-      lang!.emptyUsernameValidation,
-      lang!.charUsernameValidation,
+      currentLang?.emptyUsernameValidation ?? 'Username is required',
+      currentLang?.charUsernameValidation ?? 'Username is too short',
     );
     // ignore: discarded_futures
     Future.microtask(() {
@@ -49,10 +50,11 @@ class RegisterController extends _$RegisterController {
   }
 
   String? passwordValidator(String? value) {
+    final currentLang = lang;
     final result = _register.passwordValidator(
       value,
-      lang!.emptyPasswordValidation,
-      lang!.charPasswordValidation,
+      currentLang?.emptyPasswordValidation ?? 'Password is required',
+      currentLang?.charPasswordValidation ?? 'Password is too short',
     );
     // ignore: discarded_futures
     Future.microtask(() {

@@ -31,8 +31,6 @@ class RegisterButton extends ConsumerWidget {
       final login = Login(username: username.text, password: password.text);
 
       await ref.read(authStateControllerProvider.notifier).register(login);
-
-      ref.invalidate(authStateControllerProvider);
     }
 
     return Center(

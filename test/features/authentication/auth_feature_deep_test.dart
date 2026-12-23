@@ -1,0 +1,340 @@
+import 'dart:convert';
+
+import 'package:crypnote/core/exceptions/crypnote_exception.dart';
+import 'package:crypnote/core/locator_service.dart';
+import 'package:crypnote/features/authentication/domain/entities/login.dart';
+import 'package:crypnote/features/authentication/domain/entities/pin.dart';
+import 'package:crypnote/features/authentication/domain/entities/user.dart';
+import 'package:crypnote/features/authentication/domain/models/auth_model.dart';
+import 'package:crypnote/features/authentication/domain/models/login_model.dart';
+import 'package:crypnote/features/authentication/domain/models/register_model.dart';
+import 'package:crypnote/features/authentication/domain/models/user_model.dart';
+import 'package:crypnote/repositories/user_repository.dart';
+import 'package:crypnote/services/preferences.dart';
+import 'package:crypnote/services/secure_storage.dart';
+import 'package:crypnote/core/utils/tokenize.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class FakeUserRepository implements UserRepository {
+  final List<User> users = [];
+  int nextId = 1;
+
+  @override
+  Future<User> createUser(User user) async {
+    final created = user.copyWith(id: nextId++);
+    users.add(created);
+    return created;
+  }
+
+  @override
+  Future<List<User>> get() async => List.unmodifiable(users);
+
+  @override
+  Future<User?> getById(int id) async {
+    try {
+      return users.firstWhere((u) => u.id == id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<User> updateUser(User user) async {
+    final idx = users.indexWhere((u) => u.id == user.id);
+    if (idx == -1) throw Exception('not found');
+    users[idx] = user;
+    return user;
+  }
+
+  // no-op: satisfy potential extra members if any
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FakePreferences implements Preferences {
+  final Map<String, String> store = {};
+
+  @override
+  Future<bool> delete(String key) async {
+    store.remove(key);
+    return true;
+  }
+
+  @override
+  Future<String?> get(String key) async => store[key];
+
+  @override
+  Future<bool> send(String key, String value) async {
+    store[key] = value;
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FakeSecureStorage implements SecureStorage {
+  final Map<String, String> store = {};
+
+  @override
+  Future<bool> delete(String key) async {
+    store.remove(key);
+    return true;
+  }
+
+  @override
+  Future<Map<String, dynamic>> query(String passwordHash) async {
+    final raw = store[passwordHash];
+    if (raw == null) throw CrypnoteException('not found');
+    return (jsonDecode(raw) as Map<String, dynamic>);
+  }
+
+  @override
+  Future<String?> read(String key) async => store[key];
+
+  @override
+  Future<bool> save(String key, String value) async {
+    store[key] = value;
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ThrowingDeleteSecureStorage extends FakeSecureStorage {
+  @override
+  Future<bool> delete(String key) async {
+    throw Exception('secure storage delete failed');
+  }
+}
+
+void main() {
+  group('RegisterModel (login/register feature)', () {
+    late RegisterModel model;
+    setUp(() => model = RegisterModel());
+
+    test('happy path: valid username/password returns null', () {
+      expect(model.usernameValidator('validUser', 'empty', 'short'), isNull);
+      expect(model.passwordValidator('validPass1', 'empty', 'short'), isNull);
+    });
+
+    test('negative: null or empty returns empty message', () {
+      expect(model.usernameValidator(null, 'empty', 'short'), 'empty');
+      expect(model.usernameValidator('', 'empty', 'short'), 'empty');
+      expect(model.passwordValidator(null, 'empty', 'short'), 'empty');
+      expect(model.passwordValidator('', 'empty', 'short'), 'empty');
+    });
+
+    test('edge case: length boundary (<= 5 username, <= 8 password is invalid)', () {
+      expect(model.usernameValidator('12345', 'empty', 'short'), 'short'); // length 5
+      expect(model.usernameValidator('123456', 'empty', 'short'), isNull); // length 6
+      expect(model.passwordValidator('12345678', 'empty', 'short'), 'short'); // length 8
+      expect(model.passwordValidator('123456789', 'empty', 'short'), isNull); // length 9
+    });
+
+    test('regression: obsecureModify toggles value', () {
+      final initial = model.obsecurePassword;
+      final toggled = model.obsecureModify();
+      expect(toggled, isNot(initial));
+      expect(model.obsecurePassword, toggled);
+    });
+  });
+
+  group('LoginModel (login feature)', () {
+    test('happy path: default state and toggle', () {
+      final model = LoginModel();
+      expect(model.lang, isNull);
+      expect(model.obsecurePassword, isTrue);
+      expect(model.obsecureModify(), isFalse);
+      expect(model.obsecurePassword, isFalse);
+    });
+  });
+
+  group('AuthModel deep tests (register/login/session)', () {
+    late FakeUserRepository userRepo;
+    late FakePreferences prefs;
+    late FakeSecureStorage secure;
+
+    setUp(() async {
+      await locator.reset();
+      userRepo = FakeUserRepository();
+      prefs = FakePreferences();
+      secure = FakeSecureStorage();
+      locator.registerSingleton<UserRepository>(userRepo);
+      locator.registerSingleton<Preferences>(prefs);
+      locator.registerSingleton<SecureStorage>(secure);
+    });
+
+    tearDown(() async {
+      await locator.reset();
+    });
+
+    test('happy path: registration stores user and tokens, returns registered user', () async {
+      final auth = AuthModel();
+      final login = const Login(username: 'alice01', password: 'password123');
+
+      final user = await auth.registration(login);
+
+      expect(user.firstname, 'alice01');
+      expect(user.login.username, 'alice01');
+      // password is hashed (not plain)
+      expect(user.login.password, isNot('password123'));
+      expect(user.login.password, isNotEmpty);
+
+      // registration stores password token in secure storage and user payload keyed by hash
+      final token = secure.store['PASSWORD_SECURE_KEY'];
+      expect(token, isNotNull);
+      expect(token, user.login.password);
+      // user stored in secure storage keyed by hashed password
+      expect(secure.store.containsKey(token!), isTrue);
+      // note: prefs TOKEN_SECURE_KEY is set during authentication(), not registration()
+      expect(prefs.store['TOKEN_SECURE_KEY'], isNull);
+
+      // repo create called (fire-and-forget in code, but our fake records it)
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(userRepo.users.length, 1);
+      expect(userRepo.users.first.login.username, 'alice01');
+    });
+
+    test('negative: registration fails when username already exists', () async {
+      final auth = AuthModel();
+      const login = Login(username: 'alice01', password: 'password123');
+
+      // seed existing user with same username
+      userRepo.users.add(User(id: 1, login: login, firstname: 'alice01'));
+
+      await expectLater(() => auth.registration(login), throwsA(anything));
+    });
+
+    test('edge case: registration hashes deterministically for same login payload', () async {
+      final auth = AuthModel();
+      const login = Login(username: 'alice01', password: 'password123');
+      final expected = await Tokenize.generate(jsonEncode(login));
+
+      final user = await auth.registration(login);
+      expect(user.login.password, expected);
+    });
+
+    test('happy path: authentication succeeds for registered user', () async {
+      final auth = AuthModel();
+      const login = Login(username: 'alice01', password: 'password123');
+
+      // simulate registered user in repo with hashed password
+      final hashed = await Tokenize.generate(jsonEncode(login));
+      userRepo.users.add(User(id: 10, login: Login(username: 'alice01', password: hashed), firstname: 'alice01'));
+
+      final user = await auth.authentication(login);
+
+      expect(user, isNotNull);
+      expect(user!.id, 10);
+      expect(prefs.store['TOKEN_SECURE_KEY'], hashed);
+      expect(secure.store['PASSWORD_SECURE_KEY'], hashed);
+    });
+
+    test('negative: authentication fails for unknown username/password', () async {
+      final auth = AuthModel();
+      const login = Login(username: 'ghost', password: 'password123');
+
+      await expectLater(
+        () => auth.authentication(login),
+        throwsA(isA<CrypnoteException>()),
+      );
+    });
+
+    test('negative: authentication fails when password is wrong', () async {
+      final auth = AuthModel();
+      const correct = Login(username: 'alice01', password: 'password123');
+      final wrong = Login(username: 'alice01', password: 'wrongpass');
+
+      final hashed = await Tokenize.generate(jsonEncode(correct));
+      userRepo.users.add(User(id: 10, login: Login(username: 'alice01', password: hashed), firstname: 'alice01'));
+
+      await expectLater(() => auth.authentication(wrong), throwsA(isA<CrypnoteException>()));
+    });
+
+    test('happy path: get() restores session when tokens match', () async {
+      final auth = AuthModel();
+      const login = Login(username: 'alice01', password: 'password123');
+      final hashed = await Tokenize.generate(jsonEncode(login));
+      final storedUser = User(id: 7, login: Login(username: 'alice01', password: hashed), firstname: 'alice01');
+
+      prefs.store['TOKEN_SECURE_KEY'] = hashed;
+      secure.store['PASSWORD_SECURE_KEY'] = hashed;
+      secure.store[hashed] = jsonEncode(storedUser.toDbMap());
+
+      final restored = await auth.get();
+      expect(restored, isNotNull);
+      expect(restored!.id, 7);
+      expect(restored.login.username, 'alice01');
+    });
+
+    test('negative: get() returns null when no token in prefs', () async {
+      final auth = AuthModel();
+      final restored = await auth.get();
+      expect(restored, isNull);
+    });
+
+    test('negative: get() returns null when token mismatches secure storage', () async {
+      final auth = AuthModel();
+      prefs.store['TOKEN_SECURE_KEY'] = 'token-a';
+      secure.store['PASSWORD_SECURE_KEY'] = 'token-b';
+
+      final restored = await auth.get();
+      expect(restored, isNull);
+    });
+
+    test('happy path: deletation clears stored auth keys', () async {
+      final auth = AuthModel();
+      prefs.store['TOKEN_SECURE_KEY'] = 't';
+      secure.store['USER_SECURE_KEY'] = 'u';
+      secure.store['PASSWORD_SECURE_KEY'] = 'p';
+
+      final result = await auth.deletation();
+      expect(result, isTrue);
+      expect(prefs.store.containsKey('TOKEN_SECURE_KEY'), isFalse);
+      expect(secure.store.containsKey('USER_SECURE_KEY'), isFalse);
+      expect(secure.store.containsKey('PASSWORD_SECURE_KEY'), isFalse);
+    });
+
+    test('negative: deletation reports failure when secure storage throws', () async {
+      await locator.reset();
+      userRepo = FakeUserRepository();
+      prefs = FakePreferences();
+      secure = _ThrowingDeleteSecureStorage();
+      locator.registerSingleton<UserRepository>(userRepo);
+      locator.registerSingleton<Preferences>(prefs);
+      locator.registerSingleton<SecureStorage>(secure);
+
+      final auth = AuthModel();
+      prefs.store['TOKEN_SECURE_KEY'] = 't';
+      final result = await auth.deletation();
+      expect(result, isFalse);
+    });
+
+    test('integration: register then authenticate then restore session', () async {
+      final auth = AuthModel();
+      const login = Login(username: 'bobuser', password: 'password123');
+
+      final registered = await auth.registration(login);
+      expect(registered.login.username, 'bobuser');
+
+      // simulate repo having the registered user (repo.createUser was fire-and-forget)
+      final hashed = registered.login.password;
+      userRepo.users
+        ..clear()
+        ..add(User(id: 1, login: Login(username: 'bobuser', password: hashed), firstname: 'bobuser'));
+
+      final authed = await auth.authentication(login);
+      expect(authed, isNotNull);
+
+      // secure store also needs the user map under hashed key for get() to work;
+      // registration saved it already.
+      final restored = await auth.get();
+      expect(restored, isNotNull);
+      expect(restored!.login.username, 'bobuser');
+    });
+  });
+
+}
+
