@@ -48,7 +48,7 @@ abstract class _$ElapsedVaultController extends $Notifier<List<EncryptBox>> {
   List<EncryptBox> build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<List<EncryptBox>, List<EncryptBox>>;
     final element =
         ref.element
@@ -58,6 +58,6 @@ abstract class _$ElapsedVaultController extends $Notifier<List<EncryptBox>> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

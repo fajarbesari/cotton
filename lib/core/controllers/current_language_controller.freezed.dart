@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'current_language_controller.dart';
@@ -9,6 +9,7 @@ part of 'current_language_controller.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -25,16 +26,21 @@ $LanguageStateCopyWith<LanguageState> get copyWith => _$LanguageStateCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LanguageState&&const DeepCollectionEquality().equals(other.language, language)&&(identical(other.lang, lang) || other.lang == lang)&&(identical(other.error, error) || other.error == error)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading));
+  final _this = this as LanguageState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LanguageState&&const DeepCollectionEquality().equals(other.language, _this.language)&&(identical(other.lang, _this.lang) || other.lang == _this.lang)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(language),lang,error,isLoading);
+int get hashCode {
+  final _this = this as LanguageState;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.language),_this.lang,_this.error,_this.isLoading);
+}
 
 @override
 String toString() {
-  return 'LanguageState(language: $language, lang: $lang, error: $error, isLoading: $isLoading)';
+  final _this = this as LanguageState;
+  return 'LanguageState(language: ${_this.language}, lang: ${_this.lang}, error: ${_this.error}, isLoading: ${_this.isLoading})';
 }
 
 
@@ -63,7 +69,7 @@ class _$LanguageStateCopyWithImpl<$Res>
 /// Create a copy of LanguageState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? language = freezed,Object? lang = freezed,Object? error = freezed,Object? isLoading = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(LanguageState(
 language: freezed == language ? _self.language : language // ignore: cast_nullable_to_non_nullable
 as List<Lang>?,lang: freezed == lang ? _self.lang : lang // ignore: cast_nullable_to_non_nullable
 as Lang?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
@@ -221,7 +227,7 @@ return $default(_that.language,_that.lang,_that.error,_that.isLoading);case _:
 
 
 class _LanguageState implements LanguageState {
-  const _LanguageState({final  List<Lang>? language, this.lang, this.error, this.isLoading}): _language = language;
+  const _LanguageState({ List<Lang>? language, this.lang, this.error, this.isLoading}): _language = language;
   
 
  final  List<Lang>? _language;
@@ -247,16 +253,18 @@ _$LanguageStateCopyWith<_LanguageState> get copyWith => __$LanguageStateCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LanguageState&&const DeepCollectionEquality().equals(other._language, _language)&&(identical(other.lang, lang) || other.lang == lang)&&(identical(other.error, error) || other.error == error)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LanguageState&&const DeepCollectionEquality().equals(other.language, _language)&&(identical(other.lang, lang) || other.lang == lang)&&(identical(other.error, error) || other.error == error)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_language),lang,error,isLoading);
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_language),lang,error,isLoading);
+}
 
 @override
 String toString() {
-  return 'LanguageState(language: $language, lang: $lang, error: $error, isLoading: $isLoading)';
+    return 'LanguageState(language: $language, lang: $lang, error: $error, isLoading: $isLoading)';
 }
 
 

@@ -50,7 +50,7 @@ abstract class _$RecycleEncryptBoxController
   List<EncryptBox> build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<List<EncryptBox>, List<EncryptBox>>;
     final element =
         ref.element
@@ -60,6 +60,6 @@ abstract class _$RecycleEncryptBoxController
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

@@ -48,7 +48,7 @@ abstract class _$CurrentCipherController extends $Notifier<CipherState> {
   CipherState build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<CipherState, CipherState>;
     final element =
         ref.element
@@ -58,6 +58,6 @@ abstract class _$CurrentCipherController extends $Notifier<CipherState> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

@@ -54,7 +54,7 @@ abstract class _$EncryptBoxCollectionController
   EncryptBoxCollectionState build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref =
         this.ref as $Ref<EncryptBoxCollectionState, EncryptBoxCollectionState>;
     final element =
@@ -65,6 +65,6 @@ abstract class _$EncryptBoxCollectionController
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

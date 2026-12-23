@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'current_nearest_encryptbox_controller.dart';
@@ -9,6 +9,7 @@ part of 'current_nearest_encryptbox_controller.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -25,16 +26,21 @@ $NearestEncryptBoxStateCopyWith<NearestEncryptBoxState> get copyWith => _$Neares
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is NearestEncryptBoxState&&(identical(other.encryptBox, encryptBox) || other.encryptBox == encryptBox)&&(identical(other.scheduleAt, scheduleAt) || other.scheduleAt == scheduleAt)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
+  final _this = this as NearestEncryptBoxState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is NearestEncryptBoxState&&(identical(other.encryptBox, _this.encryptBox) || other.encryptBox == _this.encryptBox)&&(identical(other.scheduleAt, _this.scheduleAt) || other.scheduleAt == _this.scheduleAt)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.error, _this.error) || other.error == _this.error));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,encryptBox,scheduleAt,isLoading,error);
+int get hashCode {
+  final _this = this as NearestEncryptBoxState;
+  return Object.hash(runtimeType,_this.encryptBox,_this.scheduleAt,_this.isLoading,_this.error);
+}
 
 @override
 String toString() {
-  return 'NearestEncryptBoxState(encryptBox: $encryptBox, scheduleAt: $scheduleAt, isLoading: $isLoading, error: $error)';
+  final _this = this as NearestEncryptBoxState;
+  return 'NearestEncryptBoxState(encryptBox: ${_this.encryptBox}, scheduleAt: ${_this.scheduleAt}, isLoading: ${_this.isLoading}, error: ${_this.error})';
 }
 
 
@@ -63,7 +69,7 @@ class _$NearestEncryptBoxStateCopyWithImpl<$Res>
 /// Create a copy of NearestEncryptBoxState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? encryptBox = freezed,Object? scheduleAt = freezed,Object? isLoading = freezed,Object? error = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(NearestEncryptBoxState(
 encryptBox: freezed == encryptBox ? _self.encryptBox : encryptBox // ignore: cast_nullable_to_non_nullable
 as EncryptBox?,scheduleAt: freezed == scheduleAt ? _self.scheduleAt : scheduleAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,isLoading: freezed == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
@@ -239,16 +245,18 @@ _$NearestEncryptBoxStateCopyWith<_NearestEncryptBoxState> get copyWith => __$Nea
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _NearestEncryptBoxState&&(identical(other.encryptBox, encryptBox) || other.encryptBox == encryptBox)&&(identical(other.scheduleAt, scheduleAt) || other.scheduleAt == scheduleAt)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _NearestEncryptBoxState&&(identical(other.encryptBox, encryptBox) || other.encryptBox == encryptBox)&&(identical(other.scheduleAt, scheduleAt) || other.scheduleAt == scheduleAt)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,encryptBox,scheduleAt,isLoading,error);
+int get hashCode {
+    return Object.hash(runtimeType,encryptBox,scheduleAt,isLoading,error);
+}
 
 @override
 String toString() {
-  return 'NearestEncryptBoxState(encryptBox: $encryptBox, scheduleAt: $scheduleAt, isLoading: $isLoading, error: $error)';
+    return 'NearestEncryptBoxState(encryptBox: $encryptBox, scheduleAt: $scheduleAt, isLoading: $isLoading, error: $error)';
 }
 
 

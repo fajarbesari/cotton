@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'encryptbox_collection_controller.dart';
@@ -9,6 +9,7 @@ part of 'encryptbox_collection_controller.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -25,16 +26,21 @@ $EncryptBoxCollectionStateCopyWith<EncryptBoxCollectionState> get copyWith => _$
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EncryptBoxCollectionState&&const DeepCollectionEquality().equals(other.encryptBoxCollection, encryptBoxCollection)&&(identical(other.encryptBox, encryptBox) || other.encryptBox == encryptBox)&&(identical(other.isPinValid, isPinValid) || other.isPinValid == isPinValid)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
+  final _this = this as EncryptBoxCollectionState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EncryptBoxCollectionState&&const DeepCollectionEquality().equals(other.encryptBoxCollection, _this.encryptBoxCollection)&&(identical(other.encryptBox, _this.encryptBox) || other.encryptBox == _this.encryptBox)&&(identical(other.isPinValid, _this.isPinValid) || other.isPinValid == _this.isPinValid)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.error, _this.error) || other.error == _this.error));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(encryptBoxCollection),encryptBox,isPinValid,isLoading,error);
+int get hashCode {
+  final _this = this as EncryptBoxCollectionState;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.encryptBoxCollection),_this.encryptBox,_this.isPinValid,_this.isLoading,_this.error);
+}
 
 @override
 String toString() {
-  return 'EncryptBoxCollectionState(encryptBoxCollection: $encryptBoxCollection, encryptBox: $encryptBox, isPinValid: $isPinValid, isLoading: $isLoading, error: $error)';
+  final _this = this as EncryptBoxCollectionState;
+  return 'EncryptBoxCollectionState(encryptBoxCollection: ${_this.encryptBoxCollection}, encryptBox: ${_this.encryptBox}, isPinValid: ${_this.isPinValid}, isLoading: ${_this.isLoading}, error: ${_this.error})';
 }
 
 
@@ -63,7 +69,7 @@ class _$EncryptBoxCollectionStateCopyWithImpl<$Res>
 /// Create a copy of EncryptBoxCollectionState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? encryptBoxCollection = freezed,Object? encryptBox = freezed,Object? isPinValid = freezed,Object? isLoading = freezed,Object? error = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(EncryptBoxCollectionState(
 encryptBoxCollection: freezed == encryptBoxCollection ? _self.encryptBoxCollection : encryptBoxCollection // ignore: cast_nullable_to_non_nullable
 as List<EncryptBox>?,encryptBox: freezed == encryptBox ? _self.encryptBox : encryptBox // ignore: cast_nullable_to_non_nullable
 as EncryptBox?,isPinValid: freezed == isPinValid ? _self.isPinValid : isPinValid // ignore: cast_nullable_to_non_nullable
@@ -222,7 +228,7 @@ return $default(_that.encryptBoxCollection,_that.encryptBox,_that.isPinValid,_th
 
 
 class _EncryptBoxCollectionState implements EncryptBoxCollectionState {
-  const _EncryptBoxCollectionState({final  List<EncryptBox>? encryptBoxCollection, this.encryptBox, this.isPinValid, this.isLoading, this.error}): _encryptBoxCollection = encryptBoxCollection;
+  const _EncryptBoxCollectionState({ List<EncryptBox>? encryptBoxCollection, this.encryptBox, this.isPinValid, this.isLoading, this.error}): _encryptBoxCollection = encryptBoxCollection;
   
 
  final  List<EncryptBox>? _encryptBoxCollection;
@@ -249,16 +255,18 @@ _$EncryptBoxCollectionStateCopyWith<_EncryptBoxCollectionState> get copyWith => 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _EncryptBoxCollectionState&&const DeepCollectionEquality().equals(other._encryptBoxCollection, _encryptBoxCollection)&&(identical(other.encryptBox, encryptBox) || other.encryptBox == encryptBox)&&(identical(other.isPinValid, isPinValid) || other.isPinValid == isPinValid)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EncryptBoxCollectionState&&const DeepCollectionEquality().equals(other.encryptBoxCollection, _encryptBoxCollection)&&(identical(other.encryptBox, encryptBox) || other.encryptBox == encryptBox)&&(identical(other.isPinValid, isPinValid) || other.isPinValid == isPinValid)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_encryptBoxCollection),encryptBox,isPinValid,isLoading,error);
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_encryptBoxCollection),encryptBox,isPinValid,isLoading,error);
+}
 
 @override
 String toString() {
-  return 'EncryptBoxCollectionState(encryptBoxCollection: $encryptBoxCollection, encryptBox: $encryptBox, isPinValid: $isPinValid, isLoading: $isLoading, error: $error)';
+    return 'EncryptBoxCollectionState(encryptBoxCollection: $encryptBoxCollection, encryptBox: $encryptBox, isPinValid: $isPinValid, isLoading: $isLoading, error: $error)';
 }
 
 

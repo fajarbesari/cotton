@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'encryptbox.dart';
@@ -9,6 +9,7 @@ part of 'encryptbox.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $EncryptBoxCopyWith<EncryptBox> get copyWith => _$EncryptBoxCopyWithImpl<Encrypt
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EncryptBox&&(identical(other.id, id) || other.id == id)&&(identical(other.algorithm, algorithm) || other.algorithm == algorithm)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.codecrypt, codecrypt) || other.codecrypt == codecrypt)&&const DeepCollectionEquality().equals(other.cipherText, cipherText)&&const DeepCollectionEquality().equals(other.nonce, nonce)&&const DeepCollectionEquality().equals(other.mac, mac)&&const DeepCollectionEquality().equals(other.secretKey, secretKey)&&(identical(other.latestDecryptionAt, latestDecryptionAt) || other.latestDecryptionAt == latestDecryptionAt)&&(identical(other.scheduleAt, scheduleAt) || other.scheduleAt == scheduleAt)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt));
+  final _this = this as EncryptBox;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EncryptBox&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.algorithm, _this.algorithm) || other.algorithm == _this.algorithm)&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.codecrypt, _this.codecrypt) || other.codecrypt == _this.codecrypt)&&const DeepCollectionEquality().equals(other.cipherText, _this.cipherText)&&const DeepCollectionEquality().equals(other.nonce, _this.nonce)&&const DeepCollectionEquality().equals(other.mac, _this.mac)&&const DeepCollectionEquality().equals(other.secretKey, _this.secretKey)&&(identical(other.latestDecryptionAt, _this.latestDecryptionAt) || other.latestDecryptionAt == _this.latestDecryptionAt)&&(identical(other.scheduleAt, _this.scheduleAt) || other.scheduleAt == _this.scheduleAt)&&(identical(other.deletedAt, _this.deletedAt) || other.deletedAt == _this.deletedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,algorithm,userId,codecrypt,const DeepCollectionEquality().hash(cipherText),const DeepCollectionEquality().hash(nonce),const DeepCollectionEquality().hash(mac),const DeepCollectionEquality().hash(secretKey),latestDecryptionAt,scheduleAt,deletedAt);
+int get hashCode {
+  final _this = this as EncryptBox;
+  return Object.hash(runtimeType,_this.id,_this.algorithm,_this.userId,_this.codecrypt,const DeepCollectionEquality().hash(_this.cipherText),const DeepCollectionEquality().hash(_this.nonce),const DeepCollectionEquality().hash(_this.mac),const DeepCollectionEquality().hash(_this.secretKey),_this.latestDecryptionAt,_this.scheduleAt,_this.deletedAt);
+}
 
 @override
 String toString() {
-  return 'EncryptBox(id: $id, algorithm: $algorithm, userId: $userId, codecrypt: $codecrypt, cipherText: $cipherText, nonce: $nonce, mac: $mac, secretKey: $secretKey, latestDecryptionAt: $latestDecryptionAt, scheduleAt: $scheduleAt, deletedAt: $deletedAt)';
+  final _this = this as EncryptBox;
+  return 'EncryptBox(id: ${_this.id}, algorithm: ${_this.algorithm}, userId: ${_this.userId}, codecrypt: ${_this.codecrypt}, cipherText: ${_this.cipherText}, nonce: ${_this.nonce}, mac: ${_this.mac}, secretKey: ${_this.secretKey}, latestDecryptionAt: ${_this.latestDecryptionAt}, scheduleAt: ${_this.scheduleAt}, deletedAt: ${_this.deletedAt})';
 }
 
 
@@ -66,7 +72,7 @@ class _$EncryptBoxCopyWithImpl<$Res>
 /// Create a copy of EncryptBox
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? algorithm = null,Object? userId = null,Object? codecrypt = null,Object? cipherText = null,Object? nonce = null,Object? mac = null,Object? secretKey = null,Object? latestDecryptionAt = freezed,Object? scheduleAt = freezed,Object? deletedAt = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(EncryptBox(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int?,algorithm: null == algorithm ? _self.algorithm : algorithm // ignore: cast_nullable_to_non_nullable
 as String,userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
@@ -219,7 +225,7 @@ return $default(_that.id,_that.algorithm,_that.userId,_that.codecrypt,_that.ciph
 @JsonSerializable()
 
 class _EncryptBox implements EncryptBox {
-  const _EncryptBox({this.id, required this.algorithm, required this.userId, required this.codecrypt, required final  List<int> cipherText, required final  List<int> nonce, required final  List<int> mac, required final  List<int> secretKey, this.latestDecryptionAt, this.scheduleAt, this.deletedAt}): _cipherText = cipherText,_nonce = nonce,_mac = mac,_secretKey = secretKey;
+  const _EncryptBox({this.id, required this.algorithm, required this.userId, required this.codecrypt, required  List<int> cipherText, required  List<int> nonce, required  List<int> mac, required  List<int> secretKey, this.latestDecryptionAt, this.scheduleAt, this.deletedAt}): _cipherText = cipherText,_nonce = nonce,_mac = mac,_secretKey = secretKey;
   factory _EncryptBox.fromJson(Map<String, dynamic> json) => _$EncryptBoxFromJson(json);
 
 @override final  int? id;
@@ -271,16 +277,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _EncryptBox&&(identical(other.id, id) || other.id == id)&&(identical(other.algorithm, algorithm) || other.algorithm == algorithm)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.codecrypt, codecrypt) || other.codecrypt == codecrypt)&&const DeepCollectionEquality().equals(other._cipherText, _cipherText)&&const DeepCollectionEquality().equals(other._nonce, _nonce)&&const DeepCollectionEquality().equals(other._mac, _mac)&&const DeepCollectionEquality().equals(other._secretKey, _secretKey)&&(identical(other.latestDecryptionAt, latestDecryptionAt) || other.latestDecryptionAt == latestDecryptionAt)&&(identical(other.scheduleAt, scheduleAt) || other.scheduleAt == scheduleAt)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EncryptBox&&(identical(other.id, id) || other.id == id)&&(identical(other.algorithm, algorithm) || other.algorithm == algorithm)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.codecrypt, codecrypt) || other.codecrypt == codecrypt)&&const DeepCollectionEquality().equals(other.cipherText, _cipherText)&&const DeepCollectionEquality().equals(other.nonce, _nonce)&&const DeepCollectionEquality().equals(other.mac, _mac)&&const DeepCollectionEquality().equals(other.secretKey, _secretKey)&&(identical(other.latestDecryptionAt, latestDecryptionAt) || other.latestDecryptionAt == latestDecryptionAt)&&(identical(other.scheduleAt, scheduleAt) || other.scheduleAt == scheduleAt)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,algorithm,userId,codecrypt,const DeepCollectionEquality().hash(_cipherText),const DeepCollectionEquality().hash(_nonce),const DeepCollectionEquality().hash(_mac),const DeepCollectionEquality().hash(_secretKey),latestDecryptionAt,scheduleAt,deletedAt);
+int get hashCode {
+    return Object.hash(runtimeType,id,algorithm,userId,codecrypt,const DeepCollectionEquality().hash(_cipherText),const DeepCollectionEquality().hash(_nonce),const DeepCollectionEquality().hash(_mac),const DeepCollectionEquality().hash(_secretKey),latestDecryptionAt,scheduleAt,deletedAt);
+}
 
 @override
 String toString() {
-  return 'EncryptBox(id: $id, algorithm: $algorithm, userId: $userId, codecrypt: $codecrypt, cipherText: $cipherText, nonce: $nonce, mac: $mac, secretKey: $secretKey, latestDecryptionAt: $latestDecryptionAt, scheduleAt: $scheduleAt, deletedAt: $deletedAt)';
+    return 'EncryptBox(id: $id, algorithm: $algorithm, userId: $userId, codecrypt: $codecrypt, cipherText: $cipherText, nonce: $nonce, mac: $mac, secretKey: $secretKey, latestDecryptionAt: $latestDecryptionAt, scheduleAt: $scheduleAt, deletedAt: $deletedAt)';
 }
 
 

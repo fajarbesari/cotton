@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'current_encryption_controller.dart';
@@ -9,6 +9,7 @@ part of 'current_encryption_controller.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -25,16 +26,21 @@ $EncryptionStateCopyWith<EncryptionState> get copyWith => _$EncryptionStateCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EncryptionState&&(identical(other.user, user) || other.user == user)&&(identical(other.encryptBox, encryptBox) || other.encryptBox == encryptBox)&&(identical(other.importanceLevel, importanceLevel) || other.importanceLevel == importanceLevel)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
+  final _this = this as EncryptionState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EncryptionState&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.encryptBox, _this.encryptBox) || other.encryptBox == _this.encryptBox)&&(identical(other.importanceLevel, _this.importanceLevel) || other.importanceLevel == _this.importanceLevel)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.error, _this.error) || other.error == _this.error));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,user,encryptBox,importanceLevel,isLoading,error);
+int get hashCode {
+  final _this = this as EncryptionState;
+  return Object.hash(runtimeType,_this.user,_this.encryptBox,_this.importanceLevel,_this.isLoading,_this.error);
+}
 
 @override
 String toString() {
-  return 'EncryptionState(user: $user, encryptBox: $encryptBox, importanceLevel: $importanceLevel, isLoading: $isLoading, error: $error)';
+  final _this = this as EncryptionState;
+  return 'EncryptionState(user: ${_this.user}, encryptBox: ${_this.encryptBox}, importanceLevel: ${_this.importanceLevel}, isLoading: ${_this.isLoading}, error: ${_this.error})';
 }
 
 
@@ -63,7 +69,7 @@ class _$EncryptionStateCopyWithImpl<$Res>
 /// Create a copy of EncryptionState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? user = freezed,Object? encryptBox = freezed,Object? importanceLevel = freezed,Object? isLoading = freezed,Object? error = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(EncryptionState(
 user: freezed == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
 as User?,encryptBox: freezed == encryptBox ? _self.encryptBox : encryptBox // ignore: cast_nullable_to_non_nullable
 as EncryptBox?,importanceLevel: freezed == importanceLevel ? _self.importanceLevel : importanceLevel // ignore: cast_nullable_to_non_nullable
@@ -253,16 +259,18 @@ _$EncryptionStateCopyWith<_EncryptionState> get copyWith => __$EncryptionStateCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _EncryptionState&&(identical(other.user, user) || other.user == user)&&(identical(other.encryptBox, encryptBox) || other.encryptBox == encryptBox)&&(identical(other.importanceLevel, importanceLevel) || other.importanceLevel == importanceLevel)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EncryptionState&&(identical(other.user, user) || other.user == user)&&(identical(other.encryptBox, encryptBox) || other.encryptBox == encryptBox)&&(identical(other.importanceLevel, importanceLevel) || other.importanceLevel == importanceLevel)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,user,encryptBox,importanceLevel,isLoading,error);
+int get hashCode {
+    return Object.hash(runtimeType,user,encryptBox,importanceLevel,isLoading,error);
+}
 
 @override
 String toString() {
-  return 'EncryptionState(user: $user, encryptBox: $encryptBox, importanceLevel: $importanceLevel, isLoading: $isLoading, error: $error)';
+    return 'EncryptionState(user: $user, encryptBox: $encryptBox, importanceLevel: $importanceLevel, isLoading: $isLoading, error: $error)';
 }
 
 

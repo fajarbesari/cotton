@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'dashboard_controller.dart';
@@ -9,6 +9,7 @@ part of 'dashboard_controller.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -25,16 +26,21 @@ $DashboardStateCopyWith<DashboardState> get copyWith => _$DashboardStateCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DashboardState&&(identical(other.amount, amount) || other.amount == amount)&&(identical(other.destroyed, destroyed) || other.destroyed == destroyed)&&(identical(other.waiting, waiting) || other.waiting == waiting)&&(identical(other.importance, importance) || other.importance == importance)&&(identical(other.last, last) || other.last == last));
+  final _this = this as DashboardState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DashboardState&&(identical(other.amount, _this.amount) || other.amount == _this.amount)&&(identical(other.destroyed, _this.destroyed) || other.destroyed == _this.destroyed)&&(identical(other.waiting, _this.waiting) || other.waiting == _this.waiting)&&(identical(other.importance, _this.importance) || other.importance == _this.importance)&&(identical(other.last, _this.last) || other.last == _this.last));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,amount,destroyed,waiting,importance,last);
+int get hashCode {
+  final _this = this as DashboardState;
+  return Object.hash(runtimeType,_this.amount,_this.destroyed,_this.waiting,_this.importance,_this.last);
+}
 
 @override
 String toString() {
-  return 'DashboardState(amount: $amount, destroyed: $destroyed, waiting: $waiting, importance: $importance, last: $last)';
+  final _this = this as DashboardState;
+  return 'DashboardState(amount: ${_this.amount}, destroyed: ${_this.destroyed}, waiting: ${_this.waiting}, importance: ${_this.importance}, last: ${_this.last})';
 }
 
 
@@ -63,7 +69,7 @@ class _$DashboardStateCopyWithImpl<$Res>
 /// Create a copy of DashboardState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? amount = freezed,Object? destroyed = freezed,Object? waiting = freezed,Object? importance = freezed,Object? last = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(DashboardState(
 amount: freezed == amount ? _self.amount : amount // ignore: cast_nullable_to_non_nullable
 as int?,destroyed: freezed == destroyed ? _self.destroyed : destroyed // ignore: cast_nullable_to_non_nullable
 as int?,waiting: freezed == waiting ? _self.waiting : waiting // ignore: cast_nullable_to_non_nullable
@@ -241,16 +247,18 @@ _$DashboardStateCopyWith<_DashboardState> get copyWith => __$DashboardStateCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DashboardState&&(identical(other.amount, amount) || other.amount == amount)&&(identical(other.destroyed, destroyed) || other.destroyed == destroyed)&&(identical(other.waiting, waiting) || other.waiting == waiting)&&(identical(other.importance, importance) || other.importance == importance)&&(identical(other.last, last) || other.last == last));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DashboardState&&(identical(other.amount, amount) || other.amount == amount)&&(identical(other.destroyed, destroyed) || other.destroyed == destroyed)&&(identical(other.waiting, waiting) || other.waiting == waiting)&&(identical(other.importance, importance) || other.importance == importance)&&(identical(other.last, last) || other.last == last));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,amount,destroyed,waiting,importance,last);
+int get hashCode {
+    return Object.hash(runtimeType,amount,destroyed,waiting,importance,last);
+}
 
 @override
 String toString() {
-  return 'DashboardState(amount: $amount, destroyed: $destroyed, waiting: $waiting, importance: $importance, last: $last)';
+    return 'DashboardState(amount: $amount, destroyed: $destroyed, waiting: $waiting, importance: $importance, last: $last)';
 }
 
 

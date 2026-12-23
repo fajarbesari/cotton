@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'decryption_controller.dart';
@@ -9,6 +9,7 @@ part of 'decryption_controller.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -25,16 +26,21 @@ $DecryptionStateCopyWith<DecryptionState> get copyWith => _$DecryptionStateCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DecryptionState&&(identical(other.encryptBox, encryptBox) || other.encryptBox == encryptBox)&&(identical(other.crypnote, crypnote) || other.crypnote == crypnote)&&(identical(other.pin, pin) || other.pin == pin)&&(identical(other.isPinValid, isPinValid) || other.isPinValid == isPinValid)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
+  final _this = this as DecryptionState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DecryptionState&&(identical(other.encryptBox, _this.encryptBox) || other.encryptBox == _this.encryptBox)&&(identical(other.crypnote, _this.crypnote) || other.crypnote == _this.crypnote)&&(identical(other.pin, _this.pin) || other.pin == _this.pin)&&(identical(other.isPinValid, _this.isPinValid) || other.isPinValid == _this.isPinValid)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.error, _this.error) || other.error == _this.error));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,encryptBox,crypnote,pin,isPinValid,isLoading,error);
+int get hashCode {
+  final _this = this as DecryptionState;
+  return Object.hash(runtimeType,_this.encryptBox,_this.crypnote,_this.pin,_this.isPinValid,_this.isLoading,_this.error);
+}
 
 @override
 String toString() {
-  return 'DecryptionState(encryptBox: $encryptBox, crypnote: $crypnote, pin: $pin, isPinValid: $isPinValid, isLoading: $isLoading, error: $error)';
+  final _this = this as DecryptionState;
+  return 'DecryptionState(encryptBox: ${_this.encryptBox}, crypnote: ${_this.crypnote}, pin: ${_this.pin}, isPinValid: ${_this.isPinValid}, isLoading: ${_this.isLoading}, error: ${_this.error})';
 }
 
 
@@ -63,7 +69,7 @@ class _$DecryptionStateCopyWithImpl<$Res>
 /// Create a copy of DecryptionState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? encryptBox = freezed,Object? crypnote = freezed,Object? pin = freezed,Object? isPinValid = freezed,Object? isLoading = freezed,Object? error = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(DecryptionState(
 encryptBox: freezed == encryptBox ? _self.encryptBox : encryptBox // ignore: cast_nullable_to_non_nullable
 as EncryptBox?,crypnote: freezed == crypnote ? _self.crypnote : crypnote // ignore: cast_nullable_to_non_nullable
 as Crypnote?,pin: freezed == pin ? _self.pin : pin // ignore: cast_nullable_to_non_nullable
@@ -267,16 +273,18 @@ _$DecryptionStateCopyWith<_DecryptionState> get copyWith => __$DecryptionStateCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DecryptionState&&(identical(other.encryptBox, encryptBox) || other.encryptBox == encryptBox)&&(identical(other.crypnote, crypnote) || other.crypnote == crypnote)&&(identical(other.pin, pin) || other.pin == pin)&&(identical(other.isPinValid, isPinValid) || other.isPinValid == isPinValid)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DecryptionState&&(identical(other.encryptBox, encryptBox) || other.encryptBox == encryptBox)&&(identical(other.crypnote, crypnote) || other.crypnote == crypnote)&&(identical(other.pin, pin) || other.pin == pin)&&(identical(other.isPinValid, isPinValid) || other.isPinValid == isPinValid)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,encryptBox,crypnote,pin,isPinValid,isLoading,error);
+int get hashCode {
+    return Object.hash(runtimeType,encryptBox,crypnote,pin,isPinValid,isLoading,error);
+}
 
 @override
 String toString() {
-  return 'DecryptionState(encryptBox: $encryptBox, crypnote: $crypnote, pin: $pin, isPinValid: $isPinValid, isLoading: $isLoading, error: $error)';
+    return 'DecryptionState(encryptBox: $encryptBox, crypnote: $crypnote, pin: $pin, isPinValid: $isPinValid, isLoading: $isLoading, error: $error)';
 }
 
 

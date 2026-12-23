@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'crypnote.dart';
@@ -9,6 +9,7 @@ part of 'crypnote.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $CrypnoteCopyWith<Crypnote> get copyWith => _$CrypnoteCopyWithImpl<Crypnote>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Crypnote&&(identical(other.id, id) || other.id == id)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.isCompleted, isCompleted) || other.isCompleted == isCompleted)&&(identical(other.importanceLevel, importanceLevel) || other.importanceLevel == importanceLevel));
+  final _this = this as Crypnote;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Crypnote&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.isCompleted, _this.isCompleted) || other.isCompleted == _this.isCompleted)&&(identical(other.importanceLevel, _this.importanceLevel) || other.importanceLevel == _this.importanceLevel));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,userId,body,createdAt,isCompleted,importanceLevel);
+int get hashCode {
+  final _this = this as Crypnote;
+  return Object.hash(runtimeType,_this.id,_this.userId,_this.body,_this.createdAt,_this.isCompleted,_this.importanceLevel);
+}
 
 @override
 String toString() {
-  return 'Crypnote(id: $id, userId: $userId, body: $body, createdAt: $createdAt, isCompleted: $isCompleted, importanceLevel: $importanceLevel)';
+  final _this = this as Crypnote;
+  return 'Crypnote(id: ${_this.id}, userId: ${_this.userId}, body: ${_this.body}, createdAt: ${_this.createdAt}, isCompleted: ${_this.isCompleted}, importanceLevel: ${_this.importanceLevel})';
 }
 
 
@@ -66,7 +72,7 @@ class _$CrypnoteCopyWithImpl<$Res>
 /// Create a copy of Crypnote
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? userId = null,Object? body = null,Object? createdAt = freezed,Object? isCompleted = null,Object? importanceLevel = null,}) {
-  return _then(_self.copyWith(
+  return _then(Crypnote(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as UuidValue,userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
 as int,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
@@ -237,16 +243,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Crypnote&&(identical(other.id, id) || other.id == id)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.isCompleted, isCompleted) || other.isCompleted == isCompleted)&&(identical(other.importanceLevel, importanceLevel) || other.importanceLevel == importanceLevel));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Crypnote&&(identical(other.id, id) || other.id == id)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.isCompleted, isCompleted) || other.isCompleted == isCompleted)&&(identical(other.importanceLevel, importanceLevel) || other.importanceLevel == importanceLevel));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,userId,body,createdAt,isCompleted,importanceLevel);
+int get hashCode {
+    return Object.hash(runtimeType,id,userId,body,createdAt,isCompleted,importanceLevel);
+}
 
 @override
 String toString() {
-  return 'Crypnote(id: $id, userId: $userId, body: $body, createdAt: $createdAt, isCompleted: $isCompleted, importanceLevel: $importanceLevel)';
+    return 'Crypnote(id: $id, userId: $userId, body: $body, createdAt: $createdAt, isCompleted: $isCompleted, importanceLevel: $importanceLevel)';
 }
 
 

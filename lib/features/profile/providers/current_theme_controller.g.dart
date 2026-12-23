@@ -48,7 +48,7 @@ abstract class _$CurrentThemeController extends $Notifier<CrypnoteThemeMode> {
   CrypnoteThemeMode build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<CrypnoteThemeMode, CrypnoteThemeMode>;
     final element =
         ref.element
@@ -58,6 +58,6 @@ abstract class _$CurrentThemeController extends $Notifier<CrypnoteThemeMode> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'register_controller.dart';
@@ -9,6 +9,7 @@ part of 'register_controller.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -25,16 +26,21 @@ $RegisterStateCopyWith<RegisterState> get copyWith => _$RegisterStateCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RegisterState&&(identical(other.isAuthenticated, isAuthenticated) || other.isAuthenticated == isAuthenticated)&&(identical(other.user, user) || other.user == user)&&(identical(other.usernameValidation, usernameValidation) || other.usernameValidation == usernameValidation)&&(identical(other.passwordValidation, passwordValidation) || other.passwordValidation == passwordValidation)&&(identical(other.isObsecure, isObsecure) || other.isObsecure == isObsecure)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
+  final _this = this as RegisterState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RegisterState&&(identical(other.isAuthenticated, _this.isAuthenticated) || other.isAuthenticated == _this.isAuthenticated)&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.usernameValidation, _this.usernameValidation) || other.usernameValidation == _this.usernameValidation)&&(identical(other.passwordValidation, _this.passwordValidation) || other.passwordValidation == _this.passwordValidation)&&(identical(other.isObsecure, _this.isObsecure) || other.isObsecure == _this.isObsecure)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.error, _this.error) || other.error == _this.error));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,isAuthenticated,user,usernameValidation,passwordValidation,isObsecure,isLoading,error);
+int get hashCode {
+  final _this = this as RegisterState;
+  return Object.hash(runtimeType,_this.isAuthenticated,_this.user,_this.usernameValidation,_this.passwordValidation,_this.isObsecure,_this.isLoading,_this.error);
+}
 
 @override
 String toString() {
-  return 'RegisterState(isAuthenticated: $isAuthenticated, user: $user, usernameValidation: $usernameValidation, passwordValidation: $passwordValidation, isObsecure: $isObsecure, isLoading: $isLoading, error: $error)';
+  final _this = this as RegisterState;
+  return 'RegisterState(isAuthenticated: ${_this.isAuthenticated}, user: ${_this.user}, usernameValidation: ${_this.usernameValidation}, passwordValidation: ${_this.passwordValidation}, isObsecure: ${_this.isObsecure}, isLoading: ${_this.isLoading}, error: ${_this.error})';
 }
 
 
@@ -63,7 +69,7 @@ class _$RegisterStateCopyWithImpl<$Res>
 /// Create a copy of RegisterState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? isAuthenticated = freezed,Object? user = freezed,Object? usernameValidation = freezed,Object? passwordValidation = freezed,Object? isObsecure = null,Object? isLoading = freezed,Object? error = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(RegisterState(
 isAuthenticated: freezed == isAuthenticated ? _self.isAuthenticated : isAuthenticated // ignore: cast_nullable_to_non_nullable
 as bool?,user: freezed == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
 as User?,usernameValidation: freezed == usernameValidation ? _self.usernameValidation : usernameValidation // ignore: cast_nullable_to_non_nullable
@@ -245,16 +251,18 @@ _$RegisterStateCopyWith<_RegisterState> get copyWith => __$RegisterStateCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _RegisterState&&(identical(other.isAuthenticated, isAuthenticated) || other.isAuthenticated == isAuthenticated)&&(identical(other.user, user) || other.user == user)&&(identical(other.usernameValidation, usernameValidation) || other.usernameValidation == usernameValidation)&&(identical(other.passwordValidation, passwordValidation) || other.passwordValidation == passwordValidation)&&(identical(other.isObsecure, isObsecure) || other.isObsecure == isObsecure)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RegisterState&&(identical(other.isAuthenticated, isAuthenticated) || other.isAuthenticated == isAuthenticated)&&(identical(other.user, user) || other.user == user)&&(identical(other.usernameValidation, usernameValidation) || other.usernameValidation == usernameValidation)&&(identical(other.passwordValidation, passwordValidation) || other.passwordValidation == passwordValidation)&&(identical(other.isObsecure, isObsecure) || other.isObsecure == isObsecure)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,isAuthenticated,user,usernameValidation,passwordValidation,isObsecure,isLoading,error);
+int get hashCode {
+    return Object.hash(runtimeType,isAuthenticated,user,usernameValidation,passwordValidation,isObsecure,isLoading,error);
+}
 
 @override
 String toString() {
-  return 'RegisterState(isAuthenticated: $isAuthenticated, user: $user, usernameValidation: $usernameValidation, passwordValidation: $passwordValidation, isObsecure: $isObsecure, isLoading: $isLoading, error: $error)';
+    return 'RegisterState(isAuthenticated: $isAuthenticated, user: $user, usernameValidation: $usernameValidation, passwordValidation: $passwordValidation, isObsecure: $isObsecure, isLoading: $isLoading, error: $error)';
 }
 
 

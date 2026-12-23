@@ -56,7 +56,7 @@ abstract class _$CurrentNearestEncryptBoxController
   NearestEncryptBoxState build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref =
         this.ref as $Ref<NearestEncryptBoxState, NearestEncryptBoxState>;
     final element =
@@ -67,6 +67,6 @@ abstract class _$CurrentNearestEncryptBoxController
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

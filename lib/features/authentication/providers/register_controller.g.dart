@@ -48,7 +48,7 @@ abstract class _$RegisterController extends $Notifier<RegisterState> {
   RegisterState build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<RegisterState, RegisterState>;
     final element =
         ref.element
@@ -58,6 +58,6 @@ abstract class _$RegisterController extends $Notifier<RegisterState> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

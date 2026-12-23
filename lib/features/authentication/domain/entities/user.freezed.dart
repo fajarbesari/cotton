@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'user.dart';
@@ -9,6 +9,7 @@ part of 'user.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -27,23 +28,29 @@ $UserCopyWith<User> get copyWith => _$UserCopyWithImpl<User>(this as User, _$ide
 
 @override
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as User;
   properties
     ..add(DiagnosticsProperty('type', 'User'))
-    ..add(DiagnosticsProperty('id', id))..add(DiagnosticsProperty('login', login))..add(DiagnosticsProperty('firstname', firstname))..add(DiagnosticsProperty('lastname', lastname))..add(DiagnosticsProperty('pin', pin));
+    ..add(DiagnosticsProperty('id', _this.id))..add(DiagnosticsProperty('login', _this.login))..add(DiagnosticsProperty('firstname', _this.firstname))..add(DiagnosticsProperty('lastname', _this.lastname))..add(DiagnosticsProperty('pin', _this.pin));
 }
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is User&&(identical(other.id, id) || other.id == id)&&(identical(other.login, login) || other.login == login)&&(identical(other.firstname, firstname) || other.firstname == firstname)&&(identical(other.lastname, lastname) || other.lastname == lastname)&&(identical(other.pin, pin) || other.pin == pin));
+  final _this = this as User;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is User&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.login, _this.login) || other.login == _this.login)&&(identical(other.firstname, _this.firstname) || other.firstname == _this.firstname)&&(identical(other.lastname, _this.lastname) || other.lastname == _this.lastname)&&(identical(other.pin, _this.pin) || other.pin == _this.pin));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,login,firstname,lastname,pin);
+int get hashCode {
+  final _this = this as User;
+  return Object.hash(runtimeType,_this.id,_this.login,_this.firstname,_this.lastname,_this.pin);
+}
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-  return 'User(id: $id, login: $login, firstname: $firstname, lastname: $lastname, pin: $pin)';
+  final _this = this as User;
+  return 'User(id: ${_this.id}, login: ${_this.login}, firstname: ${_this.firstname}, lastname: ${_this.lastname}, pin: ${_this.pin})';
 }
 
 
@@ -72,7 +79,7 @@ class _$UserCopyWithImpl<$Res>
 /// Create a copy of User
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? login = null,Object? firstname = freezed,Object? lastname = freezed,Object? pin = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(User(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int?,login: null == login ? _self.login : login // ignore: cast_nullable_to_non_nullable
 as Login,firstname: freezed == firstname ? _self.firstname : firstname // ignore: cast_nullable_to_non_nullable
@@ -261,23 +268,25 @@ Map<String, dynamic> toJson() {
 }
 @override
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
-  properties
+    properties
     ..add(DiagnosticsProperty('type', 'User'))
     ..add(DiagnosticsProperty('id', id))..add(DiagnosticsProperty('login', login))..add(DiagnosticsProperty('firstname', firstname))..add(DiagnosticsProperty('lastname', lastname))..add(DiagnosticsProperty('pin', pin));
 }
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _User&&(identical(other.id, id) || other.id == id)&&(identical(other.login, login) || other.login == login)&&(identical(other.firstname, firstname) || other.firstname == firstname)&&(identical(other.lastname, lastname) || other.lastname == lastname)&&(identical(other.pin, pin) || other.pin == pin));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _User&&(identical(other.id, id) || other.id == id)&&(identical(other.login, login) || other.login == login)&&(identical(other.firstname, firstname) || other.firstname == firstname)&&(identical(other.lastname, lastname) || other.lastname == lastname)&&(identical(other.pin, pin) || other.pin == pin));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,login,firstname,lastname,pin);
+int get hashCode {
+    return Object.hash(runtimeType,id,login,firstname,lastname,pin);
+}
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-  return 'User(id: $id, login: $login, firstname: $firstname, lastname: $lastname, pin: $pin)';
+    return 'User(id: $id, login: $login, firstname: $firstname, lastname: $lastname, pin: $pin)';
 }
 
 

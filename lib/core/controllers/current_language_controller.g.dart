@@ -48,7 +48,7 @@ abstract class _$CurrentLanguageController extends $Notifier<Lang?> {
   Lang? build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<Lang?, Lang?>;
     final element =
         ref.element
@@ -58,6 +58,6 @@ abstract class _$CurrentLanguageController extends $Notifier<Lang?> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

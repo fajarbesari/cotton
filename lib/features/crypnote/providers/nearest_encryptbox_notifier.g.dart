@@ -41,7 +41,7 @@ abstract class _$NearestEncryptBoxNotifier
   Stream<NearestFlow> build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<AsyncValue<NearestFlow>, NearestFlow>;
     final element =
         ref.element
@@ -51,6 +51,6 @@ abstract class _$NearestEncryptBoxNotifier
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

@@ -65,6 +65,6 @@ extension CrypnoteDbX on Crypnote {
         ? DateTime.parse(map["createdAt"] as String)
         : null,
     isCompleted: (map["isCompleted"]) == 1 ? true : false,
-    importanceLevel: ImportanceLevel.fromName(map['importanceLevel']),
+    importanceLevel: ImportanceLevel.fromInt(map['importanceLevel'] as int?),
   );
 }

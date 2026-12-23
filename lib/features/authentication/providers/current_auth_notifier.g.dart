@@ -48,7 +48,7 @@ abstract class _$CurrentAuthNotifier extends $Notifier<AuthGuard> {
   AuthGuard build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<AuthGuard, AuthGuard>;
     final element =
         ref.element
@@ -58,6 +58,6 @@ abstract class _$CurrentAuthNotifier extends $Notifier<AuthGuard> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

@@ -50,7 +50,7 @@ abstract class _$CurrentEncryptionController
   EncryptionState build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<EncryptionState, EncryptionState>;
     final element =
         ref.element
@@ -60,6 +60,6 @@ abstract class _$CurrentEncryptionController
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }
