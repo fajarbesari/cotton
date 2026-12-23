@@ -3,12 +3,10 @@ import 'dart:convert';
 import 'package:crypnote/core/exceptions/crypnote_exception.dart';
 import 'package:crypnote/core/locator_service.dart';
 import 'package:crypnote/features/authentication/domain/entities/login.dart';
-import 'package:crypnote/features/authentication/domain/entities/pin.dart';
 import 'package:crypnote/features/authentication/domain/entities/user.dart';
 import 'package:crypnote/features/authentication/domain/models/auth_model.dart';
 import 'package:crypnote/features/authentication/domain/models/login_model.dart';
 import 'package:crypnote/features/authentication/domain/models/register_model.dart';
-import 'package:crypnote/features/authentication/domain/models/user_model.dart';
 import 'package:crypnote/repositories/user_repository.dart';
 import 'package:crypnote/services/preferences.dart';
 import 'package:crypnote/services/secure_storage.dart';
@@ -46,7 +44,6 @@ class FakeUserRepository implements UserRepository {
     return user;
   }
 
-  // no-op: satisfy potential extra members if any
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -127,10 +124,10 @@ void main() {
     });
 
     test('edge case: length boundary (<= 5 username, <= 8 password is invalid)', () {
-      expect(model.usernameValidator('12345', 'empty', 'short'), 'short'); // length 5
-      expect(model.usernameValidator('123456', 'empty', 'short'), isNull); // length 6
-      expect(model.passwordValidator('12345678', 'empty', 'short'), 'short'); // length 8
-      expect(model.passwordValidator('123456789', 'empty', 'short'), isNull); // length 9
+      expect(model.usernameValidator('12345', 'empty', 'short'), 'short');
+      expect(model.usernameValidator('123456', 'empty', 'short'), isNull);
+      expect(model.passwordValidator('12345678', 'empty', 'short'), 'short');
+      expect(model.passwordValidator('123456789', 'empty', 'short'), isNull);
     });
 
     test('regression: obsecureModify toggles value', () {
@@ -178,21 +175,16 @@ void main() {
 
       expect(user.firstname, 'alice01');
       expect(user.login.username, 'alice01');
-      // password is hashed (not plain)
       expect(user.login.password, isNot('password123'));
-      expect(user.login.password, isNotEmpty);
+      expect(Tokenize.isV2(user.login.password), isTrue);
 
-      // registration stores password token in secure storage and user payload keyed by hash
       final token = secure.store['PASSWORD_SECURE_KEY'];
       expect(token, isNotNull);
       expect(token, user.login.password);
-      // user stored in secure storage keyed by hashed password
       expect(secure.store.containsKey(token!), isTrue);
       // note: prefs TOKEN_SECURE_KEY is set during authentication(), not registration()
       expect(prefs.store['TOKEN_SECURE_KEY'], isNull);
 
-      // repo create called (fire-and-forget in code, but our fake records it)
-      await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(userRepo.users.length, 1);
       expect(userRepo.users.first.login.username, 'alice01');
     });
@@ -200,28 +192,28 @@ void main() {
     test('negative: registration fails when username already exists', () async {
       final auth = AuthModel();
       const login = Login(username: 'alice01', password: 'password123');
-
-      // seed existing user with same username
       userRepo.users.add(User(id: 1, login: login, firstname: 'alice01'));
 
       await expectLater(() => auth.registration(login), throwsA(anything));
     });
 
-    test('edge case: registration hashes deterministically for same login payload', () async {
+    test('edge case: registration uses salted v2 hash (not deterministic)', () async {
       final auth = AuthModel();
       const login = Login(username: 'alice01', password: 'password123');
-      final expected = await Tokenize.generate(jsonEncode(login));
 
       final user = await auth.registration(login);
-      expect(user.login.password, expected);
+      final other = await Tokenize.create('password123');
+
+      expect(Tokenize.isV2(user.login.password), isTrue);
+      expect(user.login.password, isNot(other.encoded));
+      expect(await Tokenize.verify('password123', encoded: user.login.password), isTrue);
     });
 
     test('happy path: authentication succeeds for registered user', () async {
       final auth = AuthModel();
       const login = Login(username: 'alice01', password: 'password123');
 
-      // simulate registered user in repo with hashed password
-      final hashed = await Tokenize.generate(jsonEncode(login));
+      final hashed = (await Tokenize.create('password123')).encoded;
       userRepo.users.add(User(id: 10, login: Login(username: 'alice01', password: hashed), firstname: 'alice01'));
 
       final user = await auth.authentication(login);
@@ -230,6 +222,7 @@ void main() {
       expect(user!.id, 10);
       expect(prefs.store['TOKEN_SECURE_KEY'], hashed);
       expect(secure.store['PASSWORD_SECURE_KEY'], hashed);
+      expect(secure.store.containsKey(hashed), isTrue);
     });
 
     test('negative: authentication fails for unknown username/password', () async {
@@ -247,17 +240,34 @@ void main() {
       const correct = Login(username: 'alice01', password: 'password123');
       final wrong = Login(username: 'alice01', password: 'wrongpass');
 
-      final hashed = await Tokenize.generate(jsonEncode(correct));
+      final hashed = (await Tokenize.create('password123')).encoded;
       userRepo.users.add(User(id: 10, login: Login(username: 'alice01', password: hashed), firstname: 'alice01'));
 
       await expectLater(() => auth.authentication(wrong), throwsA(isA<CrypnoteException>()));
     });
 
-    test('happy path: get() restores session when tokens match', () async {
+    test('migration: legacy-mid hash authenticates and upgrades to v2', () async {
       final auth = AuthModel();
       const login = Login(username: 'alice01', password: 'password123');
-      final hashed = await Tokenize.generate(jsonEncode(login));
+      final legacyMid = await Tokenize.generate('password123');
+      userRepo.users.add(User(id: 11, login: Login(username: 'alice01', password: legacyMid), firstname: 'alice01'));
+
+      final user = await auth.authentication(login);
+
+      expect(user, isNotNull);
+      expect(Tokenize.isV2(user!.login.password), isTrue);
+      expect(user.login.password, isNot(legacyMid));
+      expect(userRepo.users.first.login.password, user.login.password);
+      expect(prefs.store['TOKEN_SECURE_KEY'], user.login.password);
+      expect(secure.store['PASSWORD_SECURE_KEY'], user.login.password);
+      expect(secure.store.containsKey(legacyMid), isFalse);
+    });
+
+    test('happy path: get() restores session when tokens match', () async {
+      final auth = AuthModel();
+      final hashed = (await Tokenize.create('password123')).encoded;
       final storedUser = User(id: 7, login: Login(username: 'alice01', password: hashed), firstname: 'alice01');
+      userRepo.users.add(storedUser);
 
       prefs.store['TOKEN_SECURE_KEY'] = hashed;
       secure.store['PASSWORD_SECURE_KEY'] = hashed;
@@ -286,15 +296,16 @@ void main() {
 
     test('happy path: deletation clears stored auth keys', () async {
       final auth = AuthModel();
-      prefs.store['TOKEN_SECURE_KEY'] = 't';
-      secure.store['USER_SECURE_KEY'] = 'u';
-      secure.store['PASSWORD_SECURE_KEY'] = 'p';
+      const passwordHash = r'v2$salt$hash';
+      prefs.store['TOKEN_SECURE_KEY'] = passwordHash;
+      secure.store['PASSWORD_SECURE_KEY'] = passwordHash;
+      secure.store[passwordHash] = '{"id":1}';
 
       final result = await auth.deletation();
       expect(result, isTrue);
       expect(prefs.store.containsKey('TOKEN_SECURE_KEY'), isFalse);
-      expect(secure.store.containsKey('USER_SECURE_KEY'), isFalse);
       expect(secure.store.containsKey('PASSWORD_SECURE_KEY'), isFalse);
+      expect(secure.store.containsKey(passwordHash), isFalse);
     });
 
     test('negative: deletation reports failure when secure storage throws', () async {
@@ -308,6 +319,7 @@ void main() {
 
       final auth = AuthModel();
       prefs.store['TOKEN_SECURE_KEY'] = 't';
+      secure.store['PASSWORD_SECURE_KEY'] = 't';
       final result = await auth.deletation();
       expect(result, isFalse);
     });
@@ -328,13 +340,10 @@ void main() {
       final authed = await auth.authentication(login);
       expect(authed, isNotNull);
 
-      // secure store also needs the user map under hashed key for get() to work;
-      // registration saved it already.
       final restored = await auth.get();
       expect(restored, isNotNull);
       expect(restored!.login.username, 'bobuser');
     });
   });
-
 }
 
