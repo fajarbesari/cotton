@@ -16,7 +16,8 @@ class EncryptorService {
   List<int>? _modifiedKey;
 
   Cipher get algorithm => _algorithm ?? AesGcm.with128bits();
-  SecretKey get secretKey => _secretKey ?? SecretKeyData.random(length: 32);
+  static final SecretKey _fallbackSecretKey = SecretKeyData.random(length: 32);
+  SecretKey get secretKey => _secretKey ?? _fallbackSecretKey;
   List<int>? get modifiedKey => _modifiedKey;
   set modifiedKey(List<int>? value) => _modifiedKey = value;
 
@@ -161,3 +162,4 @@ extension SecretKeyX on SecretKey {
 extension SecretKeyDataX on SecretKeyData {
   static SecretKey fromBytes(List<int> bytes) => SecretKey(List<int>.from(bytes));
 }
+

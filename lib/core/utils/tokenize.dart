@@ -13,6 +13,10 @@ class Tokenize {
   /// Deterministically derives a hex token from [password].
   /// Note: changing this algorithm/nonce strategy invalidates existing stored hashes.
   static Future<String> generate(String password) async {
+    if (password.isEmpty) {
+      throw ArgumentError('password must not be empty');
+    }
+
     final nonce = _nonceFromPassword(password);
 
     final secretKey = await _algorithm.deriveKeyFromPassword(
