@@ -167,7 +167,7 @@ void main() {
       await locator.reset();
     });
 
-    test('happy path: registration stores user and tokens, returns registered user', () async {
+    test('happy path: registration creates user only (no session persisted)', () async {
       final auth = AuthModel();
       final login = const Login(username: 'alice01', password: 'password123');
 
@@ -178,12 +178,10 @@ void main() {
       expect(user.login.password, isNot('password123'));
       expect(Tokenize.isV2(user.login.password), isTrue);
 
-      final token = secure.store['PASSWORD_SECURE_KEY'];
-      expect(token, isNotNull);
-      expect(token, user.login.password);
-      expect(secure.store.containsKey(token!), isTrue);
-      // note: prefs TOKEN_SECURE_KEY is set during authentication(), not registration()
+      // Explicit login required: registration must not persist session keys.
+      expect(secure.store['PASSWORD_SECURE_KEY'], isNull);
       expect(prefs.store['TOKEN_SECURE_KEY'], isNull);
+      expect(secure.store.containsKey(user.login.password), isFalse);
 
       expect(userRepo.users.length, 1);
       expect(userRepo.users.first.login.username, 'alice01');

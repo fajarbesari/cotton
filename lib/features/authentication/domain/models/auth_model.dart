@@ -104,11 +104,6 @@ class AuthModel {
     );
 
     final created = await _userRepository.createUser(newUser);
-
-    // Store session payload keyed by password hash for restore.
-    await _secureStorage.save(created.login.password, jsonEncode(created.toDbMap()));
-    await _secureStorage.save(_passwordSecureKey, created.login.password);
-
     return created;
   }
 
@@ -152,4 +147,5 @@ class AuthModel {
     }
   }
 }
+
 
