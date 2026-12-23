@@ -1,4 +1,6 @@
-﻿import 'package:crypnote/core/locator_service.dart';
+﻿import 'package:crypnote/core/exceptions/crypnote_exception.dart';
+import 'package:crypnote/core/locator_service.dart';
+import 'package:crypnote/features/crypnote/domain/entities/encryptbox.dart';
 import 'package:crypnote/services/encryptor_service.dart';
 import 'package:crypnote/services/preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,6 +73,27 @@ void main() {
       expect(service.algorithm.name, 'Chacha20');
       expect(await service.secretKey.extractBytes(), beforeKey);
       expect(prefs.store[EncryptorService.cipherKey], 'Chacha20');
+    });
+
+    test('decrypt throws CryptoException on invalid box payload', () async {
+      final service = locator<EncryptorService>();
+      await service.ensureInitialized();
+
+      final badBox = EncryptBox(
+        id: 1,
+        algorithm: 'AesGcm',
+        userId: 1,
+        codecrypt: 1,
+        cipherText: const [1, 2, 3],
+        nonce: const [1],
+        mac: const [1],
+        secretKey: const [1, 2, 3],
+      );
+
+      await expectLater(
+        () => service.decrypt(badBox),
+        throwsA(isA<CryptoException>().having((e) => e.code, 'code', 'crypto.decrypt_failed')),
+      );
     });
   });
 }

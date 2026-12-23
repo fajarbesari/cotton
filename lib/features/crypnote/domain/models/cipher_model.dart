@@ -1,4 +1,4 @@
-﻿import 'package:cryptography/cryptography.dart';
+import 'package:cryptography/cryptography.dart';
 
 import '../../../../core/locator_service.dart';
 import '../../../../services/encryptor_service.dart';
@@ -22,7 +22,6 @@ class CipherModel {
     return algorithm;
   }
 
-  Future<SecretKey> genererateSecretKey() => generateSecretKey();
 
   Future<SecretKey> generateSecretKey() async {
     final updatedSecretKey = await _encryptorService.secretKeyHelper.createSecretKey();
