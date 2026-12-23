@@ -11,18 +11,22 @@ class SqfliteService {
 
   // open the database by the path
   Future<Database> initialize() async {
-    DatabaseFactory databaseFactory;
+    DatabaseFactory dbFactory;
     if (kIsWeb) {
       // Use the specialized web factory for persistent storage
-      databaseFactory = databaseFactoryFfiWeb;
+      dbFactory = databaseFactoryFfiWeb;
     } else {
       // Standard initialization for Mobile/Desktop
       sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
+      dbFactory = databaseFactoryFfi;
     }
-    var path = join(await getDatabasesPath(), 'crypnote.db');
 
-    return await databaseFactory.openDatabase(
+    // Set global factory for APIs like getDatabasesPath() that rely on it.
+    databaseFactory = dbFactory;
+
+    final path = join(await dbFactory.getDatabasesPath(), 'crypnote.db');
+
+    return await dbFactory.openDatabase(
       path,
       options: OpenDatabaseOptions(
         version: databaseVersion,
