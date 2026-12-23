@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'package:crypnote/features/crypnote/domain/entities/crypnote.dart';
 import 'package:crypnote/features/crypnote/domain/entities/encryptbox.dart';
 import 'package:crypnote/services/encryptor_service.dart';
@@ -92,7 +92,6 @@ class MockEncryptbox {
       isCompleted: true,
       importanceLevel: ImportanceLevel.levelTwo,
     ),
-    // … continue this pattern up to id: 100
   ];
 
   Future<List<Crypnote>> mockCrypotes(int userId) async {
@@ -100,22 +99,26 @@ class MockEncryptbox {
   }
 
   Future<List<EncryptBox>> mockEncryptBox(int userId) async {
-    List<EncryptBox> cache = [];
+    final cache = <EncryptBox>[];
 
-    for (var note in crypnotes) {
-      final secretBox = await _encryptor.encrypt(jsonEncode(note));
+    for (final note in crypnotes) {
+      final secretBox = await _encryptor.encrypt(jsonEncode(note.toJson()));
       final now = DateTime.now();
-      final code = CodecryptHelper.generate(secretBox?.cipherText.length ?? 1);
+      final code = CodecryptHelper.generate(secretBox.cipherText.length);
+      final modifiedKey = _encryptor.modifiedKey;
+      if (modifiedKey == null) {
+        throw StateError('Encryptor did not produce a modified key');
+      }
 
       cache.add(
         EncryptBox(
           algorithm: _encryptor.algorithm.name,
           userId: note.userId,
           codecrypt: code,
-          cipherText: secretBox!.cipherText,
+          cipherText: secretBox.cipherText,
           nonce: secretBox.nonce,
           mac: secretBox.mac.bytes,
-          secretKey: _encryptor.modifiedKey!,
+          secretKey: modifiedKey,
           latestDecryptionAt: now.subtract(Duration(days: now.millisecond)),
         ),
       );

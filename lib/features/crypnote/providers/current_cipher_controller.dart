@@ -57,10 +57,11 @@ class CurrentCipherController extends _$CurrentCipherController {
   Future<void> generateSecretKey() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final sk = await _cipherModel.genererateSecretKey();
+      final sk = await _cipherModel.generateSecretKey();
       state = state.copyWith(secretKey: sk, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
     }
   }
 }
+

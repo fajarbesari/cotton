@@ -15,10 +15,24 @@ class EncryptorService {
   SecretKey? _secretKey;
   List<int>? _modifiedKey;
 
-  static final SecretKey _fallbackSecretKey = SecretKeyData.random(length: 32);
+  bool get isInitialized => _algorithm != null && _secretKey != null;
 
-  Cipher get algorithm => _algorithm ?? AesGcm.with128bits();
-  SecretKey get secretKey => _secretKey ?? _fallbackSecretKey;
+  Cipher get algorithm {
+    final value = _algorithm;
+    if (value == null) {
+      throw StateError('EncryptorService not initialized. Call ensureInitialized() first.');
+    }
+    return value;
+  }
+
+  SecretKey get secretKey {
+    final value = _secretKey;
+    if (value == null) {
+      throw StateError('EncryptorService not initialized. Call ensureInitialized() first.');
+    }
+    return value;
+  }
+
   List<int>? get modifiedKey => _modifiedKey;
   set modifiedKey(List<int>? value) => _modifiedKey = value;
 
@@ -108,7 +122,7 @@ class EncryptorService {
   }
 
   Future<void> _ensureInitialized() async {
-    if (_algorithm == null || _secretKey == null) {
+    if (!isInitialized) {
       await initialize();
     }
   }
