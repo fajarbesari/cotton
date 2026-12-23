@@ -14,13 +14,17 @@ class CipherModel {
   Cipher get algorithm => _encryptorService.algorithm;
   SecretKey? get secretKey => _encryptorService.secretKey;
 
+  Future<void> ensureInitialized() => _encryptorService.ensureInitialized();
+
   Future<Cipher> changeAlgorithm(String name) async {
     final algorithm = CipherX.fromName(name);
     await _encryptorService.setAlgorithm(algorithm);
     return algorithm;
   }
 
-  Future<SecretKey> genererateSecretKey() async {
+  Future<SecretKey> genererateSecretKey() => generateSecretKey();
+
+  Future<SecretKey> generateSecretKey() async {
     final updatedSecretKey = await _encryptorService.secretKeyHelper.createSecretKey();
     await _encryptorService.setSecretKey(updatedSecretKey);
     return updatedSecretKey;

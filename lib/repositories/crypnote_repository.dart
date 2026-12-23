@@ -30,15 +30,24 @@ class CrypnoteRepository {
         .toList();
 
     final crypnotes = <Crypnote>[];
+    var skipped = 0;
     for (final box in encryptboxes) {
       try {
         final decrypted = await _encryptor.decrypt(box);
         final decoded = jsonDecode(decrypted);
-        if (decoded is! Map<String, dynamic>) continue;
+        if (decoded is! Map<String, dynamic>) {
+          skipped++;
+          continue;
+        }
         crypnotes.add(_decodeCrypnote(decoded));
       } catch (_) {
+        skipped++;
         // Skip corrupted/undecryptable entries instead of failing the whole collection.
       }
+    }
+    if (skipped > 0) {
+      // ignore: avoid_print
+      print('[CrypnoteRepository] Skipped ' + skipped.toString() + ' undecryptable/corrupted record(s) for userId=' + userId.toString());
     }
 
     return crypnotes;
@@ -126,3 +135,4 @@ class CrypnoteRepository {
     }
   }
 }
+

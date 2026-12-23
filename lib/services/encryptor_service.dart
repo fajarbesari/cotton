@@ -15,8 +15,9 @@ class EncryptorService {
   SecretKey? _secretKey;
   List<int>? _modifiedKey;
 
-  Cipher get algorithm => _algorithm ?? AesGcm.with128bits();
   static final SecretKey _fallbackSecretKey = SecretKeyData.random(length: 32);
+
+  Cipher get algorithm => _algorithm ?? AesGcm.with128bits();
   SecretKey get secretKey => _secretKey ?? _fallbackSecretKey;
   List<int>? get modifiedKey => _modifiedKey;
   set modifiedKey(List<int>? value) => _modifiedKey = value;
@@ -25,6 +26,8 @@ class EncryptorService {
   static const String secretKeyKey = 'SECRET_KEY';
 
   List<Cipher> get ciphers => CipherX.ciphers;
+
+  Future<void> ensureInitialized() => _ensureInitialized();
 
   Future<void> initialize() async {
     final stored = await Future.wait<String?>([
@@ -162,4 +165,3 @@ extension SecretKeyX on SecretKey {
 extension SecretKeyDataX on SecretKeyData {
   static SecretKey fromBytes(List<int> bytes) => SecretKey(List<int>.from(bytes));
 }
-

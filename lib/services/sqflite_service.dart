@@ -29,19 +29,32 @@ class SqfliteService {
       path,
       options: OpenDatabaseOptions(
         version: databaseVersion,
+        onConfigure: (db) async {
+          // Best-effort; some platforms/backends may not support it.
+          try {
+            await db.execute('PRAGMA foreign_keys = ON');
+          } catch (_) {}
+        },
         onCreate: (db, version) async {
           await _createSchema(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
-          // Add migrations here as schema evolves.
-          if (oldVersion < 2) {
-            await _createSchema(db, safe: true);
-          }
+          await _migrate(db, oldVersion, newVersion);
         },
       ),
     );
 
     return _db!;
+  }
+
+  Future<void> _migrate(Database db, int oldVersion, int newVersion) async {
+    // v1 -> v2: baseline schema (no column-level changes required).
+    if (oldVersion < 2) {
+      await _createSchema(db, safe: true);
+    }
+
+    // Future migrations:
+    // if (oldVersion < 3) { ... }
   }
 
   Future<void> _createSchema(Database db, {bool safe = false}) async {

@@ -26,16 +26,18 @@ class AuthModel {
       if (passwordHash == null || passwordHash.isEmpty) return null;
       if (token != passwordHash) return null;
 
-      // Prefer secure-stored session payload; fall back to DB record.
-      try {
-        final userSecure = await _secureStorage.query(passwordHash);
-        return UserDbX.fromDbMap(userSecure);
-      } catch (_) {
-        final users = await _userRepository.get();
-        final match = users.where((e) => e.login.password == passwordHash);
-        if (match.isEmpty) return null;
-        return match.first;
+      // Prefer DB as source of truth; refresh secure payload when possible.
+      final users = await _userRepository.get();
+      final matches = users.where((e) => e.login.password == passwordHash).toList();
+      if (matches.isNotEmpty) {
+        final user = matches.first;
+        await _secureStorage.save(passwordHash, jsonEncode(user.toDbMap()));
+        return user;
       }
+
+      // Fallback to secure-stored session payload.
+      final userSecure = await _secureStorage.query(passwordHash);
+      return UserDbX.fromDbMap(userSecure);
     } catch (_) {
       return null;
     }
@@ -47,19 +49,42 @@ class AuthModel {
       throw CrypnoteException('No registered users found');
     }
 
-    final passwordHash = await Tokenize.generate(login.password);
-
-    final matches = users.where(
-      (e) => e.login.username == login.username && e.login.password == passwordHash,
-    );
-
-    if (matches.isEmpty) {
+    final usernameMatches = users.where((e) => e.login.username == login.username).toList();
+    if (usernameMatches.isEmpty) {
       throw CrypnoteException('Invalid username or password');
     }
 
-    final user = matches.first;
-    await _persistSession(user, passwordHash);
-    return user;
+    for (final user in usernameMatches) {
+      final storedHash = user.login.password;
+      final legacyPayloads = <String>[
+        jsonEncode(login.toJson()),
+        jsonEncode(login.toDbMap()),
+        jsonEncode({'id': login.id, 'username': login.username, 'password': login.password}),
+      ];
+      final ok = await Tokenize.verify(
+        login.password,
+        encoded: storedHash,
+        legacyPayloads: legacyPayloads,
+      );
+      if (!ok) continue;
+
+      var authenticatedUser = user;
+
+      // Migrate legacy hashes to v2 (random salt) on successful login.
+      if (!Tokenize.isV2(storedHash)) {
+        final upgraded = await Tokenize.create(login.password);
+        authenticatedUser = user.copyWith(
+          login: user.login.copyWith(password: upgraded.encoded),
+        );
+        authenticatedUser = await _userRepository.updateUser(authenticatedUser);
+        await _cleanupLegacySessionKey(storedHash);
+      }
+
+      await _persistSession(authenticatedUser, authenticatedUser.login.password);
+      return authenticatedUser;
+    }
+
+    throw CrypnoteException('Invalid username or password');
   }
 
   Future<User> registration(Login login) async {
@@ -70,20 +95,19 @@ class AuthModel {
       throw CrypnoteException('Username "${login.username}" is already taken');
     }
 
-    final passwordHash = await Tokenize.generate(login.password);
-    final hashedLogin = login.copyWith(password: passwordHash);
+    final passwordHash = await Tokenize.create(login.password);
+    final hashedLogin = login.copyWith(password: passwordHash.encoded);
 
     final newUser = User(
       login: hashedLogin,
       firstname: login.username,
     );
 
-    // Persist to DB first so we get a canonical record.
     final created = await _userRepository.createUser(newUser);
 
     // Store session payload keyed by password hash for restore.
-    await _secureStorage.save(passwordHash, jsonEncode(created.toDbMap()));
-    await _secureStorage.save(_passwordSecureKey, passwordHash);
+    await _secureStorage.save(created.login.password, jsonEncode(created.toDbMap()));
+    await _secureStorage.save(_passwordSecureKey, created.login.password);
 
     return created;
   }
@@ -119,4 +143,13 @@ class AuthModel {
       throw CrypnoteException('Failed to persist authentication session');
     }
   }
+
+  Future<void> _cleanupLegacySessionKey(String legacyHash) async {
+    try {
+      await _secureStorage.delete(legacyHash);
+    } catch (_) {
+      // Best-effort cleanup.
+    }
+  }
 }
+
