@@ -1,4 +1,4 @@
-﻿import '../core/exceptions/crypnote_exception.dart';
+import '../core/exceptions/crypnote_exception.dart';
 import '../core/locator_service.dart';
 import 'hive_box_service.dart';
 

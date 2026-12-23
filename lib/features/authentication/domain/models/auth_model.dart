@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import '../../../../core/exceptions/crypnote_exception.dart';
 import '../../../../core/locator_service.dart';
@@ -46,12 +46,12 @@ class AuthModel {
   Future<User?> authentication(Login login) async {
     final users = await _userRepository.get();
     if (users.isEmpty) {
-      throw CrypnoteException('No registered users found');
+      throw AuthException('No registered users found', null, 'auth.no_users');
     }
 
     final usernameMatches = users.where((e) => e.login.username == login.username).toList();
     if (usernameMatches.isEmpty) {
-      throw CrypnoteException('Invalid username or password');
+      throw AuthException('Invalid username or password', null, 'auth.invalid_credentials');
     }
 
     for (final user in usernameMatches) {
@@ -84,7 +84,7 @@ class AuthModel {
       return authenticatedUser;
     }
 
-    throw CrypnoteException('Invalid username or password');
+    throw AuthException('Invalid username or password', null, 'auth.invalid_credentials');
   }
 
   Future<User> registration(Login login) async {
@@ -127,15 +127,25 @@ class AuthModel {
   }
 
   Future<void> _persistSession(User user, String passwordHash) async {
-    final savedUser = await _secureStorage.save(
-      passwordHash,
-      jsonEncode(user.toDbMap()),
-    );
-    final savedPasswordKey = await _secureStorage.save(_passwordSecureKey, passwordHash);
-    final savedToken = await _prefs.send(_tokenSecureKey, passwordHash);
+    var savedUser = false;
+    var savedPasswordKey = false;
+    var savedToken = false;
 
-    if (!savedUser || !savedPasswordKey || !savedToken) {
-      throw CrypnoteException('Failed to persist authentication session');
+    try {
+      savedUser = await _secureStorage.save(passwordHash, jsonEncode(user.toDbMap()));
+      savedPasswordKey = await _secureStorage.save(_passwordSecureKey, passwordHash);
+      savedToken = await _prefs.send(_tokenSecureKey, passwordHash);
+
+      if (!savedUser || !savedPasswordKey || !savedToken) {
+        throw AuthException('Failed to persist authentication session', null, 'auth.session_persist_failed');
+      }
+    } catch (e) {
+      // Best-effort rollback to avoid partial session state.
+      try { await _prefs.delete(_tokenSecureKey); } catch (_) {}
+      try { await _secureStorage.delete(_passwordSecureKey); } catch (_) {}
+      try { await _secureStorage.delete(passwordHash); } catch (_) {}
+      if (e is AuthException) rethrow;
+      throw AuthException('Failed to persist authentication session', e, 'auth.session_persist_failed');
     }
   }
 

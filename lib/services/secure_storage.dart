@@ -32,12 +32,12 @@ class SecureStorage {
     final userSecure = await _flutterSecureStorage.read(key: passwordHash);
 
     if (userSecure == null || userSecure.isEmpty) {
-      throw CrypnoteException('Could not find stored session for key');
+      throw StorageException('Could not find stored session for key', null, 'storage.session_not_found');
     }
 
     final decoded = jsonDecode(userSecure);
     if (decoded is! Map<String, dynamic>) {
-      throw CrypnoteException('Stored session payload is invalid');
+      throw StorageException('Stored session payload is invalid', null, 'storage.invalid_session_payload');
     }
 
     return decoded;

@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
 
@@ -98,7 +98,7 @@ class EncryptorService {
       final wand = await algorithm.newCipherWandFromSecretKey(sc);
       return await wand.encryptString(crypnote);
     } catch (e) {
-      throw CrypnoteException('Encryption failed', e);
+      throw CryptoException('Encryption failed', e, 'crypto.encrypt_failed');
     }
   }
 
@@ -117,7 +117,7 @@ class EncryptorService {
         ),
       );
     } catch (e) {
-      throw CrypnoteException('Decryption failed', e);
+      throw CryptoException('Decryption failed', e, 'crypto.decrypt_failed');
     }
   }
 
