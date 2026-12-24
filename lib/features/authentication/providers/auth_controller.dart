@@ -31,6 +31,8 @@ class AuthStateController extends _$AuthStateController {
 
   void relog() => state = state.copyWith(isAuthenticated: false);
 
+  void clearError() => state = state.copyWith(error: null);
+
   Future<void> initialize() async {
     try {
       final user = await _auth.get();

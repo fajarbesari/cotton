@@ -21,7 +21,7 @@ abstract class LanguageState with _$LanguageState {
   }) = _LanguageState;
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 class CurrentLanguageController extends _$CurrentLanguageController {
   final LanguageModel _languageModel = locator<LanguageModel>();
 

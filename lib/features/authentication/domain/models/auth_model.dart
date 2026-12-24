@@ -88,19 +88,35 @@ class AuthModel {
   }
 
   Future<User> registration(Login login) async {
-    final users = await _userRepository.get();
+    final username = login.username.trim();
+    final password = login.password;
 
-    final usernameExists = users.any((e) => e.login.username == login.username);
-    if (usernameExists) {
-      throw CrypnoteException('Username "${login.username}" is already taken');
+    if (username.isEmpty) {
+      throw AuthException('Username is required', null, 'auth.username_required');
+    }
+    if (username.length <= 5) {
+      throw AuthException('Username is too short', null, 'auth.username_too_short');
+    }
+    if (password.isEmpty) {
+      throw AuthException('Password is required', null, 'auth.password_required');
+    }
+    if (password.length <= 8) {
+      throw AuthException('Password is too short', null, 'auth.password_too_short');
     }
 
-    final passwordHash = await Tokenize.create(login.password);
-    final hashedLogin = login.copyWith(password: passwordHash.encoded);
+    final users = await _userRepository.get();
+
+    final usernameExists = users.any((e) => e.login.username == username);
+    if (usernameExists) {
+      throw AuthException('Username "$username" is already taken', null, 'auth.username_taken');
+    }
+
+    final passwordHash = await Tokenize.create(password);
+    final hashedLogin = login.copyWith(username: username, password: passwordHash.encoded);
 
     final newUser = User(
       login: hashedLogin,
-      firstname: login.username,
+      firstname: username,
     );
 
     final created = await _userRepository.createUser(newUser);

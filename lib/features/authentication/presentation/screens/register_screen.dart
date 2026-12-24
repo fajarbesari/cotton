@@ -3,12 +3,11 @@ import 'package:crypnote/core/providers/text_editing_provider.dart';
 import 'package:crypnote/core/static/spacing.dart';
 import 'package:crypnote/features/authentication/presentation/widgets/register/headline_register.dart';
 import 'package:crypnote/features/authentication/presentation/widgets/register/register_button.dart';
-import 'package:crypnote/l10n/app_localization.dart';
 
 import '../../providers/auth_controller.dart';
 import '../../../../core/utils/extensions_build_context.dart';
 import '../widgets/register/form_register.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -34,7 +33,10 @@ class RegisterScreen extends HookConsumerWidget {
         context.pop();
       }
 
-      if (value.error != null) context.showSnackBar(lang?.registerfailed ?? '');
+      if (value.error != null) {
+        context.showSnackBar(value.error ?? lang?.registerfailed ?? '');
+        ref.read(authStateControllerProvider.notifier).clearError();
+      }
     });
 
     return Scaffold(
