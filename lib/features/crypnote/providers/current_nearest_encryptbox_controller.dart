@@ -45,6 +45,9 @@ class CurrentNearestEncryptBoxController
 
     final near = await _nearest.get(userId);
     state = state.copyWith(encryptBox: near, scheduleAt: near?.scheduleAt);
+
+    // If expired scheduled notes were cleaned up during get(), refresh dashboard stats.
+    ref.invalidate(dashboardControllerProvider);
   }
 
   Future<void> refresh() async => ref.invalidateSelf();
