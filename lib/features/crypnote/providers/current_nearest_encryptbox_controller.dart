@@ -47,8 +47,8 @@ class CurrentNearestEncryptBoxController
     final near = await _nearest.get(userId);
     state = state.copyWith(encryptBox: near, scheduleAt: near?.scheduleAt);
 
-    // Best-effort OS notification (re)schedule for active nearest scheduled note.
-    if (near != null && near.reminderEnabled && near.scheduleAt != null) {
+    // Best-effort OS notification (re)schedule/cancel for nearest scheduled note.
+    if (near != null) {
       final os = ref.read(osNotificationServiceProvider);
       await os.scheduleForEncryptBox(near);
     }

@@ -96,23 +96,19 @@ class EncryptionButton extends ConsumerWidget {
         importanceLevel: state.importanceLevel ?? ImportanceLevel.levelFour,
       );
 
-      await notifier.encryption(
+      final created = await notifier.encryption(
         crypnote,
         selectedSchedule,
         reminderEnabled: reminderEnabled,
       );
 
-      // OS local notification (Android) + in-app fallback already exists.
-      if (selectedSchedule != null && reminderEnabled) {
+      // OS local notification is scheduled by the controller; surface permission state.
+      if (created != null && selectedSchedule != null && reminderEnabled) {
         final os = ref.read(osNotificationServiceProvider);
         final granted = await os.ensurePermission();
-        final created = ref.read(currentEncryptionControllerProvider).encryptBox;
-        if (created != null) {
-          await os.scheduleForEncryptBox(created);
-        }
         if (!granted && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('OS notification permission not granted; in-app reminders will be used while app is open.')),
+            const SnackBar(content: Text('Notification permission not granted; in-app reminders will be used while the app is open.')),
           );
         }
       }

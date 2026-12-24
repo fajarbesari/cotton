@@ -1,8 +1,6 @@
 package com.example.crypnote
 
 import android.Manifest
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -98,44 +96,10 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun scheduleNotification(id: Int, title: String, body: String, triggerAtMillis: Long, encryptBoxId: Int) {
-        val intent = Intent(this, ScheduledNotificationReceiver::class.java).apply {
-            putExtra("id", id)
-            putExtra("title", title)
-            putExtra("body", body)
-            putExtra("encryptBoxId", encryptBoxId)
-        }
-        val pendingIntent = PendingIntent.getBroadcast(
-            this,
-            id,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-            } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-            }
-        } catch (se: SecurityException) {
-            // Fallback when exact alarms are not permitted.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-            } else {
-                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-            }
-        }
+        NotificationScheduler.schedule(this, id, title, body, triggerAtMillis, encryptBoxId)
     }
 
     private fun cancelNotification(id: Int) {
-        val intent = Intent(this, ScheduledNotificationReceiver::class.java)
-        val pendingIntent = PendingIntent.getBroadcast(
-            this,
-            id,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        alarmManager.cancel(pendingIntent)
+        NotificationScheduler.cancel(this, id)
     }
 }

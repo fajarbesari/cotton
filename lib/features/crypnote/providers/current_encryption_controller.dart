@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:crypnote/features/dashboard/providers/dashboard_controller.dart';
 import 'package:crypnote/features/crypnote/providers/encryptbox_collection_controller.dart';
 import 'package:crypnote/features/crypnote/providers/current_nearest_encryptbox_controller.dart';
+import 'package:crypnote/features/crypnote/providers/os_notification_service_provider.dart';
 import 'package:crypnote/features/crypnote/domain/entities/encryptbox.dart';
 import 'package:crypnote/features/authentication/domain/entities/user.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -35,7 +38,7 @@ class CurrentEncryptionController extends _$CurrentEncryptionController {
     return EncryptionState(user: user);
   }
 
-  Future<void> encryption(
+  Future<EncryptBox?> encryption(
     Crypnote crypnote,
     DateTime? scheduleAt, {
     bool reminderEnabled = true,
@@ -49,7 +52,7 @@ class CurrentEncryptionController extends _$CurrentEncryptionController {
           error: 'Authenticated User Required !',
           isLoading: false,
         );
-        return;
+        return null;
       }
       await Future.delayed(Duration(seconds: 3));
 
@@ -64,15 +67,22 @@ class CurrentEncryptionController extends _$CurrentEncryptionController {
         user: user,
       );
 
-      // to detruct current state
+      // Best-effort OS local notification schedule.
+      final created = encryption;
+      if (created != null && created.id != null && created.scheduleAt != null) {
+        unawaited(
+          ref.read(osNotificationServiceProvider).scheduleForEncryptBox(created),
+        );
+      }
+
       ref
         ..invalidate(dashboardControllerProvider)
         ..invalidate(encryptBoxCollectionControllerProvider)
-        ..invalidate(currentNearestEncryptBoxControllerProvider)
-        ..invalidateSelf()
-        ..keepAlive();
+        ..invalidate(currentNearestEncryptBoxControllerProvider);
+      return encryption;
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
+      return null;
     }
   }
 

@@ -3,7 +3,6 @@ import 'package:crypnote/features/crypnote/providers/current_localization_contro
 import 'package:crypnote/features/crypnote/providers/current_nearest_encryptbox_controller.dart';
 import 'package:crypnote/features/crypnote/providers/nearest_encryptbox_notifier.dart';
 import 'package:crypnote/features/crypnote/providers/schedule_reminder_service_provider.dart';
-import 'package:crypnote/features/crypnote/providers/os_notification_service_provider.dart';
 import 'package:crypnote/features/dashboard/providers/dashboard_controller.dart';
 import 'package:crypnote/features/crypnote/domain/models/nearest_encryptbox_model.dart';
 import 'package:crypnote/features/dashboard/presentation/widgets/card_latest.dart';
@@ -78,7 +77,6 @@ class NearestContainer extends HookConsumerWidget {
     final state = ref.watch(nearestEncryptBoxProvider);
     final near = ref.watch(currentNearestEncryptBoxControllerProvider);
     final reminderService = ref.watch(scheduleReminderServiceProvider);
-    final osNotificationService = ref.watch(osNotificationServiceProvider);
 
     // In-app reminder fallback while app is open.
     reminderService.scheduleFor(
@@ -88,12 +86,6 @@ class NearestContainer extends HookConsumerWidget {
         ref.read(currentNearestEncryptBoxControllerProvider.notifier).refresh();
       },
     );
-
-    // Best-effort OS notification (re)schedule when nearest note is visible.
-    final nearestBox = near.encryptBox;
-    if (nearestBox != null && nearestBox.reminderEnabled && nearestBox.scheduleAt != null) {
-      unawaited(osNotificationService.scheduleForEncryptBox(nearestBox));
-    }
 
     ref.listen(nearestEncryptBoxProvider, (prev, value) {
       value.maybeWhen(

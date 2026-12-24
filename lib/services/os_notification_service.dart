@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../features/crypnote/domain/entities/encryptbox.dart';
 
 class OsNotificationService {
   static const _channel = MethodChannel('crypnote/notifications');
+  bool? _permissionGranted;
+  Future<bool>? _permissionFuture;
 
   bool get _supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -28,17 +32,32 @@ class OsNotificationService {
 
   Future<bool> ensurePermission() async {
     if (!_supported) return false;
+    if (_permissionGranted == true) return true;
+    _permissionFuture ??= _requestPermission();
+    return _permissionFuture!;
+  }
+
+  Future<bool> _requestPermission() async {
     try {
       final ok = await _channel.invokeMethod<bool>('requestPermission');
-      return ok ?? false;
+      final granted = ok ?? false;
+      _permissionGranted = granted;
+      return granted;
     } catch (_) {
+      _permissionGranted = false;
       return false;
     }
   }
 
-  Future<void> scheduleForEncryptBox(EncryptBox box) async {
-    if (!_supported) return;
-    if (box.id == null || box.scheduleAt == null || !box.reminderEnabled) return;
+  /// Schedules OS reminders for a scheduled note. Returns whether notification
+  /// permission is granted (false on unsupported platforms / denied).
+  Future<bool> scheduleForEncryptBox(EncryptBox box) async {
+    if (!_supported) return false;
+    if (box.id == null) return false;
+    if (box.scheduleAt == null || !box.reminderEnabled) {
+      await cancelForEncryptBoxId(box.id!);
+      return false;
+    }
 
     final now = DateTime.now();
     final scheduleAt = box.scheduleAt!;
@@ -55,6 +74,8 @@ class OsNotificationService {
           'triggerAtMillis': beforeReadyAt.millisecondsSinceEpoch,
         });
       }
+      // If already past, do not cancel: the alarm may be firing now.
+
       if (readyAt.isAfter(now)) {
         await _channel.invokeMethod('schedule', {
           'id': _idFor(box.id!, 2),
@@ -64,9 +85,15 @@ class OsNotificationService {
           'triggerAtMillis': readyAt.millisecondsSinceEpoch,
         });
       }
+      // If already past, do not cancel: the alarm may be firing now.
     } catch (_) {
       // best-effort; in-app fallback remains
     }
+
+    // Request permission after scheduling so alarms are not blocked by the dialog.
+    if (_permissionGranted == true) return true;
+    unawaited(ensurePermission());
+    return _permissionGranted ?? false;
   }
 
   Future<void> cancelForEncryptBoxId(int encryptBoxId) async {
