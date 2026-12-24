@@ -1,13 +1,11 @@
 import 'package:crypnote/core/controllers/current_language_controller.dart';
-import 'package:crypnote/core/utils/extensions_build_context.dart';
 import 'package:crypnote/features/authentication/providers/auth_controller.dart';
 import 'package:crypnote/features/authentication/domain/entities/login.dart';
 import 'package:crypnote/core/static/elevated_button.dart';
 import 'package:crypnote/core/static/spacing.dart';
 import 'package:crypnote/core/static/text_themize.dart';
 import 'package:crypnote/core/providers/text_editing_provider.dart';
-import 'package:crypnote/features/crypnote/providers/current_localization_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class LoginButton extends ConsumerWidget {
@@ -28,7 +26,7 @@ class LoginButton extends ConsumerWidget {
 
     void onLogin() async {
       final loginModel = Login(
-        username: username.text,
+        username: username.text.trim(),
         password: password.text,
       );
 

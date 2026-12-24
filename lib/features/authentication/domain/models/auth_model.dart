@@ -44,25 +44,29 @@ class AuthModel {
   }
 
   Future<User?> authentication(Login login) async {
+    final username = login.username.trim();
+    final password = login.password;
+
     final users = await _userRepository.get();
     if (users.isEmpty) {
       throw AuthException('No registered users found', null, 'auth.no_users');
     }
 
-    final usernameMatches = users.where((e) => e.login.username == login.username).toList();
+    final usernameMatches = users.where((e) => e.login.username == username).toList();
     if (usernameMatches.isEmpty) {
       throw AuthException('Invalid username or password', null, 'auth.invalid_credentials');
     }
 
     for (final user in usernameMatches) {
       final storedHash = user.login.password;
+      final normalizedLogin = login.copyWith(username: username, password: password);
       final legacyPayloads = <String>[
-        jsonEncode(login.toJson()),
-        jsonEncode(login.toDbMap()),
-        jsonEncode({'id': login.id, 'username': login.username, 'password': login.password}),
+        jsonEncode(normalizedLogin.toJson()),
+        jsonEncode(normalizedLogin.toDbMap()),
+        jsonEncode({'id': normalizedLogin.id, 'username': username, 'password': password}),
       ];
       final ok = await Tokenize.verify(
-        login.password,
+        password,
         encoded: storedHash,
         legacyPayloads: legacyPayloads,
       );
@@ -72,7 +76,7 @@ class AuthModel {
 
       // Migrate legacy hashes to v2 (random salt) on successful login.
       if (!Tokenize.isV2(storedHash)) {
-        final upgraded = await Tokenize.create(login.password);
+        final upgraded = await Tokenize.create(password);
         authenticatedUser = user.copyWith(
           login: user.login.copyWith(password: upgraded.encoded),
         );
