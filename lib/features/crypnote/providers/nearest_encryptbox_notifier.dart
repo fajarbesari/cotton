@@ -11,9 +11,9 @@ class NearestEncryptBoxNotifier extends _$NearestEncryptBoxNotifier {
     final current = ref.watch(currentNearestEncryptBoxControllerProvider);
     final encryptBox = current.encryptBox;
 
-    // Emit immediately, then re-evaluate periodically so waiting->elapsed->destroy transitions happen.
+    // Emit immediately, then re-evaluate periodically so waiting->ready->expired/missed transitions happen.
     while (true) {
-      yield NearestFlow.fromScheduleAt(encryptBox?.scheduleAt);
+      yield NearestFlow.fromEncryptBox(encryptBox);
       await Future<void>.delayed(const Duration(seconds: 1));
     }
   }

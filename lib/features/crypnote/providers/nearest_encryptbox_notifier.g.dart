@@ -34,7 +34,7 @@ final class NearestEncryptBoxNotifierProvider
 }
 
 String _$nearestEncryptBoxNotifierHash() =>
-    r'05ade933bca293b710e50101b0928ab368936cde';
+    r'a9980958cdf82d5b7c09afeb06989e104fa8f727';
 
 abstract class _$NearestEncryptBoxNotifier
     extends $StreamNotifier<NearestFlow> {

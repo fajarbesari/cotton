@@ -1,10 +1,11 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart' as sqflite_mobile;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart' show databaseFactoryFfiWeb;
 
 class SqfliteService {
-  static const int databaseVersion = 2;
+  static const int databaseVersion = 3;
   static const String databaseCrypnoteTableName = 'encryptbox';
   static const String databaseUserTableName = 'user';
 
@@ -15,15 +16,37 @@ class SqfliteService {
     if (existing != null && existing.isOpen) return existing;
 
     DatabaseFactory dbFactory;
+    String path;
     if (kIsWeb) {
       dbFactory = databaseFactoryFfiWeb;
+      databaseFactory = dbFactory;
+      path = join(await dbFactory.getDatabasesPath(), 'crypnote.db');
+    } else if (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS) {
+      // Use default sqflite factory on mobile.
+      path = join(await sqflite_mobile.getDatabasesPath(), 'crypnote.db');
+      _db = await sqflite_mobile.openDatabase(
+        path,
+        version: databaseVersion,
+        onConfigure: (db) async {
+          try {
+            await db.execute('PRAGMA foreign_keys = ON');
+          } catch (_) {}
+        },
+        onCreate: (db, version) async {
+          await _createSchema(db);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          await _migrate(db, oldVersion, newVersion);
+        },
+      );
+      return _db!;
     } else {
       sqfliteFfiInit();
       dbFactory = databaseFactoryFfi;
+      databaseFactory = dbFactory;
+      path = join(await dbFactory.getDatabasesPath(), 'crypnote.db');
     }
-
-    databaseFactory = dbFactory;
-    final path = join(await dbFactory.getDatabasesPath(), 'crypnote.db');
 
     _db = await dbFactory.openDatabase(
       path,
@@ -53,8 +76,16 @@ class SqfliteService {
       await _createSchema(db, safe: true);
     }
 
-    // Future migrations:
-    // if (oldVersion < 3) { ... }
+    // v2 -> v3: per-note reminder preference (F2 local notification).
+    if (oldVersion < 3) {
+      try {
+        await db.execute(
+          "ALTER TABLE $databaseCrypnoteTableName ADD COLUMN reminderEnabled INTEGER NOT NULL DEFAULT 1",
+        );
+      } catch (_) {
+        // Column may already exist on partially-migrated/dev DBs.
+      }
+    }
   }
 
   Future<void> _createSchema(Database db, {bool safe = false}) async {
@@ -63,7 +94,7 @@ class SqfliteService {
       '$prefix $databaseUserTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, login TEXT NOT NULL, firstname TEXT, lastname TEXT , pin TEXT)',
     );
     await db.execute(
-      '$prefix $databaseCrypnoteTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, algorithm TEXT NOT NULL, userId INTEGER NOT NULL, codecrypt INTEGER NOT NULL, cipherText TEXT NOT NULL, nonce TEXT NOT NULL, mac TEXT NOT NULL, secretKey TEXT NOT NULL, latestDecryptionAt TEXT, scheduleAt TEXT , deletedAt TEXT, FOREIGN KEY(userId) REFERENCES user(id))',
+      "$prefix $databaseCrypnoteTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, algorithm TEXT NOT NULL, userId INTEGER NOT NULL, codecrypt INTEGER NOT NULL, cipherText TEXT NOT NULL, nonce TEXT NOT NULL, mac TEXT NOT NULL, secretKey TEXT NOT NULL, latestDecryptionAt TEXT, scheduleAt TEXT, deletedAt TEXT, reminderEnabled INTEGER NOT NULL DEFAULT 1, FOREIGN KEY(userId) REFERENCES user(id))",
     );
   }
 

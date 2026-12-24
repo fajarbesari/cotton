@@ -93,7 +93,11 @@ class CrypnoteRepository {
     }
   }
 
-  Future<EncryptBox> encryption(Crypnote crypnote, DateTime? scheduleAt) async {
+  Future<EncryptBox> encryption(
+    Crypnote crypnote,
+    DateTime? scheduleAt, {
+    bool reminderEnabled = true,
+  }) async {
     try {
       final crypnoteString = jsonEncode(crypnote.toJson());
       final secretBox = await _encryptor.encrypt(crypnoteString);
@@ -113,6 +117,7 @@ class CrypnoteRepository {
         mac: secretBox.mac.bytes,
         secretKey: modifiedKey,
         scheduleAt: scheduleAt,
+        reminderEnabled: scheduleAt == null ? false : reminderEnabled,
       );
 
       final result = await _sqfliteService.insert(

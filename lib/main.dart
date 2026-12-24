@@ -1,6 +1,7 @@
 import 'package:crypnote/core/controllers/current_language_controller.dart';
 import 'package:crypnote/core/router/router_provider.dart';
 import 'package:crypnote/features/crypnote/providers/current_localization_controller.dart';
+import 'package:crypnote/features/crypnote/providers/os_notification_service_provider.dart';
 import 'package:crypnote/l10n/app_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -63,7 +64,7 @@ class _EigerInitialization extends HookConsumerWidget {
   }
 }
 
-class _MainApp extends ConsumerWidget {
+class _MainApp extends HookConsumerWidget {
   // ignore: unused_element_parameter
   const _MainApp({super.key});
 
@@ -76,6 +77,20 @@ class _MainApp extends ConsumerWidget {
     final themeMode = ref.watch(currentThemeControllerProvider);
 
     final route = ref.watch(routerProvider);
+
+    useEffect(() {
+      final os = ref.read(osNotificationServiceProvider);
+      os.setRouteHandler((r) {
+        route.go(r);
+      });
+      Future.microtask(() async {
+        final initial = await os.getInitialRoute();
+        if (initial != null && initial.isNotEmpty) {
+          route.go(initial);
+        }
+      });
+      return null;
+    }, const []);
 
     return MaterialApp.router(
       routerConfig: route,

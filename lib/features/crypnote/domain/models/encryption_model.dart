@@ -8,9 +8,14 @@ class EncryptionModel {
 
   Future<EncryptBox?> encryption(
     Crypnote crypnote,
-    DateTime? scheduleAt,
-  ) async {
-    return await _crypnoteRepository.encryption(crypnote, scheduleAt);
+    DateTime? scheduleAt, {
+    bool reminderEnabled = true,
+  }) async {
+    return await _crypnoteRepository.encryption(
+      crypnote,
+      scheduleAt,
+      reminderEnabled: reminderEnabled,
+    );
   }
 
   ImportanceLevel get importanceLevel => ImportanceLevel.levelFour;

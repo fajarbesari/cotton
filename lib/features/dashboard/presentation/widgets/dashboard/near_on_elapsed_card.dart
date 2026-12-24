@@ -1,12 +1,12 @@
 import 'package:crypnote/core/utils/extensions_date_time.dart';
+import 'package:crypnote/features/crypnote/domain/entities/encryptbox.dart';
 import 'package:crypnote/features/crypnote/providers/current_nearest_encryptbox_controller.dart';
 import 'package:crypnote/features/crypnote/providers/decryption_controller.dart';
 import 'package:crypnote/core/static/border_radius.dart';
 import 'package:crypnote/core/static/spacing.dart';
 import 'package:crypnote/core/static/text_themize.dart';
-import 'package:crypnote/features/crypnote/domain/models/nearest_encryptbox_model.dart';
 import 'package:crypnote/widgets/countdown.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -108,9 +108,7 @@ class NearRemain extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Countdown(
-                  dateTime: state.scheduleAt!.add(
-                    NearestEncryptBoxModel.elapsedTime,
-                  ),
+                  dateTime: state.encryptBox!.scheduleAt!,
                   style: context.titleLarge?.copyWith(
                     color: context.onError,
                     fontWeight: FontWeight.bold,
@@ -118,7 +116,9 @@ class NearRemain extends ConsumerWidget {
                 ),
 
                 Text(
-                  'Elapsed remaining',
+                  state.encryptBox?.expiryBehavior == ExpiryBehavior.keepLocked
+                      ? 'Before lock window ends'
+                      : 'Before auto-erase',
                   style: context.titleLarge?.copyWith(
                     color: context.onError,
                     fontWeight: FontWeight.bold,
@@ -139,6 +139,12 @@ class NearRemain extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+        Text(
+          state.encryptBox?.expiryBehavior == ExpiryBehavior.keepLocked
+              ? 'Ready to decrypt now. If missed, it stays locked (manual decrypt/destroy).'
+              : 'Ready to decrypt now. It will be erased when time is up.',
+          style: context.label?.copyWith(color: context.onError),
         ),
       ],
     );

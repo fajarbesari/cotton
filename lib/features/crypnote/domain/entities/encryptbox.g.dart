@@ -30,6 +30,7 @@ _EncryptBox _$EncryptBoxFromJson(Map<String, dynamic> json) => _EncryptBox(
   deletedAt: json['deletedAt'] == null
       ? null
       : DateTime.parse(json['deletedAt'] as String),
+  reminderEnabled: json['reminderEnabled'] as bool? ?? true,
 );
 
 Map<String, dynamic> _$EncryptBoxToJson(_EncryptBox instance) =>
@@ -45,4 +46,5 @@ Map<String, dynamic> _$EncryptBoxToJson(_EncryptBox instance) =>
       'latestDecryptionAt': instance.latestDecryptionAt?.toIso8601String(),
       'scheduleAt': instance.scheduleAt?.toIso8601String(),
       'deletedAt': instance.deletedAt?.toIso8601String(),
+      'reminderEnabled': instance.reminderEnabled,
     };

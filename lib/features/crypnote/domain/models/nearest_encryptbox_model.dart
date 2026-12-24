@@ -12,36 +12,41 @@ class NearestEncryptBoxModel {
 
   Future<EncryptBox?> get(int userId) async {
     try {
-      final encryptBoxes = await _encryptBoxRepository.get(userId);
-      final now = DateTime.now();
-
-      // Hard-erase expired scheduled notes (time is up) so they never go to recycle.
-      final expired = encryptBoxes.where((e) {
-        final scheduleAt = e.scheduleAt;
-        return scheduleAt != null && !now.isBefore(scheduleAt);
-      }).toList();
-      for (final item in expired) {
-        if (item.id != null) {
-          await _encryptBoxRepository.destroyById(item.id!);
-        }
-      }
-
-      final scheduled = encryptBoxes
-          .where((e) =>
-              e.scheduleAt != null &&
-              now.isBefore(e.scheduleAt!) &&
-              e.id != null)
-          .toList()
-        ..sort((a, b) => a.scheduleAt!.compareTo(b.scheduleAt!));
-
-      return scheduled.isEmpty ? null : scheduled.first;
+      final boxes = await getScheduled(userId);
+      return boxes.isEmpty ? null : boxes.first;
     } catch (e) {
       return null;
     }
   }
 
+  Future<List<EncryptBox>> getScheduled(int userId) async {
+    try {
+      final encryptBoxes = await _encryptBoxRepository.get(userId);
+      final now = DateTime.now();
+
+      final scheduled = encryptBoxes
+          .where((e) {
+            final scheduleAt = e.scheduleAt;
+            if (scheduleAt == null || e.id == null) return false;
+            // Keep active scheduled notes; expired ones are returned so UI can hard-delete with message.
+            return true;
+          })
+          .toList()
+        ..sort((a, b) {
+          final aMissed = !now.isBefore(a.scheduleAt!);
+          final bMissed = !now.isBefore(b.scheduleAt!);
+          if (aMissed != bMissed) return aMissed ? 1 : -1;
+          return a.scheduleAt!.compareTo(b.scheduleAt!);
+        });
+
+      return scheduled;
+    } catch (e) {
+      return [];
+    }
+  }
+
   Stream<NearestFlow> nearestFlowing(EncryptBox? encryptBox) async* {
-    yield NearestFlow.fromScheduleAt(encryptBox?.scheduleAt);
+    yield NearestFlow.fromEncryptBox(encryptBox);
   }
 
   Future<void> destroy(EncryptBox encryptBox) async {
@@ -60,6 +65,20 @@ enum NearestFlow {
   const NearestFlow();
 
   static NearestFlow fromScheduleAt(DateTime? scheduleAt) {
+    return fromEncryptBox(scheduleAt == null ? null : EncryptBox(
+      algorithm: '',
+      userId: 0,
+      codecrypt: 0,
+      cipherText: const [],
+      nonce: const [],
+      mac: const [],
+      secretKey: const [],
+      scheduleAt: scheduleAt,
+    ));
+  }
+
+  static NearestFlow fromEncryptBox(EncryptBox? encryptBox) {
+    final scheduleAt = encryptBox?.scheduleAt;
     final now = DateTime.now();
 
     if (scheduleAt == null) return NearestFlow.nothing;

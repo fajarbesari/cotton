@@ -35,7 +35,11 @@ class CurrentEncryptionController extends _$CurrentEncryptionController {
     return EncryptionState(user: user);
   }
 
-  Future<void> encryption(Crypnote crypnote, DateTime? scheduleAt) async {
+  Future<void> encryption(
+    Crypnote crypnote,
+    DateTime? scheduleAt, {
+    bool reminderEnabled = true,
+  }) async {
     try {
       state = state.copyWith(isLoading: true);
       final user = ref.read(currentUserControllerProvider).value ?? state.user;
@@ -49,7 +53,11 @@ class CurrentEncryptionController extends _$CurrentEncryptionController {
       }
       await Future.delayed(Duration(seconds: 3));
 
-      final encryption = await _encryption.encryption(crypnote, scheduleAt);
+      final encryption = await _encryption.encryption(
+        crypnote,
+        scheduleAt,
+        reminderEnabled: reminderEnabled,
+      );
       state = state.copyWith(
         encryptBox: encryption,
         isLoading: false,

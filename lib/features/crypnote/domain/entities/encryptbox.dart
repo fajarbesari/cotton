@@ -18,6 +18,7 @@ abstract class EncryptBox with _$EncryptBox {
     DateTime? latestDecryptionAt,
     DateTime? scheduleAt,
     DateTime? deletedAt,
+    @Default(true) bool reminderEnabled,
   }) = _EncryptBox;
 
   factory EncryptBox.fromJson(Map<String, dynamic> json) =>
@@ -37,6 +38,7 @@ extension EncryptBoxDbX on EncryptBox {
     "latestDecryptionAt": latestDecryptionAt?.toIso8601String(),
     "scheduleAt": scheduleAt?.toIso8601String(),
     "deletedAt": deletedAt?.toIso8601String(),
+    "reminderEnabled": reminderEnabled ? 1 : 0,
   };
 
   static EncryptBox fromDbMap(Map<String, dynamic> map) => EncryptBox(
@@ -57,5 +59,6 @@ extension EncryptBoxDbX on EncryptBox {
     deletedAt: map["deletedAt"] != null
         ? DateTime.parse(map["deletedAt"] as String)
         : null,
+    reminderEnabled: (map["reminderEnabled"] as int?) != 0,
   );
 }

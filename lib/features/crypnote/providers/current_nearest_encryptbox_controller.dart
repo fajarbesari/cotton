@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:crypnote/features/authentication/providers/current_user_controller.dart';
 import 'package:crypnote/features/dashboard/providers/dashboard_controller.dart';
 import 'package:crypnote/features/crypnote/providers/encryptbox_collection_controller.dart';
+import 'package:crypnote/features/crypnote/providers/os_notification_service_provider.dart';
 import 'package:crypnote/features/crypnote/domain/entities/encryptbox.dart';
 import 'package:crypnote/core/locator_service.dart';
 import 'package:crypnote/features/crypnote/domain/models/nearest_encryptbox_model.dart';
@@ -46,6 +47,12 @@ class CurrentNearestEncryptBoxController
     final near = await _nearest.get(userId);
     state = state.copyWith(encryptBox: near, scheduleAt: near?.scheduleAt);
 
+    // Best-effort OS notification (re)schedule for active nearest scheduled note.
+    if (near != null && near.reminderEnabled && near.scheduleAt != null) {
+      final os = ref.read(osNotificationServiceProvider);
+      await os.scheduleForEncryptBox(near);
+    }
+
     // If expired scheduled notes were cleaned up during get(), refresh dashboard stats.
     ref.invalidate(dashboardControllerProvider);
   }
@@ -53,6 +60,9 @@ class CurrentNearestEncryptBoxController
   Future<void> refresh() async => ref.invalidateSelf();
 
   Future<void> destroy(EncryptBox encryptBox) async {
+    if (encryptBox.id != null) {
+      await ref.read(osNotificationServiceProvider).cancelForEncryptBoxId(encryptBox.id!);
+    }
     await _nearest.destroy(encryptBox);
 
     state = state.copyWith(encryptBox: null, scheduleAt: null);

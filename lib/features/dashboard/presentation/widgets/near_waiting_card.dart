@@ -1,4 +1,5 @@
 import 'package:crypnote/core/utils/extensions_date_time.dart';
+import 'package:crypnote/features/crypnote/domain/entities/encryptbox.dart';
 import 'package:crypnote/features/crypnote/domain/models/nearest_encryptbox_model.dart';
 import 'package:crypnote/features/crypnote/providers/current_nearest_encryptbox_controller.dart';
 import 'package:crypnote/core/static/border_radius.dart';

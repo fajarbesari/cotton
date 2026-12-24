@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:crypnote/features/crypnote/providers/current_localization_controller.dart';
 import 'package:crypnote/features/crypnote/providers/current_nearest_encryptbox_controller.dart';
 import 'package:crypnote/features/crypnote/providers/nearest_encryptbox_notifier.dart';
+import 'package:crypnote/features/crypnote/providers/schedule_reminder_service_provider.dart';
+import 'package:crypnote/features/crypnote/providers/os_notification_service_provider.dart';
 import 'package:crypnote/features/dashboard/providers/dashboard_controller.dart';
 import 'package:crypnote/features/crypnote/domain/models/nearest_encryptbox_model.dart';
 import 'package:crypnote/features/dashboard/presentation/widgets/card_latest.dart';
@@ -12,6 +14,7 @@ import '../../../authentication/providers/current_user_controller.dart';
 import '../../../../core/static/spacing.dart';
 import '../../../dashboard/presentation/widgets/card_dashboard.dart';
 import '../../../dashboard/presentation/widgets/pin_banner.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -74,8 +77,25 @@ class NearestContainer extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(nearestEncryptBoxProvider);
     final near = ref.watch(currentNearestEncryptBoxControllerProvider);
+    final reminderService = ref.watch(scheduleReminderServiceProvider);
+    final osNotificationService = ref.watch(osNotificationServiceProvider);
 
-    ref.listen(nearestEncryptBoxProvider, (_, value) {
+    // In-app reminder fallback while app is open.
+    reminderService.scheduleFor(
+      near.encryptBox,
+      context,
+      onDue: () {
+        ref.read(currentNearestEncryptBoxControllerProvider.notifier).refresh();
+      },
+    );
+
+    // Best-effort OS notification (re)schedule when nearest note is visible.
+    final nearestBox = near.encryptBox;
+    if (nearestBox != null && nearestBox.reminderEnabled && nearestBox.scheduleAt != null) {
+      unawaited(osNotificationService.scheduleForEncryptBox(nearestBox));
+    }
+
+    ref.listen(nearestEncryptBoxProvider, (prev, value) {
       value.maybeWhen(
         data: (data) {
           if (data == NearestFlow.nothing) {
@@ -86,9 +106,18 @@ class NearestContainer extends HookConsumerWidget {
             );
           }
 
+          if (data == NearestFlow.ready && prev?.value != NearestFlow.ready) {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              const SnackBar(content: Text('A scheduled note is ready to decrypt (5 minutes left).')),
+            );
+          }
+
           if (data == NearestFlow.expired) {
             final encryptBox = near.encryptBox;
             if (encryptBox != null) {
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                const SnackBar(content: Text('A scheduled note expired and was permanently erased.')),
+              );
               unawaited(
                 ref
                     .read(currentNearestEncryptBoxControllerProvider.notifier)
