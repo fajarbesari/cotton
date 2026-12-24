@@ -22,7 +22,6 @@ class CipherModel {
     return algorithm;
   }
 
-
   Future<SecretKey> generateSecretKey() async {
     final updatedSecretKey = await _encryptorService.secretKeyHelper.createSecretKey();
     await _encryptorService.setSecretKey(updatedSecretKey);

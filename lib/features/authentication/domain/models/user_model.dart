@@ -158,8 +158,6 @@ class UserModel {
       updatedImage.assetName,
     );
 
-    print(updatedImage.assetName);
-
     if (!sended) {
       throw CrypnoteException('Could not send updated avatar');
     }

@@ -1,4 +1,5 @@
-﻿import 'dart:convert';
+import 'dart:convert';
+import 'dart:developer' as dev;
 
 import 'package:crypnote/core/utils/codecrypt.dart';
 import 'package:cryptography/cryptography.dart';
@@ -46,8 +47,7 @@ class CrypnoteRepository {
       }
     }
     if (skipped > 0) {
-      // ignore: avoid_print
-      print('[CrypnoteRepository] Skipped ' + skipped.toString() + ' undecryptable/corrupted record(s) for userId=' + userId.toString());
+      dev.log('Skipped  undecryptable/corrupted record(s) for userId=', name: 'CrypnoteRepository');
     }
 
     return crypnotes;
@@ -70,7 +70,7 @@ class CrypnoteRepository {
       final encryption = await _encryptor.encrypt(crypnoteString);
       final modifiedKey = _encryptor.modifiedKey;
       if (modifiedKey == null) {
-        throw CrypnoteException('Missing derived encryption key');
+        throw CryptoException('Missing derived encryption key', null, 'crypto.missing_derived_key');
       }
 
       final updatedEncryptBox = find.copyWith(
@@ -89,7 +89,7 @@ class CrypnoteRepository {
       return EncryptBoxDbX.fromDbMap(result);
     } catch (e) {
       if (e is CrypnoteException) rethrow;
-      throw CrypnoteException('Encryptbox with id $encryptBoxId could not be updated', e);
+      throw StorageException('Encryptbox with id $encryptBoxId could not be updated', e, 'storage.encryptbox_update_failed');
     }
   }
 
@@ -99,7 +99,7 @@ class CrypnoteRepository {
       final secretBox = await _encryptor.encrypt(crypnoteString);
       final modifiedKey = _encryptor.modifiedKey;
       if (modifiedKey == null) {
-        throw CrypnoteException('Missing derived encryption key');
+        throw CryptoException('Missing derived encryption key', null, 'crypto.missing_derived_key');
       }
 
       final codecrypt = CodecryptHelper.generate(crypnote.body.length);
@@ -122,7 +122,7 @@ class CrypnoteRepository {
       return EncryptBoxDbX.fromDbMap(result);
     } catch (e) {
       if (e is CrypnoteException) rethrow;
-      throw CrypnoteException('Failed to encrypt and store crypnote', e);
+      throw StorageException('Failed to encrypt and store crypnote', e, 'storage.encryptbox_insert_failed');
     }
   }
 
