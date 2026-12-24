@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:crypnote/features/authentication/domain/entities/user.dart';
 import 'package:crypnote/features/dashboard/providers/dashboard_controller.dart';
+import 'package:crypnote/features/crypnote/providers/current_nearest_encryptbox_controller.dart';
 import 'package:crypnote/features/crypnote/providers/encryptbox_collection_controller.dart';
 import 'package:crypnote/features/crypnote/domain/entities/crypnote.dart';
 import 'package:crypnote/features/authentication/domain/entities/pin.dart';
@@ -66,6 +67,11 @@ class DecryptionController extends _$DecryptionController {
     );
     final crypnote = await _decryption.decryptById(latestDecryption.id!);
 
+    // Scheduled notes are hard-erased once decrypted (and also at expiry).
+    if (latestDecryption.scheduleAt != null && latestDecryption.id != null) {
+      await _decryption.destroyById(latestDecryption.id!);
+    }
+
     if (!ref.mounted) return;
 
     state = state.copyWith(
@@ -76,7 +82,8 @@ class DecryptionController extends _$DecryptionController {
 
     ref
       ..invalidate(dashboardControllerProvider)
-      ..invalidate(encryptBoxCollectionControllerProvider);
+      ..invalidate(encryptBoxCollectionControllerProvider)
+      ..invalidate(currentNearestEncryptBoxControllerProvider);
   }
 
   Future<void> updatedCompleted(bool completed) async {

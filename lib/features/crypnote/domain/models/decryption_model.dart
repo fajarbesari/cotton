@@ -39,6 +39,10 @@ class DecryptionModel {
     return _crypnoteRepository.updateById(encryptBoxId, updatedCrypnote);
   }
 
+  Future<void> destroyById(int id) async {
+    await _encryptBoxRepository.destroyById(id);
+  }
+
   Future<bool> pinValidation(String? pin, User user) async {
     // fetch current user pin
     final pinPersist = user.pin?.pin;
