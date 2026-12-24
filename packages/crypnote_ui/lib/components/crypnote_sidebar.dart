@@ -1,0 +1,173 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_colors.dart';
+import '../theme/app_typography.dart';
+import '../theme/crypnote_palette.dart';
+import 'crypnote_drawer.dart';
+
+/// A persistent sidebar for desktop/web layouts.
+class CrypnoteSidebar extends StatelessWidget {
+  /// Creates a [CrypnoteSidebar].
+  const CrypnoteSidebar({
+    super.key,
+    required this.items,
+    this.selectedIndex = 0,
+    this.onItemSelected,
+    this.collapsed = false,
+    this.onToggleCollapsed,
+    this.header,
+    this.footer,
+    this.width = 260,
+    this.collapsedWidth = 84,
+  });
+
+  final List<CrypnoteDrawerItem> items;
+  final int selectedIndex;
+  final ValueChanged<int>? onItemSelected;
+  final bool collapsed;
+  final VoidCallback? onToggleCollapsed;
+  final Widget? header;
+  final Widget? footer;
+  final double width;
+  final double collapsedWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = CrypnotePalette.of(context);
+    final w = collapsed ? collapsedWidth : width;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      width: w,
+      decoration: BoxDecoration(
+        color: p.surfaceDim,
+        border: Border(right: BorderSide(color: p.borderSubtle)),
+      ),
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      border: Border.all(color: p.borderSubtle),
+                    ),
+                    child: const Icon(Icons.shield_rounded,
+                        color: AppColors.primary),
+                  ),
+                  if (!collapsed) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Crypnote',
+                        style: AppTypography.titleMedium
+                            .copyWith(color: p.textPrimary),
+                      ),
+                    ),
+                  ],
+                  if (onToggleCollapsed != null)
+                    IconButton(
+                      onPressed: onToggleCollapsed,
+                      icon: Icon(
+                        collapsed
+                            ? Icons.chevron_right_rounded
+                            : Icons.chevron_left_rounded,
+                        color: p.textSecondary,
+                      ),
+                      tooltip:
+                          collapsed ? 'Expand sidebar' : 'Collapse sidebar',
+                    ),
+                ],
+              ),
+            ),
+            if (header != null && !collapsed)
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: header!),
+            Divider(color: p.border, height: 1),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  final selected = index == selectedIndex;
+                  final color = selected ? AppColors.primary : p.textSecondary;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Tooltip(
+                      message: collapsed ? item.label : '',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => onItemSelected?.call(index),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: EdgeInsets.symmetric(
+                              horizontal: collapsed ? 0 : 12, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? AppColors.primary.withValues(alpha: 0.10)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                                color: selected
+                                    ? AppColors.primary.withValues(alpha: 0.28)
+                                    : Colors.transparent),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: collapsed
+                                ? MainAxisAlignment.center
+                                : MainAxisAlignment.start,
+                            children: [
+                              Icon(
+                                  selected
+                                      ? (item.selectedIcon ?? item.icon)
+                                      : item.icon,
+                                  color: color,
+                                  size: 20),
+                              if (!collapsed) ...[
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    item.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.bodyMedium.copyWith(
+                                      color: selected
+                                          ? p.textPrimary
+                                          : p.textSecondary,
+                                      fontWeight: selected
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                if (item.badge != null)
+                                  Text(item.badge!,
+                                      style: AppTypography.caption
+                                          .copyWith(color: AppColors.primary)),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (footer != null && !collapsed)
+              Padding(padding: const EdgeInsets.all(12), child: footer!),
+          ],
+        ),
+      ),
+    );
+  }
+}
