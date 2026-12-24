@@ -4,12 +4,13 @@ import 'package:crypnote/features/crypnote/providers/current_localization_contro
 import 'package:crypnote/l10n/app_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' as fl;
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'features/profile/providers/current_theme_controller.dart';
 import 'core/locator_service.dart';
 import 'core/utils/crypnote_theme.dart';
 import 'core/usesCase/theme_model.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 void main() async {
@@ -83,7 +84,12 @@ class _MainApp extends ConsumerWidget {
           ? theme.light()
           : theme.dark(),
       darkTheme: theme.dark(),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: const [
+        ...AppLocalizations.localizationsDelegates,
+        fl.GlobalMaterialLocalizations.delegate,
+        fl.GlobalWidgetsLocalizations.delegate,
+        fl.GlobalCupertinoLocalizations.delegate,
+      ],
       supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
     );

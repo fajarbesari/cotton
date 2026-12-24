@@ -5,7 +5,6 @@ import 'package:crypnote/core/static/text_themize.dart';
 import 'package:crypnote/core/providers/selected_date.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:omni_datetime_picker/omni_datetime_picker.dart';
 
 class SchedulePicker extends HookConsumerWidget {
   const SchedulePicker({super.key});
@@ -30,11 +29,17 @@ class SchedulePicker extends HookConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.start,
             children: [
               IconButton(
+                tooltip: 'Decryption schedule',
                 onPressed: () async {
+                  if (state != null) {
+                    notifierPick.set(null);
+                    return;
+                  }
+
                   final now = DateTime.now();
                   final date = await showDatePicker(
                     context: context,
-                    initialDate: state ?? now,
+                    initialDate: now,
                     firstDate: now,
                     lastDate: DateTime(now.year + 10),
                   );
@@ -42,7 +47,7 @@ class SchedulePicker extends HookConsumerWidget {
 
                   final time = await showTimePicker(
                     context: context,
-                    initialTime: TimeOfDay.fromDateTime(state ?? now),
+                    initialTime: TimeOfDay.fromDateTime(now),
                   );
                   if (time == null || !context.mounted) return;
 
