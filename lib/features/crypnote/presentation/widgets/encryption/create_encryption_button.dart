@@ -45,19 +45,37 @@ class EncryptionButton extends ConsumerWidget {
     final note = ref.watch(textEditingControllerProvider(label: 'encryption'));
 
     void onEncryption() async {
-      if (user.value == null) return;
+      final currentUser = ref.read(currentUserControllerProvider).value;
+      if (currentUser?.id == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Authenticated User Required !')),
+        );
+        return;
+      }
 
-      if (selectedSchedule?.isBefore(DateTime.now()) ?? false) return;
+      if (note.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Crypnote cannot be empty')),
+        );
+        return;
+      }
+
+      if (selectedSchedule?.isBefore(DateTime.now()) ?? false) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Schedule must be in the future')),
+        );
+        return;
+      }
 
       final crypnote = Crypnote(
         id: Uuid().v8obj(),
-        userId: user.value!.id!,
+        userId: currentUser!.id!,
         body: note.text,
         createdAt: DateTime.now(),
         importanceLevel: state.importanceLevel ?? ImportanceLevel.levelFour,
       );
 
-      notifier.encryption(crypnote, selectedSchedule);
+      await notifier.encryption(crypnote, selectedSchedule);
 
       note.clear();
     }

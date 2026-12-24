@@ -38,15 +38,23 @@ class CurrentEncryptionController extends _$CurrentEncryptionController {
   Future<void> encryption(Crypnote crypnote, DateTime? scheduleAt) async {
     try {
       state = state.copyWith(isLoading: true);
+      final user = ref.read(currentUserControllerProvider).value ?? state.user;
 
-      if (state.user == null || state.user?.id == null) {
-        state = state.copyWith(error: 'Authenticated User Required !');
+      if (user == null || user.id == null) {
+        state = state.copyWith(
+          error: 'Authenticated User Required !',
+          isLoading: false,
+        );
         return;
       }
       await Future.delayed(Duration(seconds: 3));
 
       final encryption = await _encryption.encryption(crypnote, scheduleAt);
-      state = state.copyWith(encryptBox: encryption, isLoading: false);
+      state = state.copyWith(
+        encryptBox: encryption,
+        isLoading: false,
+        user: user,
+      );
 
       // to detruct current state
       ref

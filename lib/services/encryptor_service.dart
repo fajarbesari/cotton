@@ -146,11 +146,15 @@ class SecretKeyHelper {
 enum CiphersName { aesGcm, chacha20, xchacha20 }
 
 extension CipherX on Cipher {
-  String get name =>
-      toString().split(RegExp(r'[(.]')).first.replaceAll('Dart', '');
+  String get name => toString()
+      .split(RegExp(r'[(.]'))
+      .first
+      .replaceAll('Dart', '')
+      .replaceAll('Browser', '');
 
   static Cipher fromName(String name) {
-    switch (name) {
+    final normalized = name.replaceAll('Dart', '').replaceAll('Browser', '');
+    switch (normalized) {
       case 'AesGcm':
         return AesGcm.with128bits();
       case 'Chacha20':

@@ -1,6 +1,7 @@
 import 'package:crypnote/core/controllers/current_language_controller.dart';
 import 'package:crypnote/core/router/router_provider.dart';
 import 'package:crypnote/features/crypnote/providers/current_localization_controller.dart';
+import 'package:crypnote/l10n/app_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
@@ -82,6 +83,8 @@ class _MainApp extends ConsumerWidget {
           ? theme.light()
           : theme.dark(),
       darkTheme: theme.dark(),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
     );
   }
