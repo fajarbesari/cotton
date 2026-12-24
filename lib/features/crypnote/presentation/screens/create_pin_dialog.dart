@@ -7,8 +7,8 @@ import '../../../authentication/providers/current_user_controller.dart';
 import '../../../../core/static/spacing.dart';
 import '../../../../core/static/text_themize.dart';
 import '../../../../core/utils/extensions_build_context.dart';
-import '../../../../core/providers/validation_listener.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class CreatePinScreen extends HookConsumerWidget {
@@ -21,17 +21,14 @@ class CreatePinScreen extends HookConsumerWidget {
     final pinController = ref.watch(
       textEditingControllerProvider(label: notifier.pinId),
     );
+    useListenable(pinController);
 
-    final checkBoxState = ref.watch(
-      validationListenerProvider(notifier.pinValidator, notifier.pinId),
-    );
+    final isValid = notifier.pinValidator(pinController.text) == null;
 
     void onSubmitPin() {
       unawaited(notifier.createPin(pinController.text));
       context.pop();
     }
-
-    ref.invalidate(validationListenerProvider);
 
     ref.listen(currentUserControllerProvider, (_, value) {
       if (value.value?.pin != null) {
@@ -43,11 +40,8 @@ class CreatePinScreen extends HookConsumerWidget {
       appBar: AppBar(
         actions: [
           IconButton(
-            onPressed: checkBoxState.maybeWhen(
-              orElse: () => null,
-              data: (data) => data == null ? onSubmitPin : null,
-            ),
-            icon: Icon(Icons.check),
+            onPressed: isValid ? onSubmitPin : null,
+            icon: const Icon(Icons.check),
           ),
         ],
       ),

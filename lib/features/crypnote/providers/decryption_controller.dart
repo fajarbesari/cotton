@@ -39,17 +39,14 @@ class DecryptionController extends _$DecryptionController {
   }
 
   Future<void> pinValidation(String? pin) async {
-    final user = ref.watch(currentUserControllerProvider);
-
-    switch (user) {
-      case AsyncLoading<User?>():
-        state = state.copyWith(isLoading: true);
-      case AsyncData<User?>(:final value):
-        final valid = await _decryption.pinValidation(pin, value!);
-        state = state.copyWith(isPinValid: valid);
-      case AsyncError<User?>(:final error):
-        state = state.copyWith(error: error.toString());
+    final user = ref.read(currentUserControllerProvider).value;
+    if (user == null) {
+      state = state.copyWith(isPinValid: false, error: 'User not loaded');
+      return;
     }
+
+    final valid = await _decryption.pinValidation(pin, user);
+    state = state.copyWith(isPinValid: valid, isLoading: false);
   }
 
   String? pinValidator(String? value) {

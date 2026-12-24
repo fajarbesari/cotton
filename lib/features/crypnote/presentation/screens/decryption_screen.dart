@@ -1,11 +1,10 @@
 import 'package:crypnote/core/static/border_radius.dart';
 import 'package:crypnote/core/utils/extensions_date_time.dart';
-import 'package:crypnote/features/crypnote/providers/nearest_encryptbox_notifier.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/decryption_controller.dart';
 import '../../../../core/static/spacing.dart';
 import '../../../../core/static/text_themize.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class DecryptionScreen extends HookConsumerWidget {
@@ -14,8 +13,6 @@ class DecryptionScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(decryptionControllerProvider);
-
-    ref.invalidate(nearestEncryptBoxProvider);
 
     void onBack() {
       ref.invalidate(decryptionControllerProvider);
