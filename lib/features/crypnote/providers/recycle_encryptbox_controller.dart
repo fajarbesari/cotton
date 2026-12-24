@@ -16,16 +16,20 @@ class RecycleEncryptBoxController extends _$RecycleEncryptBoxController {
 
   @override
   List<EncryptBox> build() {
+    ref.listen(currentUserControllerProvider, (_, next) {
+      if (next.value?.id != null) {
+        unawaited(get());
+      }
+    });
     unawaited(get());
     return [];
   }
 
   Future<void> get() async {
-    final userId = ref.watch(currentUserControllerProvider).value?.id;
+    final userId = ref.read(currentUserControllerProvider).value?.id;
+    if (userId == null) return;
 
-    if (userId != null) {
-      state = await _collection.recycle(userId);
-    }
+    state = await _collection.recycle(userId);
   }
 
   Future<void> restoreById(int id) async {

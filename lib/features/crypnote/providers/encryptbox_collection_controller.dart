@@ -28,17 +28,21 @@ class EncryptBoxCollectionController extends _$EncryptBoxCollectionController {
 
   @override
   EncryptBoxCollectionState build() {
+    ref.listen(currentUserControllerProvider, (_, next) {
+      if (next.value?.id != null) {
+        unawaited(get());
+      }
+    });
     unawaited(get());
-    return EncryptBoxCollectionState();
+    return const EncryptBoxCollectionState();
   }
 
   Future<void> get() async {
-    final userId = ref.watch(currentUserControllerProvider).value?.id;
+    final userId = ref.read(currentUserControllerProvider).value?.id;
+    if (userId == null) return;
 
-    if (userId != null) {
-      final data = await _collection.get(userId);
-      state = state.copyWith(encryptBoxCollection: data);
-    }
+    final data = await _collection.get(userId);
+    state = state.copyWith(encryptBoxCollection: data);
   }
 
   Future<void> deleteById(int id) async {
