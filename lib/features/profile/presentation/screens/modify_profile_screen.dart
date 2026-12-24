@@ -1,58 +1,57 @@
 import 'dart:async';
 
 import 'package:crypnote/core/providers/text_editing_provider.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../authentication/providers/current_user_controller.dart';
 import '../../../../core/static/spacing.dart';
 import '../../../../core/static/text_themize.dart';
-import '../../../../core/providers/validation_listener.dart';
-import 'package:flutter/material.dart';
+import '../../../../core/utils/extensions_build_context.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class ModifyProfileScreen extends ConsumerWidget {
+class ModifyProfileScreen extends HookConsumerWidget {
   const ModifyProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(currentUserControllerProvider.notifier);
-    final username = ref.read(
+    final username = ref.watch(
       textEditingControllerProvider(label: notifier.usernameId),
     );
-    final firstname = ref.read(
+    final firstname = ref.watch(
       textEditingControllerProvider(label: notifier.firstnameId),
     );
-    final lastname = ref.read(
+    final lastname = ref.watch(
       textEditingControllerProvider(label: notifier.lastnameId),
     );
+    useListenable(username);
+    useListenable(firstname);
+    useListenable(lastname);
 
-    void onModify() {
-      unawaited(notifier.modifyUsername(username.text));
-      unawaited(
-        notifier.modifyName(firstname: firstname.text, lastname: lastname.text),
-      );
+    final isValid =
+        notifier.usernameValidator(username.text) == null &&
+        notifier.usernameValidator(firstname.text) == null &&
+        notifier.usernameValidator(lastname.text) == null;
+
+    void onModify() async {
+      try {
+        await notifier.modifyUsername(username.text);
+        await notifier.modifyName(
+          firstname: firstname.text,
+          lastname: lastname.text,
+        );
+        if (context.mounted) {
+          context.showSnackBar('Profile updated');
+          context.pop();
+        }
+      } catch (e) {
+        if (context.mounted) {
+          context.showSnackBar('Failed to update profile');
+        }
+      }
     }
-
-    final usernameCheckBoxState = ref.watch(
-      validationListenerProvider(
-        notifier.usernameValidator,
-        notifier.usernameId,
-      ),
-    );
-    final firstnameCheckBoxState = ref.watch(
-      validationListenerProvider(
-        notifier.usernameValidator,
-        notifier.firstnameId,
-      ),
-    );
-    final lastnameCheckBoxState = ref.watch(
-      validationListenerProvider(
-        notifier.usernameValidator,
-        notifier.lastnameId,
-      ),
-    );
-
-    ref.invalidate(validationListenerProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -62,13 +61,8 @@ class ModifyProfileScreen extends ConsumerWidget {
         ),
         actions: [
           IconButton(
-            onPressed:
-                usernameCheckBoxState.value == null &&
-                    firstnameCheckBoxState.value == null &&
-                    lastnameCheckBoxState.value == null
-                ? onModify
-                : null,
-            icon: Icon(Icons.check),
+            onPressed: isValid ? onModify : null,
+            icon: const Icon(Icons.check),
           ),
         ],
       ),
@@ -79,7 +73,11 @@ class ModifyProfileScreen extends ConsumerWidget {
             spacing: LayoutSpacing.marginVertical,
             children: [
               SizedBox(height: LayoutSpacing.spacer),
-              ModifyForm(),
+              ModifyForm(
+                username: username,
+                firstname: firstname,
+                lastname: lastname,
+              ),
             ],
           ),
         ),
@@ -89,29 +87,34 @@ class ModifyProfileScreen extends ConsumerWidget {
 }
 
 class ModifyForm extends HookConsumerWidget {
-  const ModifyForm({super.key});
+  const ModifyForm({
+    super.key,
+    required this.username,
+    required this.firstname,
+    required this.lastname,
+  });
+
+  final TextEditingController username;
+  final TextEditingController firstname;
+  final TextEditingController lastname;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(currentUserControllerProvider);
     final notifier = ref.read(currentUserControllerProvider.notifier);
 
-    final username = ref.watch(
-      textEditingControllerProvider(label: notifier.usernameId),
-    );
-    final firstname = ref.watch(
-      textEditingControllerProvider(label: notifier.firstnameId),
-    );
-    final lastname = ref.watch(
-      textEditingControllerProvider(label: notifier.lastnameId),
-    );
-
     useEffect(() {
-      username.text = state.value?.login.username ?? '';
-      firstname.text = state.value?.firstname ?? '';
-      lastname.text = state.value?.lastname ?? '';
+      final user = state.value;
+      if (user == null) return null;
+      username.text = user.login.username ?? '';
+      firstname.text = user.firstname ?? '';
+      lastname.text = user.lastname ?? '';
       return null;
-    }, []);
+    }, [
+      state.value?.login.username,
+      state.value?.firstname,
+      state.value?.lastname,
+    ]);
 
     return Column(
       spacing: ElementSpacing.vertical,

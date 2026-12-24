@@ -39,10 +39,12 @@ class CurrentUserController extends _$CurrentUserController {
       ref.read(currentLanguageControllerProvider.notifier).current;
 
   String? usernameValidator(String? value) {
+    final currentLang = lang;
     return _user.usernameValidator(
       value,
-      lang!.emptyUsernameValidation,
-      lang!.charUsernameValidation,
+      currentLang?.emptyUsernameValidation ?? 'Username cannot be empty',
+      currentLang?.charUsernameValidation ??
+          'Username must be at least 4 characters',
     );
   }
 
@@ -51,11 +53,14 @@ class CurrentUserController extends _$CurrentUserController {
   }
 
   Future<void> modifyUsername(String username) async {
+    final current = state.value;
+    if (current?.id == null) {
+      throw CrypnoteException('Could not modify username');
+    }
     try {
       state = const AsyncValue.loading();
-
       state = await AsyncValue.guard(() async {
-        return await _user.modifyUsername(state.value!.id!, username);
+        return await _user.modifyUsername(current!.id!, username);
       });
     } catch (e) {
       throw CrypnoteException('Could not modify username');
@@ -63,22 +68,28 @@ class CurrentUserController extends _$CurrentUserController {
   }
 
   Future<void> modifyName({String? firstname, String? lastname}) async {
-    state = const AsyncValue.loading();
+    final current = state.value;
+    if (current?.id == null) {
+      throw CrypnoteException('Could not modify name');
+    }
 
+    state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       return await _user.modifyName(
-        id: state.value!.id!,
-        firstname: firstname ?? state.value?.firstname,
-        lastname: lastname ?? state.value?.lastname,
+        id: current!.id!,
+        firstname: firstname ?? current.firstname,
+        lastname: lastname ?? current.lastname,
       );
     });
   }
 
   Future<void> createPin(String pin) async {
-    state = const AsyncValue.loading();
+    final current = state.value;
+    if (current == null) return;
 
+    state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
-      final updated = await _user.createPin(pin, state.value!);
+      final updated = await _user.createPin(pin, current);
       return updated;
     });
 
