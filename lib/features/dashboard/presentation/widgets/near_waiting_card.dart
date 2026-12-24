@@ -4,7 +4,7 @@ import 'package:crypnote/core/static/border_radius.dart';
 import 'package:crypnote/widgets/countdown.dart';
 import '../../../../core/static/spacing.dart';
 import '../../../../core/static/text_themize.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class NearestWaitingCard extends ConsumerWidget {
@@ -92,7 +92,7 @@ class NearRemain extends ConsumerWidget {
                 ),
 
                 Text(
-                  'Hours remaining',
+                  'Time remaining',
                   style: context.titleLarge?.copyWith(
                     color: context.onSurface,
                     fontWeight: FontWeight.bold,

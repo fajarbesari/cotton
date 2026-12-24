@@ -29,19 +29,22 @@ class CurrentNearestEncryptBoxController
 
   @override
   NearestEncryptBoxState build() {
-    unawaited(get());
+    ref.listen(currentUserControllerProvider, (_, next) {
+      if (next.value?.id != null) {
+        unawaited(get());
+      }
+    });
 
-    return NearestEncryptBoxState();
+    unawaited(get());
+    return const NearestEncryptBoxState();
   }
 
   Future<void> get() async {
-    final userId = ref.watch(currentUserControllerProvider).value?.id;
+    final userId = ref.read(currentUserControllerProvider).value?.id;
+    if (userId == null) return;
 
-    if (userId != null) {
-      final near = await _nearest.get(userId);
-
-      state = state.copyWith(encryptBox: near, scheduleAt: near?.scheduleAt);
-    }
+    final near = await _nearest.get(userId);
+    state = state.copyWith(encryptBox: near, scheduleAt: near?.scheduleAt);
   }
 
   Future<void> refresh() async => ref.invalidateSelf();

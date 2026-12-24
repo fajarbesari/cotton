@@ -13,11 +13,13 @@ class NearestEncryptBoxModel {
   Future<EncryptBox?> get(int userId) async {
     try {
       final encryptBoxes = await _encryptBoxRepository.get(userId);
-      final encryptBox = encryptBoxes.lastWhere(
-        (e) => e.scheduleAt != null && e.scheduleAt!.isAfter(DateTime.now()),
-      );
+      final now = DateTime.now();
+      final upcoming = encryptBoxes
+          .where((e) => e.scheduleAt != null && e.scheduleAt!.isAfter(now))
+          .toList()
+        ..sort((a, b) => a.scheduleAt!.compareTo(b.scheduleAt!));
 
-      return encryptBox;
+      return upcoming.isEmpty ? null : upcoming.first;
     } catch (e) {
       return null;
     }
@@ -53,16 +55,14 @@ enum NearestFlow {
     final elapsedTime = scheduleAt.add(NearestEncryptBoxModel.elapsedTime);
     final destroyedTime = elapsedTime.add(NearestEncryptBoxModel.destroyedTime);
 
-    if (scheduleAt.isAfter(now)) {
+    if (now.isBefore(scheduleAt)) {
       return NearestFlow.waiting;
-    } else if (now.isAfter(scheduleAt) && now.isBefore(elapsedTime)) {
+    } else if (now.isBefore(elapsedTime)) {
       return NearestFlow.elapsed;
-    } else if (now.isAfter(elapsedTime) && now.isBefore(destroyedTime)) {
+    } else if (now.isBefore(destroyedTime)) {
       return NearestFlow.destroy;
-    } else if (now.isAfter(destroyedTime)) {
-      return NearestFlow.nothing;
     }
 
-    throw UnsupportedError('Unknown Nearest Flow');
+    return NearestFlow.nothing;
   }
 }
