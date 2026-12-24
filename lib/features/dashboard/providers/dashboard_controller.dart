@@ -26,33 +26,46 @@ class DashboardController extends _$DashboardController {
   final _dateAndTime = locator<DateAndTimeUseCase>();
   final _dashboard = locator<DashboardModel>();
 
+  bool _loading = false;
+
   @override
   DashboardState build() {
-    unawaited(initialize());
-    return DashboardState();
+    ref.listen(currentUserControllerProvider, (_, next) {
+      if (next.value?.id != null) {
+        unawaited(initialize());
+      }
+    });
+
+    final userId = ref.read(currentUserControllerProvider).value?.id;
+    if (userId != null) {
+      unawaited(initialize());
+    }
+
+    return const DashboardState();
   }
 
   Future<void> initialize() async {
+    if (_loading) return;
     final userId = ref.read(currentUserControllerProvider).value?.id;
+    if (userId == null) return;
 
-    if (userId != null) {
+    _loading = true;
+    try {
       final amount = await _dashboard.total(userId);
-
       final waiting = await _dashboard.waiting(userId);
-
-      final delete = await _dashboard.deleted(userId);
-
+      final deleted = await _dashboard.deleted(userId);
       final importance = await _dashboard.importance(userId);
-
       final latest = await _dashboard.latest(userId);
 
       state = state.copyWith(
         amount: amount,
         waiting: waiting,
-        destroyed: delete,
+        destroyed: deleted,
         importance: importance,
         last: latest,
       );
+    } finally {
+      _loading = false;
     }
   }
 
