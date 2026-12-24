@@ -1,4 +1,5 @@
 import 'package:crypnote/core/utils/extensions_date_time.dart';
+import 'package:crypnote/features/crypnote/domain/models/nearest_encryptbox_model.dart';
 import 'package:crypnote/features/crypnote/providers/current_nearest_encryptbox_controller.dart';
 import 'package:crypnote/core/static/border_radius.dart';
 import 'package:crypnote/widgets/countdown.dart';
@@ -84,7 +85,9 @@ class NearRemain extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Countdown(
-                  dateTime: state.encryptBox!.scheduleAt!,
+                  dateTime: state.encryptBox!.scheduleAt!.subtract(
+                    NearestEncryptBoxModel.readyWindow,
+                  ),
                   style: context.titleLarge?.copyWith(
                     color: context.onSurface,
                     fontWeight: FontWeight.bold,
@@ -92,7 +95,7 @@ class NearRemain extends ConsumerWidget {
                 ),
 
                 Text(
-                  'Time remaining',
+                  'Until decrypt window',
                   style: context.titleLarge?.copyWith(
                     color: context.onSurface,
                     fontWeight: FontWeight.bold,
@@ -113,6 +116,10 @@ class NearRemain extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+        Text(
+          'Decrypt opens 5 minutes before schedule. Note is erased at schedule time.',
+          style: context.label?.copyWith(color: context.grey),
         ),
       ],
     );

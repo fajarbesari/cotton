@@ -12,7 +12,7 @@ import '../../../authentication/providers/current_user_controller.dart';
 import '../../../../core/static/spacing.dart';
 import '../../../dashboard/presentation/widgets/card_dashboard.dart';
 import '../../../dashboard/presentation/widgets/pin_banner.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class CrypnoteScreen extends HookConsumerWidget {
@@ -86,12 +86,21 @@ class NearestContainer extends HookConsumerWidget {
             );
           }
 
-          if (data == NearestFlow.destroy) {
-            unawaited(
-              ref
-                  .read(currentNearestEncryptBoxControllerProvider.notifier)
-                  .destroy(near.encryptBox!),
-            );
+          if (data == NearestFlow.expired) {
+            final encryptBox = near.encryptBox;
+            if (encryptBox != null) {
+              unawaited(
+                ref
+                    .read(currentNearestEncryptBoxControllerProvider.notifier)
+                    .destroy(encryptBox),
+              );
+            } else {
+              unawaited(
+                ref
+                    .read(currentNearestEncryptBoxControllerProvider.notifier)
+                    .refresh(),
+              );
+            }
           }
         },
         orElse: () {},
@@ -100,13 +109,13 @@ class NearestContainer extends HookConsumerWidget {
 
     return state.when(
       data: (data) => switch (data) {
-        NearestFlow.nothing => SizedBox.shrink(),
-        NearestFlow.waiting => NearestWaitingCard(),
-        NearestFlow.elapsed => NearestElapsedCard(),
-        NearestFlow.destroy => SizedBox.shrink(),
+        NearestFlow.nothing => const SizedBox.shrink(),
+        NearestFlow.waiting => const NearestWaitingCard(),
+        NearestFlow.ready => const NearestElapsedCard(),
+        NearestFlow.expired => const SizedBox.shrink(),
       },
       error: (e, s) => Center(child: Text(e.toString())),
-      loading: () => SizedBox.shrink(),
+      loading: () => const SizedBox.shrink(),
     );
   }
 }
