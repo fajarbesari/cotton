@@ -25,7 +25,8 @@ class EncryptBoxRepository {
           .where((e) => e.deletedAt == null)
           .toList();
     } catch (e) {
-      throw CrypnoteException('Could not get encryptbox with user id $userId', e);
+      if (e is CrypnoteException) rethrow;
+      throw StorageException('Could not get encryptbox with user id $userId', e, 'storage.encryptbox_get_failed');
     }
   }
 
@@ -42,7 +43,8 @@ class EncryptBoxRepository {
           .where((r) => r.deletedAt != null)
           .toList();
     } catch (e) {
-      throw CrypnoteException('Could not get deleted encryptbox with user id $userId', e);
+      if (e is CrypnoteException) rethrow;
+      throw StorageException('Could not get deleted encryptbox with user id $userId', e, 'storage.recycle_get_failed');
     }
   }
 
@@ -76,7 +78,7 @@ class EncryptBoxRepository {
 
     final match = record.where((e) => e['id'] == encryptBoxId).toList();
     if (match.isEmpty) {
-      throw CrypnoteException('Encryptbox with id $encryptBoxId not found');
+      throw StorageException('Encryptbox with id $encryptBoxId not found', null, 'storage.encryptbox_not_found');
     }
     return EncryptBoxDbX.fromDbMap(match.first);
   }
@@ -102,7 +104,7 @@ class EncryptBoxRepository {
       return EncryptBoxDbX.fromDbMap(deletedEncryptbox);
     } catch (e) {
       if (e is CrypnoteException) rethrow;
-      throw CrypnoteException('Could not delete encryptbox with id $id', e);
+      throw StorageException('Could not delete encryptbox with id $id', e, 'storage.encryptbox_delete_failed');
     }
   }
 
@@ -113,7 +115,8 @@ class EncryptBoxRepository {
         id,
       );
     } catch (e) {
-      throw CrypnoteException('EncrypBox with id $id could not be destroyed', e);
+      if (e is CrypnoteException) rethrow;
+      throw StorageException('Encryptbox with id $id could not be destroyed', e, 'storage.encryptbox_destroy_failed');
     }
   }
 
@@ -122,7 +125,8 @@ class EncryptBoxRepository {
       final record = await _sqfliteService.insert(databaseTableName, value.toDbMap());
       return EncryptBoxDbX.fromDbMap(record);
     } catch (e) {
-      throw CrypnoteException('Encryptbox could not be inserted', e);
+      if (e is CrypnoteException) rethrow;
+      throw StorageException('Encryptbox could not be inserted', e, 'storage.encryptbox_insert_failed');
     }
   }
 
@@ -137,13 +141,13 @@ class EncryptBoxRepository {
 
       final match = record.where((e) => e['id'] == encryptBoxId).toList();
       if (match.isEmpty) {
-        throw CrypnoteException('Encryptbox with id $encryptBoxId not found');
+        throw StorageException('Encryptbox with id $encryptBoxId not found', null, 'storage.encryptbox_not_found');
       }
 
       final decrypted = await _encryptorService.decrypt(EncryptBoxDbX.fromDbMap(match.first));
       final decoded = jsonDecode(decrypted);
       if (decoded is! Map<String, dynamic>) {
-        throw CrypnoteException('Decrypted payload is invalid');
+        throw CryptoException('Decrypted payload is invalid', null, 'crypto.invalid_payload');
       }
 
       try {
@@ -153,7 +157,7 @@ class EncryptBoxRepository {
       }
     } catch (e) {
       if (e is CrypnoteException) rethrow;
-      throw CrypnoteException('Failed to decrypt encryptbox $encryptBoxId', e);
+      throw CryptoException('Failed to decrypt encryptbox $encryptBoxId', e, 'crypto.decrypt_failed');
     }
   }
 
@@ -179,7 +183,7 @@ class EncryptBoxRepository {
       return EncryptBoxDbX.fromDbMap(result);
     } catch (e) {
       if (e is CrypnoteException) rethrow;
-      throw CrypnoteException('Failed to update encryptbox $encryptBoxId', e);
+      throw StorageException('Failed to update encryptbox $encryptBoxId', e, 'storage.encryptbox_update_failed');
     }
   }
 }
