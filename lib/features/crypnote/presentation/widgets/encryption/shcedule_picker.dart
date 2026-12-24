@@ -31,10 +31,30 @@ class SchedulePicker extends HookConsumerWidget {
             children: [
               IconButton(
                 onPressed: () async {
-                  final selected = await showOmniDateTimePicker(
+                  final now = DateTime.now();
+                  final date = await showDatePicker(
                     context: context,
+                    initialDate: state ?? now,
+                    firstDate: now,
+                    lastDate: DateTime(now.year + 10),
                   );
-                  notifierPick.set(selected);
+                  if (date == null || !context.mounted) return;
+
+                  final time = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay.fromDateTime(state ?? now),
+                  );
+                  if (time == null || !context.mounted) return;
+
+                  notifierPick.set(
+                    DateTime(
+                      date.year,
+                      date.month,
+                      date.day,
+                      time.hour,
+                      time.minute,
+                    ),
+                  );
                 },
                 icon: state != null
                     ? Icon(Icons.check_box)
