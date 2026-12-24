@@ -1,4 +1,4 @@
-import 'package:crypnote/features/authentication/providers/current_auth_notifier.dart';
+import 'package:cotton/features/authentication/providers/current_auth_notifier.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -8,18 +8,18 @@ void main() {
       expect(AuthGuard.unknown.redirectPath, '/login');
     });
 
-    test('happy path: authenticated redirects to /crypnote', () {
-      expect(AuthGuard.authenticated.redirectPath, '/crypnote');
+    test('happy path: authenticated redirects to /cotton', () {
+      expect(AuthGuard.authenticated.redirectPath, '/cotton');
     });
 
     test('happy path: unauthenticated allows login/register only', () {
       expect(AuthGuard.unauthenticated.allowedPath, containsAll(['/login', '/register']));
-      expect(AuthGuard.unauthenticated.allowedPath, isNot(contains('/crypnote')));
+      expect(AuthGuard.unauthenticated.allowedPath, isNot(contains('/cotton')));
     });
 
     test('happy path: authenticated allows core app routes', () {
       const required = [
-        '/crypnote',
+        '/cotton',
         '/encryption',
         '/encryption/create',
         '/encryption/recycle',

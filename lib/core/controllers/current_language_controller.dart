@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:crypnote/core/exceptions/crypnote_exception.dart';
+import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../entities/lang.dart';
@@ -42,7 +42,7 @@ class CurrentLanguageController extends _$CurrentLanguageController {
 
   Future<void> saveLanguage() async {
     final current = state;
-    if (current == null) throw CrypnoteException('Could not save lang');
+    if (current == null) throw cottonException('Could not save lang');
     await _languageModel.saveLanguage(current);
   }
 }

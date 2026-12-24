@@ -11,12 +11,12 @@ class CurrentThemeController extends _$CurrentThemeController {
   final _theme = locator<ThemeModel>();
 
   @override
-  CrypnoteThemeMode build() {
+  cottonThemeMode build() {
     unawaited(initialize());
-    return CrypnoteThemeMode.light;
+    return cottonThemeMode.light;
   }
 
-  CrypnoteThemeMode get current => _theme.currentMode;
+  cottonThemeMode get current => _theme.currentMode;
 
   Future<void> initialize() async {
     final theme = await _theme.initialize();

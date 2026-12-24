@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:crypnote/features/profile/providers/current_theme_controller.dart';
-import 'package:crypnote/core/usesCase/theme_model.dart';
-import 'package:flutter/material.dart';
+import 'package:cotton/features/profile/providers/current_theme_controller.dart';
+import 'package:cotton/core/usesCase/theme_model.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class ToggleTheme extends ConsumerWidget {
@@ -19,7 +19,7 @@ class ToggleTheme extends ConsumerWidget {
 
     return IconButton(
       onPressed: onToggle,
-      icon: state == CrypnoteThemeMode.light
+      icon: state == cottonThemeMode.light
           ? Icon(Icons.light)
           : Icon(Icons.dark_mode),
     );

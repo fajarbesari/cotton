@@ -1,8 +1,8 @@
-import 'package:crypnote/features/authentication/providers/current_user_controller.dart';
-import 'package:crypnote/core/static/border_radius.dart';
-import 'package:crypnote/core/static/spacing.dart';
-import 'package:crypnote/core/static/text_themize.dart';
-import 'package:flutter/material.dart';
+import 'package:cotton/features/authentication/providers/current_user_controller.dart';
+import 'package:cotton/core/static/border_radius.dart';
+import 'package:cotton/core/static/spacing.dart';
+import 'package:cotton/core/static/text_themize.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class UserProfile extends HookConsumerWidget {

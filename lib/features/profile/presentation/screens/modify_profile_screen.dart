@@ -1,6 +1,5 @@
-import 'dart:async';
 
-import 'package:crypnote/core/providers/text_editing_provider.dart';
+import 'package:cotton/core/providers/text_editing_provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../authentication/providers/current_user_controller.dart';

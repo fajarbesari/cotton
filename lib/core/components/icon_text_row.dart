@@ -1,6 +1,6 @@
 import '../static/spacing.dart';
 import '../static/text_themize.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class IconTextRow extends StatelessWidget {
   const IconTextRow({super.key, required this.iconData, required this.label});

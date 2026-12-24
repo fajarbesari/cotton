@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'package:crypnote/core/controllers/current_language_controller.dart';
-import 'package:crypnote/core/entities/lang.dart';
-import 'package:crypnote/core/usesCase/validator_use_case.dart';
-import 'package:crypnote/features/crypnote/providers/decryption_controller.dart';
+import 'package:cotton/core/controllers/current_language_controller.dart';
+import 'package:cotton/core/entities/lang.dart';
+import 'package:cotton/core/usesCase/validator_use_case.dart';
+import 'package:cotton/features/cotton/providers/decryption_controller.dart';
 import 'auth_controller.dart';
 import '../domain/entities/user.dart';
-import '../../../core/exceptions/crypnote_exception.dart';
+import '../../../core/exceptions/cotton_exception.dart';
 import '../../../core/locator_service.dart';
 import '../domain/models/user_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -55,7 +55,7 @@ class CurrentUserController extends _$CurrentUserController {
   Future<void> modifyUsername(String username) async {
     final current = state.value;
     if (current?.id == null) {
-      throw CrypnoteException('Could not modify username');
+      throw cottonException('Could not modify username');
     }
     try {
       state = const AsyncValue.loading();
@@ -63,14 +63,14 @@ class CurrentUserController extends _$CurrentUserController {
         return await _user.modifyUsername(current!.id!, username);
       });
     } catch (e) {
-      throw CrypnoteException('Could not modify username');
+      throw cottonException('Could not modify username');
     }
   }
 
   Future<void> modifyName({String? firstname, String? lastname}) async {
     final current = state.value;
     if (current?.id == null) {
-      throw CrypnoteException('Could not modify name');
+      throw cottonException('Could not modify name');
     }
 
     state = const AsyncValue.loading();

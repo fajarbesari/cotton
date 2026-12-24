@@ -1,8 +1,7 @@
 import 'dart:convert';
 
-import 'package:crypnote/core/exceptions/crypnote_exception.dart';
-import 'package:crypnote/features/crypnote/domain/entities/encryptbox.dart';
-import 'package:crypnote/services/encryptor_service.dart';
+import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
+import 'package:cotton/services/encryptor_service.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -92,11 +91,11 @@ void main() {
       final box = await encryptToBox(
         algorithm: AesGcm.with128bits(),
         secretKey: key,
-        plainText: 'hello crypnote',
+        plainText: 'hello cotton',
       );
 
       final decrypted = await decryptBox(box);
-      expect(decrypted, 'hello crypnote');
+      expect(decrypted, 'hello cotton');
     });
 
     test('happy path: works for all supported ciphers', () async {

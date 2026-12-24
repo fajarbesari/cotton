@@ -1,5 +1,5 @@
-import 'package:crypnote/core/controllers/current_language_controller.dart';
-import 'package:crypnote/features/authentication/presentation/widgets/login/login_button.dart';
+import 'package:cotton/core/controllers/current_language_controller.dart';
+import 'package:cotton/features/authentication/presentation/widgets/login/login_button.dart';
 
 import '../../providers/auth_controller.dart';
 import '../../providers/current_auth_notifier.dart';

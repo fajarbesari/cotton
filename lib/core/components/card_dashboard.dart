@@ -1,8 +1,8 @@
-import 'package:crypnote/core/static/border_radius.dart';
+import 'package:cotton/core/static/border_radius.dart';
 
 import '../static/spacing.dart';
 import '../static/text_themize.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CardDashboard extends StatelessWidget {
   const CardDashboard({

@@ -1,10 +1,10 @@
-import 'package:crypnote/core/controllers/current_language_controller.dart';
-import 'package:crypnote/features/authentication/providers/auth_controller.dart';
-import 'package:crypnote/features/authentication/domain/entities/login.dart';
-import 'package:crypnote/core/static/elevated_button.dart';
-import 'package:crypnote/core/static/spacing.dart';
-import 'package:crypnote/core/static/text_themize.dart';
-import 'package:crypnote/core/providers/text_editing_provider.dart';
+import 'package:cotton/core/controllers/current_language_controller.dart';
+import 'package:cotton/features/authentication/providers/auth_controller.dart';
+import 'package:cotton/features/authentication/domain/entities/login.dart';
+import 'package:cotton/core/static/elevated_button.dart';
+import 'package:cotton/core/static/spacing.dart';
+import 'package:cotton/core/static/text_themize.dart';
+import 'package:cotton/core/providers/text_editing_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 

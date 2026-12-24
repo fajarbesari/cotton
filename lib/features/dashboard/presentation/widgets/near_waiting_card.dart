@@ -1,9 +1,8 @@
-import 'package:crypnote/core/utils/extensions_date_time.dart';
-import 'package:crypnote/features/crypnote/domain/entities/encryptbox.dart';
-import 'package:crypnote/features/crypnote/domain/models/nearest_encryptbox_model.dart';
-import 'package:crypnote/features/crypnote/providers/current_nearest_encryptbox_controller.dart';
-import 'package:crypnote/core/static/border_radius.dart';
-import 'package:crypnote/widgets/countdown.dart';
+import 'package:cotton/core/utils/extensions_date_time.dart';
+import 'package:cotton/features/cotton/domain/models/nearest_encryptbox_model.dart';
+import 'package:cotton/features/cotton/providers/current_nearest_encryptbox_controller.dart';
+import 'package:cotton/core/static/border_radius.dart';
+import 'package:cotton/widgets/countdown.dart';
 import '../../../../core/static/spacing.dart';
 import '../../../../core/static/text_themize.dart';
 import 'package:material_ui/material_ui.dart';

@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:crypnote/core/utils/extensions_date_time.dart';
-import 'package:flutter/material.dart';
+import 'package:cotton/core/utils/extensions_date_time.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 
 class Clock extends HookWidget {

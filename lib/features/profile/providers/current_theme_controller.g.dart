@@ -13,7 +13,7 @@ part of 'current_theme_controller.dart';
 final currentThemeControllerProvider = CurrentThemeControllerProvider._();
 
 final class CurrentThemeControllerProvider
-    extends $NotifierProvider<CurrentThemeController, CrypnoteThemeMode> {
+    extends $NotifierProvider<CurrentThemeController, cottonThemeMode> {
   CurrentThemeControllerProvider._()
     : super(
         from: null,
@@ -33,10 +33,10 @@ final class CurrentThemeControllerProvider
   CurrentThemeController create() => CurrentThemeController();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(CrypnoteThemeMode value) {
+  Override overrideWithValue(cottonThemeMode value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<CrypnoteThemeMode>(value),
+      providerOverride: $SyncValueProvider<cottonThemeMode>(value),
     );
   }
 }
@@ -44,17 +44,17 @@ final class CurrentThemeControllerProvider
 String _$currentThemeControllerHash() =>
     r'2491d4803404c7df72da0dad0b1f3b2ede6380f0';
 
-abstract class _$CurrentThemeController extends $Notifier<CrypnoteThemeMode> {
-  CrypnoteThemeMode build();
+abstract class _$CurrentThemeController extends $Notifier<cottonThemeMode> {
+  cottonThemeMode build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<CrypnoteThemeMode, CrypnoteThemeMode>;
+    final ref = this.ref as $Ref<cottonThemeMode, cottonThemeMode>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<CrypnoteThemeMode, CrypnoteThemeMode>,
-              CrypnoteThemeMode,
+              AnyNotifier<cottonThemeMode, cottonThemeMode>,
+              cottonThemeMode,
               Object?,
               Object?
             >;

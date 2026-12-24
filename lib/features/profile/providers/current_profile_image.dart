@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'package:crypnote/core/locator_service.dart';
-import 'package:crypnote/features/authentication/domain/models/user_model.dart';
-import 'package:flutter/material.dart';
+import 'package:cotton/core/locator_service.dart';
+import 'package:cotton/features/authentication/domain/models/user_model.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'current_profile_image.g.dart';

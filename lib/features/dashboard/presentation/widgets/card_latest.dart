@@ -1,8 +1,8 @@
-import 'package:crypnote/core/utils/extensions_date_time.dart';
-import 'package:crypnote/features/dashboard/providers/dashboard_controller.dart';
+import 'package:cotton/core/utils/extensions_date_time.dart';
+import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
 import '../../../../core/static/spacing.dart';
 import '../../../../core/static/text_themize.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class LatestCard extends ConsumerWidget {

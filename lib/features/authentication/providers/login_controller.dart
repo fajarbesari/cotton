@@ -1,4 +1,4 @@
-import 'package:crypnote/features/authentication/domain/entities/user.dart';
+import 'package:cotton/features/authentication/domain/entities/user.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../core/locator_service.dart';

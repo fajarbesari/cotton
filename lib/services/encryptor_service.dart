@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
 
-import '../core/exceptions/crypnote_exception.dart';
+import '../core/exceptions/cotton_exception.dart';
 import '../core/locator_service.dart';
-import '../features/crypnote/domain/entities/encryptbox.dart';
+import '../features/cotton/domain/entities/encryptbox.dart';
 import 'preferences.dart';
 
 class EncryptorService {
@@ -89,14 +89,14 @@ class EncryptorService {
     await setConfig(algorithm: algorithm, secretKey: value);
   }
 
-  Future<SecretBox> encrypt(String crypnote) async {
+  Future<SecretBox> encrypt(String cotton) async {
     try {
       await _ensureInitialized();
       final sc = await secretKeyHelper.keyChanger(algorithm, secretKey);
       _modifiedKey = await sc.extractBytes();
 
       final wand = await algorithm.newCipherWandFromSecretKey(sc);
-      return await wand.encryptString(crypnote);
+      return await wand.encryptString(cotton);
     } catch (e) {
       throw CryptoException('Encryption failed', e, 'crypto.encrypt_failed');
     }

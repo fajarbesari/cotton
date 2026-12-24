@@ -1,7 +1,7 @@
-import 'package:crypnote/core/static/text_themize.dart';
-import 'package:crypnote/core/utils/extensions_list.dart';
+import 'package:cotton/core/static/text_themize.dart';
+import 'package:cotton/core/utils/extensions_list.dart';
 import 'package:cryptography/cryptography.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class SecretKeyView extends ConsumerWidget {

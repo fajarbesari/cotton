@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import '../features/crypnote/domain/entities/encryptbox.dart';
+import '../features/cotton/domain/entities/encryptbox.dart';
 
 class OsNotificationService {
-  static const _channel = MethodChannel('crypnote/notifications');
+  static const _channel = MethodChannel('cotton/notifications');
   bool? _permissionGranted;
   Future<bool>? _permissionFuture;
 
@@ -69,7 +69,7 @@ class OsNotificationService {
         await _channel.invokeMethod('schedule', {
           'id': _idFor(box.id!, 1),
           'encryptBoxId': box.id,
-          'title': 'Crypnote reminder',
+          'title': 'cotton reminder',
           'body': 'A scheduled note will be ready to decrypt in 10 minutes.',
           'triggerAtMillis': beforeReadyAt.millisecondsSinceEpoch,
         });
@@ -80,7 +80,7 @@ class OsNotificationService {
         await _channel.invokeMethod('schedule', {
           'id': _idFor(box.id!, 2),
           'encryptBoxId': box.id,
-          'title': 'Crypnote ready',
+          'title': 'cotton ready',
           'body': 'A scheduled note is ready to decrypt now (5 minutes left).',
           'triggerAtMillis': readyAt.millisecondsSinceEpoch,
         });

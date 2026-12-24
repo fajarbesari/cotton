@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:crypnote/features/crypnote/presentation/screens/modify_encryptor_screen.dart';
-import 'package:crypnote/features/profile/presentation/screens/modify_profile_screen.dart';
-import 'package:crypnote/features/profile/presentation/widgets/about_lisence_dialog.dart';
-import 'package:crypnote/features/profile/presentation/widgets/logout_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:cotton/features/cotton/presentation/screens/modify_encryptor_screen.dart';
+import 'package:cotton/features/profile/presentation/screens/modify_profile_screen.dart';
+import 'package:cotton/features/profile/presentation/widgets/about_lisence_dialog.dart';
+import 'package:cotton/features/profile/presentation/widgets/logout_dialog.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 

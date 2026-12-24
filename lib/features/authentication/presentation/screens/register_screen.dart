@@ -1,8 +1,8 @@
-import 'package:crypnote/core/controllers/current_language_controller.dart';
-import 'package:crypnote/core/providers/text_editing_provider.dart';
-import 'package:crypnote/core/static/spacing.dart';
-import 'package:crypnote/features/authentication/presentation/widgets/register/headline_register.dart';
-import 'package:crypnote/features/authentication/presentation/widgets/register/register_button.dart';
+import 'package:cotton/core/controllers/current_language_controller.dart';
+import 'package:cotton/core/providers/text_editing_provider.dart';
+import 'package:cotton/core/static/spacing.dart';
+import 'package:cotton/features/authentication/presentation/widgets/register/headline_register.dart';
+import 'package:cotton/features/authentication/presentation/widgets/register/register_button.dart';
 
 import '../../providers/auth_controller.dart';
 import '../../../../core/utils/extensions_build_context.dart';

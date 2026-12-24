@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../../../../core/exceptions/crypnote_exception.dart';
+import '../../../../core/exceptions/cotton_exception.dart';
 import '../../../../core/locator_service.dart';
 import '../../../../core/utils/tokenize.dart';
 import '../../../../repositories/user_repository.dart';

@@ -1,8 +1,8 @@
-import 'package:crypnote/features/dashboard/providers/dashboard_controller.dart';
+import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
 
 import '../../../../core/static/text_themize.dart';
 import '../../../../core/components/card_dashboard.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class DashboardGrid extends HookConsumerWidget {
@@ -37,7 +37,7 @@ class DashboardGrid extends HookConsumerWidget {
           dashboard: state.destroyed.toString(),
           icon: Icons.delete,
           label: 'deleted',
-          description: 'Calculate the cost of removing the crypnote',
+          description: 'Calculate the cost of removing the cotton',
           color: color,
         ),
         CardDashboard(

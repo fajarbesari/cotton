@@ -1,5 +1,5 @@
-import 'package:crypnote/core/usesCase/date_and_time_use_case.dart';
-import 'package:crypnote/core/utils/extensions_date_time.dart';
+import 'package:cotton/core/usesCase/date_and_time_use_case.dart';
+import 'package:cotton/core/utils/extensions_date_time.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

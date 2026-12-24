@@ -1,8 +1,8 @@
-import 'package:crypnote/features/authentication/domain/entities/user.dart';
-import 'package:crypnote/core/locator_service.dart';
-import 'package:crypnote/services/secure_storage.dart';
-import 'package:crypnote/core/utils/tokenize.dart';
-import 'package:crypnote/features/authentication/domain/models/user_model.dart';
+import 'package:cotton/features/authentication/domain/entities/user.dart';
+import 'package:cotton/core/locator_service.dart';
+import 'package:cotton/services/secure_storage.dart';
+import 'package:cotton/core/utils/tokenize.dart';
+import 'package:cotton/features/authentication/domain/models/user_model.dart';
 
 class ValidatorUseCase {
   final _secureStorage = locator<SecureStorage>();

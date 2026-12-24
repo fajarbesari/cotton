@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "crypnote" "\0"
+            VALUE "FileDescription", "cotton" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "crypnote" "\0"
+            VALUE "InternalName", "cotton" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "crypnote.exe" "\0"
-            VALUE "ProductName", "crypnote" "\0"
+            VALUE "OriginalFilename", "cotton.exe" "\0"
+            VALUE "ProductName", "cotton" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

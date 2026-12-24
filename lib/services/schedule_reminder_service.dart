@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
-import '../features/crypnote/domain/entities/encryptbox.dart';
+import '../features/cotton/domain/entities/encryptbox.dart';
 
 class ScheduleReminderService {
   Timer? _readyTimer;

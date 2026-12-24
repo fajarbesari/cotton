@@ -1,6 +1,6 @@
-import 'package:crypnote/core/utils/extensions_encryptbox.dart';
-import 'package:crypnote/features/crypnote/domain/entities/encryptbox.dart';
-import 'package:crypnote/services/encryptor_service.dart';
+import 'package:cotton/core/utils/extensions_encryptbox.dart';
+import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
+import 'package:cotton/services/encryptor_service.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 

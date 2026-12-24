@@ -1,11 +1,11 @@
-import 'package:crypnote/features/crypnote/domain/entities/crypnote.dart';
-import 'package:crypnote/features/crypnote/domain/entities/encryptbox.dart';
-import 'package:crypnote/repositories/crypnote_repository.dart';
-import 'package:crypnote/repositories/encryptbox_repository.dart';
+import 'package:cotton/features/cotton/domain/entities/cotton.dart';
+import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
+import 'package:cotton/repositories/cotton_repository.dart';
+import 'package:cotton/repositories/encryptbox_repository.dart';
 import '../../../../core/locator_service.dart';
 
 class DashboardModel {
-  final crypnotesRepository = locator<CrypnoteRepository>();
+  final cottonsRepository = locator<cottonRepository>();
   final _encryptBoxRepository = locator<EncryptBoxRepository>();
 
   Future<int> total(int userId) async {
@@ -32,9 +32,9 @@ class DashboardModel {
   }
 
   Future<int> importance(int userId) async {
-    final crypnotes = await crypnotesRepository.getById(userId);
+    final cottons = await cottonsRepository.getById(userId);
 
-    return crypnotes
+    return cottons
         .where((e) => e.importanceLevel == ImportanceLevel.levelOne)
         .toList()
         .length;

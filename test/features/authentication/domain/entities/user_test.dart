@@ -1,6 +1,6 @@
-import 'package:crypnote/features/authentication/domain/entities/login.dart';
-import 'package:crypnote/features/authentication/domain/entities/pin.dart';
-import 'package:crypnote/features/authentication/domain/entities/user.dart';
+import 'package:cotton/features/authentication/domain/entities/login.dart';
+import 'package:cotton/features/authentication/domain/entities/pin.dart';
+import 'package:cotton/features/authentication/domain/entities/user.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

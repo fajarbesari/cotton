@@ -7,33 +7,33 @@ class ThemeModel {
 
   final String _themeModeKey = 'themeMode';
 
-  late CrypnoteThemeMode currentMode;
+  late cottonThemeMode currentMode;
 
   // initialize thememode from secure storage
-  Future<CrypnoteThemeMode> initialize() async {
+  Future<cottonThemeMode> initialize() async {
     final themeModeString = await _prefs.get(_themeModeKey);
 
     // if no exist, return default
     if (themeModeString == null || themeModeString.isEmpty) {
-      currentMode = CrypnoteThemeMode.light;
+      currentMode = cottonThemeMode.light;
       await _prefs.send(_themeModeKey, currentMode.name);
       return currentMode;
     }
 
-    currentMode = CrypnoteThemeMode.fromString(themeModeString);
+    currentMode = cottonThemeMode.fromString(themeModeString);
 
     return currentMode;
   }
 
   // create toogle theme and persisted to secure storage
   // depends on platform brightness
-  Future<CrypnoteThemeMode> toggleTheme() async {
+  Future<cottonThemeMode> toggleTheme() async {
     switch (currentMode) {
-      case CrypnoteThemeMode.light:
-        currentMode = CrypnoteThemeMode.dark;
+      case cottonThemeMode.light:
+        currentMode = cottonThemeMode.dark;
         break;
-      case CrypnoteThemeMode.dark:
-        currentMode = CrypnoteThemeMode.light;
+      case cottonThemeMode.dark:
+        currentMode = cottonThemeMode.light;
         break;
     }
 
@@ -47,16 +47,16 @@ class ThemeModel {
 }
 
 // an enum to be saved in the secure storage
-enum CrypnoteThemeMode {
+enum cottonThemeMode {
   light,
   dark;
 
-  const CrypnoteThemeMode();
+  const cottonThemeMode();
 
-  static CrypnoteThemeMode fromString(String value) {
-    return CrypnoteThemeMode.values.firstWhere(
+  static cottonThemeMode fromString(String value) {
+    return cottonThemeMode.values.firstWhere(
       (theme) => theme.name == value,
-      orElse: () => CrypnoteThemeMode.light,
+      orElse: () => cottonThemeMode.light,
     );
   }
 }

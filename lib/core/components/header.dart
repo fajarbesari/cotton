@@ -1,6 +1,6 @@
-import 'package:crypnote/core/static/layout_height.dart';
-import 'package:crypnote/core/static/text_themize.dart';
-import 'package:flutter/material.dart';
+import 'package:cotton/core/static/layout_height.dart';
+import 'package:cotton/core/static/text_themize.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 

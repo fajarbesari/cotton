@@ -1,8 +1,7 @@
 import 'dart:async';
-import 'package:crypnote/services/preferences.dart';
-import 'package:flutter/material.dart';
-import '../../../../core/entities/lang.dart';
-import '../../../../core/exceptions/crypnote_exception.dart';
+import 'package:cotton/services/preferences.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../../../core/exceptions/cotton_exception.dart';
 import '../../../../core/utils/logging.dart';
 import '../../../../repositories/user_repository.dart';
 import '../../../../core/locator_service.dart';
@@ -46,7 +45,7 @@ class UserModel {
       // if no return throw an exception
       if (user == null) {
         Logging.messages('user not found when modify');
-        throw CrypnoteException('could not find user with id $id');
+        throw cottonException('could not find user with id $id');
       }
 
       // make a copy to the existing data
@@ -80,7 +79,7 @@ class UserModel {
 
       if (user == null) {
         Logging.messages('user not found when modify');
-        throw CrypnoteException('could not find user with id $id');
+        throw cottonException('could not find user with id $id');
       }
 
       // make a copy to the existing data to be renewal user with updated data
@@ -111,7 +110,7 @@ class UserModel {
 
       // throw exception when not valid
       if (isValid != null) {
-        throw CrypnoteException(
+        throw cottonException(
           'pin maybe empty and must have exactly 7 character',
         );
       }
@@ -159,7 +158,7 @@ class UserModel {
     );
 
     if (!sended) {
-      throw CrypnoteException('Could not send updated avatar');
+      throw cottonException('Could not send updated avatar');
     }
     return updatedImage;
   }

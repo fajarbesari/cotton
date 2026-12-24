@@ -1,5 +1,5 @@
-import 'package:crypnote/core/locator_service.dart';
-import 'package:crypnote/core/usesCase/date_and_time_use_case.dart';
+import 'package:cotton/core/locator_service.dart';
+import 'package:cotton/core/usesCase/date_and_time_use_case.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'countdown_stream_provider.g.dart';

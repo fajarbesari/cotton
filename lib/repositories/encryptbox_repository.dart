@@ -1,11 +1,11 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
-import 'package:crypnote/features/crypnote/domain/entities/crypnote.dart';
-import 'package:crypnote/services/encryptor_service.dart';
+import 'package:cotton/features/cotton/domain/entities/cotton.dart';
+import 'package:cotton/services/encryptor_service.dart';
 
-import '../core/exceptions/crypnote_exception.dart';
+import '../core/exceptions/cotton_exception.dart';
 import '../core/locator_service.dart';
-import '../features/crypnote/domain/entities/encryptbox.dart';
+import '../features/cotton/domain/entities/encryptbox.dart';
 import '../services/sqflite_service.dart';
 
 class EncryptBoxRepository {
@@ -15,7 +15,7 @@ class EncryptBoxRepository {
   Future<List<EncryptBox>> get(int userId) async {
     try {
       final record = await _sqfliteService.take(
-        SqfliteService.databaseCrypnoteTableName,
+        SqfliteService.databasecottonTableName,
         where: 'userId = ?',
         whereArgs: [userId],
       );
@@ -25,7 +25,7 @@ class EncryptBoxRepository {
           .where((e) => e.deletedAt == null)
           .toList();
     } catch (e) {
-      if (e is CrypnoteException) rethrow;
+      if (e is cottonException) rethrow;
       throw StorageException('Could not get encryptbox with user id $userId', e, 'storage.encryptbox_get_failed');
     }
   }
@@ -33,7 +33,7 @@ class EncryptBoxRepository {
   Future<List<EncryptBox>> recycle(int userId) async {
     try {
       final records = await _sqfliteService.take(
-        SqfliteService.databaseCrypnoteTableName,
+        SqfliteService.databasecottonTableName,
         where: 'userId = ?',
         whereArgs: [userId],
       );
@@ -43,14 +43,14 @@ class EncryptBoxRepository {
           .where((r) => r.deletedAt != null)
           .toList();
     } catch (e) {
-      if (e is CrypnoteException) rethrow;
+      if (e is cottonException) rethrow;
       throw StorageException('Could not get deleted encryptbox with user id $userId', e, 'storage.recycle_get_failed');
     }
   }
 
   Future<EncryptBox?> restoreById(int id) async {
     final records = await _sqfliteService.take(
-      SqfliteService.databaseCrypnoteTableName,
+      SqfliteService.databasecottonTableName,
       where: 'id = ?',
       whereArgs: [id],
       limit: 1,
@@ -61,7 +61,7 @@ class EncryptBoxRepository {
 
     final maybeRestored = EncryptBoxDbX.fromDbMap(find.first).copyWith(deletedAt: null);
     final restored = await _sqfliteService.update(
-      databaseTableName: SqfliteService.databaseCrypnoteTableName,
+      databaseTableName: SqfliteService.databasecottonTableName,
       updatedValue: maybeRestored.toDbMap(),
     );
 
@@ -70,7 +70,7 @@ class EncryptBoxRepository {
 
   Future<EncryptBox> getById(int encryptBoxId) async {
     final record = await _sqfliteService.take(
-      SqfliteService.databaseCrypnoteTableName,
+      SqfliteService.databasecottonTableName,
       where: 'id = ?',
       whereArgs: [encryptBoxId],
       limit: 1,
@@ -86,7 +86,7 @@ class EncryptBoxRepository {
   Future<EncryptBox?> deleteById(int id) async {
     try {
       final record = await _sqfliteService.take(
-        SqfliteService.databaseCrypnoteTableName,
+        SqfliteService.databasecottonTableName,
         where: 'id = ?',
         whereArgs: [id],
         limit: 1,
@@ -97,13 +97,13 @@ class EncryptBoxRepository {
 
       final deleted = EncryptBoxDbX.fromDbMap(find.first).copyWith(deletedAt: DateTime.now());
       final deletedEncryptbox = await _sqfliteService.update(
-        databaseTableName: SqfliteService.databaseCrypnoteTableName,
+        databaseTableName: SqfliteService.databasecottonTableName,
         updatedValue: deleted.toDbMap(),
       );
 
       return EncryptBoxDbX.fromDbMap(deletedEncryptbox);
     } catch (e) {
-      if (e is CrypnoteException) rethrow;
+      if (e is cottonException) rethrow;
       throw StorageException('Could not delete encryptbox with id $id', e, 'storage.encryptbox_delete_failed');
     }
   }
@@ -111,11 +111,11 @@ class EncryptBoxRepository {
   Future<int> destroyById(int id) async {
     try {
       return await _sqfliteService.delete(
-        SqfliteService.databaseCrypnoteTableName,
+        SqfliteService.databasecottonTableName,
         id,
       );
     } catch (e) {
-      if (e is CrypnoteException) rethrow;
+      if (e is cottonException) rethrow;
       throw StorageException('Encryptbox with id $id could not be destroyed', e, 'storage.encryptbox_destroy_failed');
     }
   }
@@ -125,15 +125,15 @@ class EncryptBoxRepository {
       final record = await _sqfliteService.insert(databaseTableName, value.toDbMap());
       return EncryptBoxDbX.fromDbMap(record);
     } catch (e) {
-      if (e is CrypnoteException) rethrow;
+      if (e is cottonException) rethrow;
       throw StorageException('Encryptbox could not be inserted', e, 'storage.encryptbox_insert_failed');
     }
   }
 
-  Future<Crypnote> decryptById(int encryptBoxId) async {
+  Future<cotton> decryptById(int encryptBoxId) async {
     try {
       final record = await _sqfliteService.take(
-        SqfliteService.databaseCrypnoteTableName,
+        SqfliteService.databasecottonTableName,
         where: 'id = ?',
         whereArgs: [encryptBoxId],
         limit: 1,
@@ -151,12 +151,12 @@ class EncryptBoxRepository {
       }
 
       try {
-        return Crypnote.fromJson(decoded);
+        return cotton.fromJson(decoded);
       } catch (_) {
-        return CrypnoteDbX.fromDbMap(decoded);
+        return cottonDbX.fromDbMap(decoded);
       }
     } catch (e) {
-      if (e is CrypnoteException) rethrow;
+      if (e is cottonException) rethrow;
       throw CryptoException('Failed to decrypt encryptbox $encryptBoxId', e, 'crypto.decrypt_failed');
     }
   }
@@ -176,13 +176,13 @@ class EncryptBoxRepository {
       );
 
       final result = await _sqfliteService.update(
-        databaseTableName: SqfliteService.databaseCrypnoteTableName,
+        databaseTableName: SqfliteService.databasecottonTableName,
         updatedValue: updated.toDbMap(),
       );
 
       return EncryptBoxDbX.fromDbMap(result);
     } catch (e) {
-      if (e is CrypnoteException) rethrow;
+      if (e is cottonException) rethrow;
       throw StorageException('Failed to update encryptbox $encryptBoxId', e, 'storage.encryptbox_update_failed');
     }
   }

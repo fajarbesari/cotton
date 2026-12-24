@@ -1,5 +1,5 @@
-import 'package:crypnote/l10n/app_localization.dart';
-import 'package:flutter/material.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:material_ui/material_ui.dart';
 
 extension BuildContextX on BuildContext {
   void showSnackBar(String label) => ScaffoldMessenger.of(this).showSnackBar(

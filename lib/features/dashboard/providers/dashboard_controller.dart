@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'package:crypnote/features/authentication/providers/current_user_controller.dart';
-import 'package:crypnote/features/crypnote/domain/entities/encryptbox.dart';
-import 'package:crypnote/features/dashboard/domain/models/dashboard_model.dart';
-import 'package:crypnote/core/usesCase/date_and_time_use_case.dart';
+import 'package:cotton/features/authentication/providers/current_user_controller.dart';
+import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
+import 'package:cotton/features/dashboard/domain/models/dashboard_model.dart';
+import 'package:cotton/core/usesCase/date_and_time_use_case.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../../core/locator_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';

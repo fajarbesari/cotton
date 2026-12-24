@@ -3,7 +3,7 @@
     {
       "id": "english",
       "flag": "en",
-      "welcome": "Welcome to Crypnote",
+      "welcome": "Welcome to cotton",
       "spontanious": "Spontanious matter now !",
       "signin": "Sign in with Username",
       "username": "Username",
@@ -11,7 +11,7 @@
       "loginbutton": "Login",
       "createaccount": "Get going crypting",
       "policy": "Privacy Policy 2026",
-      "applicationName": "Crypnote",
+      "applicationName": "cotton",
       "applicationVersion": "0.1",
       "applicationLegalese": "mt-teritory-license",
       "errorPasswordValidation": "Password must contains equals or more than 8 characters",
@@ -28,7 +28,7 @@
     {
       "id": "france",
       "flag": "fr",
-      "welcome": "Bienvenue sur Crypnote",
+      "welcome": "Bienvenue sur cotton",
       "spontanious": "Affaire spontanée maintenant !",
       "signin": "Se connecter avec un nom d'utilisateur",
       "username": "Nom d'utilisateur",
@@ -36,7 +36,7 @@
       "loginbutton": "Connexion",
       "createaccount": "Commencer le chiffrement",
       "policy": "Politique de confidentialité 2026",
-      "applicationName": "Crypnote",
+      "applicationName": "cotton",
       "applicationVersion": "0.1",
       "applicationLegalese": "licence-mt-territory",
       "errorPasswordValidation": "Le mot de passe doit comporter au moins 8 caractères",
@@ -51,9 +51,9 @@
       "registerError" : "Impossible de s'inscrire, réessayez"
     }
   ],
-  "crypnote": 
+  "cotton": 
     {
-      "applicationName": "Crypnote",
+      "applicationName": "cotton",
       "applicationVersion": "0.1",
       "applicationLegalese": "Mindsoulness technology teritory"
     }

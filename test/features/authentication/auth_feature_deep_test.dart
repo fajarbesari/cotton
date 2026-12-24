@@ -1,16 +1,16 @@
 import 'dart:convert';
 
-import 'package:crypnote/core/exceptions/crypnote_exception.dart';
-import 'package:crypnote/core/locator_service.dart';
-import 'package:crypnote/features/authentication/domain/entities/login.dart';
-import 'package:crypnote/features/authentication/domain/entities/user.dart';
-import 'package:crypnote/features/authentication/domain/models/auth_model.dart';
-import 'package:crypnote/features/authentication/domain/models/login_model.dart';
-import 'package:crypnote/features/authentication/domain/models/register_model.dart';
-import 'package:crypnote/repositories/user_repository.dart';
-import 'package:crypnote/services/preferences.dart';
-import 'package:crypnote/services/secure_storage.dart';
-import 'package:crypnote/core/utils/tokenize.dart';
+import 'package:cotton/core/exceptions/cotton_exception.dart';
+import 'package:cotton/core/locator_service.dart';
+import 'package:cotton/features/authentication/domain/entities/login.dart';
+import 'package:cotton/features/authentication/domain/entities/user.dart';
+import 'package:cotton/features/authentication/domain/models/auth_model.dart';
+import 'package:cotton/features/authentication/domain/models/login_model.dart';
+import 'package:cotton/features/authentication/domain/models/register_model.dart';
+import 'package:cotton/repositories/user_repository.dart';
+import 'package:cotton/services/preferences.dart';
+import 'package:cotton/services/secure_storage.dart';
+import 'package:cotton/core/utils/tokenize.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakeUserRepository implements UserRepository {
@@ -82,7 +82,7 @@ class FakeSecureStorage implements SecureStorage {
   @override
   Future<Map<String, dynamic>> query(String passwordHash) async {
     final raw = store[passwordHash];
-    if (raw == null) throw CrypnoteException('not found');
+    if (raw == null) throw cottonException('not found');
     return (jsonDecode(raw) as Map<String, dynamic>);
   }
 
@@ -236,7 +236,7 @@ void main() {
 
       await expectLater(
         () => auth.authentication(login),
-        throwsA(isA<CrypnoteException>()),
+        throwsA(isA<cottonException>()),
       );
     });
 
@@ -248,7 +248,7 @@ void main() {
       final hashed = (await Tokenize.create('password123')).encoded;
       userRepo.users.add(User(id: 10, login: Login(username: 'alice01', password: hashed), firstname: 'alice01'));
 
-      await expectLater(() => auth.authentication(wrong), throwsA(isA<CrypnoteException>()));
+      await expectLater(() => auth.authentication(wrong), throwsA(isA<cottonException>()));
     });
 
     test('negative: authentication rolls back partial session on persist failure', () async {

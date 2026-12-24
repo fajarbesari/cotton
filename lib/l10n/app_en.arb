@@ -18,7 +18,7 @@
       }
     }
   },
-  "welcome": "Welcome to Crypnote",
+  "welcome": "Welcome to cotton",
   "@welcome": {
     "description": "headline login text"
   },
@@ -50,7 +50,7 @@
   "@policy": {
     "description": "label navigate privacy policy"
   },
-  "applicationName": "Crypnote",
+  "applicationName": "cotton",
   "@applicationName": {
     "description": "label application name"
   },
@@ -166,35 +166,35 @@
   },
   "totalDashboardTitle": "total",
   "@totalDashboardTitle": {
-    "description": "title dashboard for total amount crypnote created"
+    "description": "title dashboard for total amount cotton created"
   },
-  "totalDashboardLabel": "crypnote amount since the account was created",
+  "totalDashboardLabel": "cotton amount since the account was created",
   "@totalDashboardLabel": {
     "description": "label text for total amount"
   },
   "waitingDashboardTitle": "waiting",
   "@waitingDashboardTitle": {
-    "description": "title dashboard for total amount of schedule crypnote created"
+    "description": "title dashboard for total amount of schedule cotton created"
   },
   "waitingDashboardLabel": "for opened on the elapsed time",
   "@waitingDashboardLabel": {
-    "description": "label text for schdule crypnote created"
+    "description": "label text for schdule cotton created"
   },
   "deletedDashboardTitle": "deleted",
   "@deletedDashboardTitle": {
-    "description": "title dashboard for total amount of deleted crypnote"
+    "description": "title dashboard for total amount of deleted cotton"
   },
-  "deletedDashboardLabel": "recovable crypnote after deletation",
+  "deletedDashboardLabel": "recovable cotton after deletation",
   "@deletedDashboardLabel": {
-    "description": "label text for deleted crypnote created"
+    "description": "label text for deleted cotton created"
   },
   "importanceDashboardTitle": "importance",
   "@importanceDashboardTitle": {
-    "description": "title dashboard for total amount of important crypnote"
+    "description": "title dashboard for total amount of important cotton"
   },
-  "importanceDashboardLabel": "the crypnote highest aware-priority",
+  "importanceDashboardLabel": "the cotton highest aware-priority",
   "@importanceDashboardLabel": {
-    "description": "label text for important crypnote created"
+    "description": "label text for important cotton created"
   },
   "createpininformation": "in required for decryption to achive sustainable restriction approach",
   "@createpininformation": {
@@ -212,9 +212,9 @@
   "@encryption": {
     "description": "label text encryption"
   },
-  "createcrypnote": "create",
-  "@createcrypnote": {
-    "description": "label text navigate create crypnote"
+  "createcotton": "create",
+  "@createcotton": {
+    "description": "label text navigate create cotton"
   },
   "decryptionschedulenonactive": "Decryption Schedule",
   "@decryptionschedulenonactive": {
@@ -248,7 +248,7 @@
   },
   "importancelevel": "importance level",
   "@importancelevel": {
-    "description": "label for importance level on create crypnote"
+    "description": "label for importance level on create cotton"
   },
   "encrytionbutton": "encryption",
   "@encrytionbutton": {

@@ -1,4 +1,4 @@
-import 'package:crypnote/core/utils/extensions_string.dart';
+import 'package:cotton/core/utils/extensions_string.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,4 +1,4 @@
-import '../core/exceptions/crypnote_exception.dart';
+import '../core/exceptions/cotton_exception.dart';
 import '../core/locator_service.dart';
 import 'hive_box_service.dart';
 
@@ -9,7 +9,7 @@ class Preferences {
     try {
       return await _hiveBoxService.insert(key, value);
     } catch (e) {
-      throw CrypnoteException('Failed to save preference "$key"', e);
+      throw cottonException('Failed to save preference "$key"', e);
     }
   }
 
@@ -17,7 +17,7 @@ class Preferences {
     try {
       return await _hiveBoxService.delete(key);
     } catch (e) {
-      throw CrypnoteException('Failed to delete preference "$key"', e);
+      throw cottonException('Failed to delete preference "$key"', e);
     }
   }
 

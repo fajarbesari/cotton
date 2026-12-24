@@ -1,8 +1,8 @@
-﻿import 'package:crypnote/core/exceptions/crypnote_exception.dart';
-import 'package:crypnote/core/locator_service.dart';
-import 'package:crypnote/features/crypnote/domain/entities/encryptbox.dart';
-import 'package:crypnote/services/encryptor_service.dart';
-import 'package:crypnote/services/preferences.dart';
+import 'package:cotton/core/exceptions/cotton_exception.dart';
+import 'package:cotton/core/locator_service.dart';
+import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
+import 'package:cotton/services/encryptor_service.dart';
+import 'package:cotton/services/preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakePreferences implements Preferences {

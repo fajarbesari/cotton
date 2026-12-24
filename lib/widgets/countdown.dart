@@ -1,4 +1,4 @@
-import 'package:crypnote/core/providers/countdown_stream_provider.dart';
+import 'package:cotton/core/providers/countdown_stream_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 

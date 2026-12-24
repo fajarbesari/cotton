@@ -1,7 +1,7 @@
 import 'dart:async';
 import '../../../../../core/controllers/current_language_controller.dart';
 import '../../../../../core/entities/lang.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class LanguagePopMenuAction extends HookConsumerWidget {

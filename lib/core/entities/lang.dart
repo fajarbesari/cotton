@@ -54,7 +54,7 @@ abstract class Lang with _$Lang {
     required String erroremptypinvalidation,
     required String errorcharspinvalidation,
     required String encryption,
-    required String createcrypnote,
+    required String createcotton,
     required String decryptionschedulenonactive,
     required String decryptionscheduleactive,
     required String importancelevel,

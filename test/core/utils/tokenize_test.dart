@@ -1,7 +1,6 @@
-﻿import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:crypnote/core/utils/tokenize.dart';
+import 'package:cotton/core/utils/tokenize.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

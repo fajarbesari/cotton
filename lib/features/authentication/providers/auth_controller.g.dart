@@ -42,7 +42,7 @@ final class AuthStateControllerProvider
 }
 
 String _$authStateControllerHash() =>
-    r'3df64d6c4239c9c4d4377ee99330b3b889d1c765';
+    r'637978961d33d519917eadeea740ed372f7759c4';
 
 abstract class _$AuthStateController extends $Notifier<AuthState> {
   AuthState build();

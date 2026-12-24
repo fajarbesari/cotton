@@ -1,14 +1,14 @@
-import 'package:crypnote/features/crypnote/presentation/screens/elapsed_encryptbox.dart';
-import 'package:crypnote/features/crypnote/presentation/screens/recycle_collection_screen.dart';
+import 'package:cotton/features/cotton/presentation/screens/elapsed_encryptbox.dart';
+import 'package:cotton/features/cotton/presentation/screens/recycle_collection_screen.dart';
 
 import '../../features/authentication/providers/current_auth_notifier.dart';
-import '../../features/crypnote/presentation/screens/create_pin_dialog.dart';
-import '../../features/crypnote/presentation/screens/decryption_screen.dart';
+import '../../features/cotton/presentation/screens/create_pin_dialog.dart';
+import '../../features/cotton/presentation/screens/decryption_screen.dart';
 import '../../features/authentication/presentation/screens/login_screen.dart';
-import '../../features/crypnote/presentation/widgets/encryptbox_collection/pin_dialog.dart';
+import '../../features/cotton/presentation/widgets/encryptbox_collection/pin_dialog.dart';
 import '../../features/authentication/presentation/screens/register_screen.dart';
 import '../../widgets/scaffold_with_navigation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -48,7 +48,7 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: '/elapsedEncryptBox',
-        builder: (context, state) => ElapsedCrypnoteScreen(),
+        builder: (context, state) => ElapsedcottonScreen(),
       ),
 
       StatefulShellRoute.indexedStack(

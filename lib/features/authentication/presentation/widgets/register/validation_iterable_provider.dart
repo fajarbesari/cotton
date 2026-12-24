@@ -1,4 +1,4 @@
-import 'package:crypnote/core/controllers/current_language_controller.dart';
+import 'package:cotton/core/controllers/current_language_controller.dart';
 
 import '../../../../../core/providers/text_editing_iterable_provider.dart';
 import '../../../../../core/locator_service.dart';

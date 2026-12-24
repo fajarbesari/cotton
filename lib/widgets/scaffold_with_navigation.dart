@@ -1,14 +1,14 @@
 // for implementing shell route, persisted navbar
-import 'package:crypnote/features/crypnote/presentation/screens/modify_encryptor_screen.dart';
-import 'package:crypnote/features/profile/presentation/screens/modify_profile_screen.dart';
-import 'package:crypnote/features/profile/presentation/screens/profile_screen.dart';
-import 'package:crypnote/features/profile/presentation/widgets/about_lisence_dialog.dart';
-import 'package:crypnote/features/profile/presentation/widgets/logout_dialog.dart';
+import 'package:cotton/features/cotton/presentation/screens/modify_encryptor_screen.dart';
+import 'package:cotton/features/profile/presentation/screens/modify_profile_screen.dart';
+import 'package:cotton/features/profile/presentation/screens/profile_screen.dart';
+import 'package:cotton/features/profile/presentation/widgets/about_lisence_dialog.dart';
+import 'package:cotton/features/profile/presentation/widgets/logout_dialog.dart';
 
-import '../features/crypnote/presentation/screens/create_encrypt_screen.dart';
-import '../features/crypnote/presentation/screens/crypnote_screen.dart';
-import '../features/crypnote/presentation/screens/encryptbox_collection_screen.dart';
-import 'package:flutter/material.dart';
+import '../features/cotton/presentation/screens/create_encrypt_screen.dart';
+import '../features/cotton/presentation/screens/cotton_screen.dart';
+import '../features/cotton/presentation/screens/encryptbox_collection_screen.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 class ScaffoldWithNavigation extends StatelessWidget {
@@ -40,8 +40,8 @@ class ScaffoldWithNavigation extends StatelessWidget {
 
 final List<NavigationBottomBar> navbar = [
   NavigationBottomBar(
-    path: '/crypnote',
-    child: CrypnoteScreen(),
+    path: '/cotton',
+    child: cottonScreen(),
     label: 'Dashboard',
     icon: Icon(Icons.note_outlined),
     activatedIcon: Icon(Icons.note),
@@ -49,12 +49,12 @@ final List<NavigationBottomBar> navbar = [
   NavigationBottomBar(
     path: '/encryption',
     child: EncryptionBoxCollectionScreen(),
-    // child: CreateCrypnoteScreen(),
+    // child: CreatecottonScreen(),
     label: 'Encryption',
     icon: Icon(Icons.enhanced_encryption_outlined),
     activatedIcon: Icon(Icons.enhanced_encryption),
     routes: [
-      GoRoute(path: '/create', builder: (_, _) => CreateCrypnoteScreen()),
+      GoRoute(path: '/create', builder: (_, _) => CreatecottonScreen()),
     ],
   ),
   NavigationBottomBar(

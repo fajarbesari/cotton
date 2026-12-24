@@ -1,5 +1,5 @@
-import 'package:crypnote/features/crypnote/providers/current_localization_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:cotton/features/cotton/providers/current_localization_controller.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class LocalizationPopMenu extends ConsumerWidget {

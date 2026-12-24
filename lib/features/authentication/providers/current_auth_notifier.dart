@@ -4,8 +4,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'current_auth_notifier.g.dart';
 
 enum AuthGuard {
-  authenticated('/crypnote', [
-    '/crypnote',
+  authenticated('/cotton', [
+    '/cotton',
     '/encryption',
     '/encryption/create',
     '/encryption/recycle',

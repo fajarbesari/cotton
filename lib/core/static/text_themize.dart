@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 extension TextThemize on BuildContext {
   TextStyle? get display => Theme.of(this).textTheme.displayLarge;

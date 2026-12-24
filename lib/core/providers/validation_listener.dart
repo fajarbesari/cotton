@@ -1,4 +1,4 @@
-import 'package:crypnote/core/providers/text_editing_provider.dart';
+import 'package:cotton/core/providers/text_editing_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'validation_listener.g.dart';

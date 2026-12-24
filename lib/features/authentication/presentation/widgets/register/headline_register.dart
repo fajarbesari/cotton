@@ -1,9 +1,8 @@
-import 'package:crypnote/core/controllers/current_language_controller.dart';
-import 'package:crypnote/core/static/spacing.dart';
-import 'package:crypnote/core/static/text_themize.dart';
-import 'package:crypnote/core/utils/extensions_build_context.dart';
-import 'package:crypnote/core/utils/extensions_string.dart';
-import 'package:flutter/material.dart';
+import 'package:cotton/core/controllers/current_language_controller.dart';
+import 'package:cotton/core/static/spacing.dart';
+import 'package:cotton/core/static/text_themize.dart';
+import 'package:cotton/core/utils/extensions_string.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class HeadlineRegister extends ConsumerWidget {

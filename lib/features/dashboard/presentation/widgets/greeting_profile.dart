@@ -1,10 +1,10 @@
-import 'package:crypnote/features/profile/providers/current_profile_image.dart';
-import 'package:crypnote/features/dashboard/providers/dashboard_controller.dart';
-import 'package:crypnote/widgets/clock.dart';
+import 'package:cotton/features/profile/providers/current_profile_image.dart';
+import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
+import 'package:cotton/widgets/clock.dart';
 import '../../../authentication/providers/current_user_controller.dart';
 import '../../../../core/static/spacing.dart';
 import '../../../../core/static/text_themize.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class GreetingProfile extends ConsumerWidget {

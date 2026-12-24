@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ElevatedButtonProperties {
   static const double heightLarge = 60.0;

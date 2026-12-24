@@ -19,7 +19,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get welcome => 'Bienvenue sur Crypnote';
+  String get welcome => 'Bienvenue sur cotton';
 
   @override
   String get spontanious => 'une note avec un chiffrement';
@@ -43,7 +43,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get policy => 'Politique de confidentialité 2026';
 
   @override
-  String get applicationName => 'Crypnote';
+  String get applicationName => 'cotton';
 
   @override
   String get applicationVersion => '0.1';
@@ -140,7 +140,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get totalDashboardLabel =>
-      'nombre de crypnotes créés depuis la création du compte';
+      'nombre de cottons créés depuis la création du compte';
 
   @override
   String get waitingDashboardTitle => 'en attente';
@@ -152,13 +152,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get deletedDashboardTitle => 'supprimé';
 
   @override
-  String get deletedDashboardLabel => 'crypnote récupérable après suppression';
+  String get deletedDashboardLabel => 'cotton récupérable après suppression';
 
   @override
   String get importanceDashboardTitle => 'importance';
 
   @override
-  String get importanceDashboardLabel => 'le crypnote de plus haute priorité';
+  String get importanceDashboardLabel => 'le cotton de plus haute priorité';
 
   @override
   String get createpininformation =>
@@ -175,7 +175,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get encryption => 'chiffrement';
 
   @override
-  String get createcrypnote => 'créer';
+  String get createcotton => 'créer';
 
   @override
   String get decryptionschedulenonactive => 'Planification du déchiffrement';

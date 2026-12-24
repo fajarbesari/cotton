@@ -1,5 +1,5 @@
-import 'package:crypnote/core/static/text_themize.dart';
-import 'package:flutter/material.dart';
+import 'package:cotton/core/static/text_themize.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CircularProgress extends StatelessWidget {
   const CircularProgress({super.key});

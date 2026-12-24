@@ -1,9 +1,8 @@
-import 'package:crypnote/core/controllers/current_language_controller.dart';
-import 'package:crypnote/core/utils/extensions_build_context.dart';
-import 'package:crypnote/core/utils/extensions_string.dart';
+import 'package:cotton/core/controllers/current_language_controller.dart';
+import 'package:cotton/core/utils/extensions_string.dart';
 import '../../../../../core/static/spacing.dart';
 import '../../../../../core/static/text_themize.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class HeadlineLogin extends ConsumerWidget {

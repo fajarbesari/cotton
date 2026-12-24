@@ -1,6 +1,6 @@
-import 'package:crypnote/core/controllers/current_language_controller.dart';
-import 'package:crypnote/core/entities/lang.dart';
-import 'package:crypnote/features/authentication/domain/entities/user.dart';
+import 'package:cotton/core/controllers/current_language_controller.dart';
+import 'package:cotton/core/entities/lang.dart';
+import 'package:cotton/features/authentication/domain/entities/user.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../core/locator_service.dart';

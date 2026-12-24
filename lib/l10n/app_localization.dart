@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localization_en.dart';
@@ -110,7 +110,7 @@ abstract class AppLocalizations {
   /// headline login text
   ///
   /// In en, this message translates to:
-  /// **'Welcome to Crypnote'**
+  /// **'Welcome to cotton'**
   String get welcome;
 
   /// label login text
@@ -158,7 +158,7 @@ abstract class AppLocalizations {
   /// label application name
   ///
   /// In en, this message translates to:
-  /// **'Crypnote'**
+  /// **'cotton'**
   String get applicationName;
 
   /// label application version
@@ -305,7 +305,7 @@ abstract class AppLocalizations {
   /// **'dashboard'**
   String get dashboard;
 
-  /// title dashboard for total amount crypnote created
+  /// title dashboard for total amount cotton created
   ///
   /// In en, this message translates to:
   /// **'total'**
@@ -314,43 +314,43 @@ abstract class AppLocalizations {
   /// label text for total amount
   ///
   /// In en, this message translates to:
-  /// **'crypnote amount since the account was created'**
+  /// **'cotton amount since the account was created'**
   String get totalDashboardLabel;
 
-  /// title dashboard for total amount of schedule crypnote created
+  /// title dashboard for total amount of schedule cotton created
   ///
   /// In en, this message translates to:
   /// **'waiting'**
   String get waitingDashboardTitle;
 
-  /// label text for schdule crypnote created
+  /// label text for schdule cotton created
   ///
   /// In en, this message translates to:
   /// **'for opened on the elapsed time'**
   String get waitingDashboardLabel;
 
-  /// title dashboard for total amount of deleted crypnote
+  /// title dashboard for total amount of deleted cotton
   ///
   /// In en, this message translates to:
   /// **'deleted'**
   String get deletedDashboardTitle;
 
-  /// label text for deleted crypnote created
+  /// label text for deleted cotton created
   ///
   /// In en, this message translates to:
-  /// **'recovable crypnote after deletation'**
+  /// **'recovable cotton after deletation'**
   String get deletedDashboardLabel;
 
-  /// title dashboard for total amount of important crypnote
+  /// title dashboard for total amount of important cotton
   ///
   /// In en, this message translates to:
   /// **'importance'**
   String get importanceDashboardTitle;
 
-  /// label text for important crypnote created
+  /// label text for important cotton created
   ///
   /// In en, this message translates to:
-  /// **'the crypnote highest aware-priority'**
+  /// **'the cotton highest aware-priority'**
   String get importanceDashboardLabel;
 
   /// label text to inform when create pin decryption
@@ -377,11 +377,11 @@ abstract class AppLocalizations {
   /// **'encryption'**
   String get encryption;
 
-  /// label text navigate create crypnote
+  /// label text navigate create cotton
   ///
   /// In en, this message translates to:
   /// **'create'**
-  String get createcrypnote;
+  String get createcotton;
 
   /// label text when decryption schedule omited
   ///
@@ -401,7 +401,7 @@ abstract class AppLocalizations {
     DateTime hms,
   );
 
-  /// label for importance level on create crypnote
+  /// label for importance level on create cotton
   ///
   /// In en, this message translates to:
   /// **'importance level'**

@@ -66,8 +66,8 @@ futur<bool> complete(){
 }
 
 // bussines logic for validation too many chars
-future<bool> valid(String crypnote){
-    if (crypnote.isEmpty || crypnote.length > 1000){
+future<bool> valid(String cotton){
+    if (cotton.isEmpty || cotton.length > 1000){
         return false
     }
     return true;
