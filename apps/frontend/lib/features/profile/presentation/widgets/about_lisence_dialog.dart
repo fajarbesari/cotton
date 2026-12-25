@@ -68,6 +68,7 @@ class AboutAndLisenceDialog extends ConsumerWidget {
           onPressed: () {
             showLicensePage(
               context: context,
+              useRootNavigator: false,
               applicationName: name,
               applicationVersion: version,
               applicationIcon:
