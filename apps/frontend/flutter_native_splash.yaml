@@ -38,7 +38,7 @@
   # use the [required] background_image in the next section. the reverse is true.
   # select one, they cant work together.
   color: '#F7F9FB'  ##====================================[REQUIRED]==========
-  color_dark: '#031427'
+  color_dark: '#F7F9FB'
   # platform-specific color. will override general color if active:
   #color_android: "#42a5f5"
   #color_dark_android: "#042a49"
@@ -138,7 +138,7 @@
   android_12:
     # background color
     color: '#F7F9FB'
-    color_dark: '#031427'
+    color_dark: '#F7F9FB'
 
     # center-logo
     # If this parameter is not specified, the app's launcher icon will be used instead. 
@@ -152,9 +152,11 @@
 
     # center-logo background color
     icon_background_color: '#F7F9FB'
-    icon_background_color_dark: '#031427'
+    icon_background_color_dark: '#F7F9FB'
 
     # branding:
     # The branding image dimensions must be 800x320 px.
     #branding:      assets/dart.png      
     #branding_dark: assets/dart_dark.png
+
+
