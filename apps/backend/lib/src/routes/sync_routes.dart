@@ -46,16 +46,17 @@ String? _validateId(String? id) {
 /// - Server accepts an incoming record only when incoming.updatedAt is strictly
 ///   after the stored updatedAt.
 /// - Tie/older incoming record => conflict; server record is returned.
+/// - An id owned by another user => conflict without the stored record.
 /// - Server is authoritative on ownership and final stored timestamps.
 /// - Tombstones (`deletedAt` set) are synced like normal records.
 void registerSyncRoutes(Router router, AppDb db) {
   // GET /api/sync/pull?since=<iso8601>&sinceId=<id>&limit=<n>&cursor=<opaque>
   // Also mounted under /v1/ => /v1/sync/pull.
   //
-  // Cursor is backward compatible:
-  // - legacy: `since` only (strict updated_at > since)
-  // - composite: `since` + `sinceId` (deterministic across same-timestamp rows)
-  // - opaque: `cursor` base64url(JSON({"since":...,"id":...})) as an alternative
+  // `since` is the server arrival time from the previous `nextSince`; clients
+  // must treat it as opaque and not derive it from `updatedAt`.
+  // `cursor` is base64url(JSON({"since":...,"id":...})) as an alternative.
+  // `sinceId`/`nextId` are kept for existing clients; `since` is already exact.
   router.get('/sync/pull', (Request request) async {
     final userId = currentUserId(request);
     if (userId == null) {
@@ -129,12 +130,11 @@ void registerSyncRoutes(Router router, AppDb db) {
     final items = db.listChangedSince(
       userId: userId,
       since: since,
-      sinceId: sinceId,
       limit: limit,
     );
     final last = items.isNotEmpty ? items.last : null;
-    final nextSinceDt = last?.updatedAt?.toUtc() ?? since;
-    final nextId = last?.id ?? (since != null ? sinceId : null);
+    final nextSinceDt = last?.receivedAt ?? since;
+    final nextId = last?.box.id ?? (since != null ? sinceId : null);
     String? nextCursor;
     if (nextSinceDt != null && nextId != null && nextId.isNotEmpty) {
       nextCursor = base64Url
@@ -146,7 +146,7 @@ void registerSyncRoutes(Router router, AppDb db) {
     }
 
     return jsonResponse({
-      'items': items.map((e) => e.toJson()).toList(),
+      'items': items.map((e) => e.box.toJson()).toList(),
       // Legacy fields preserved.
       'nextSince': nextSinceDt?.toIso8601String(),
       // New composite cursor fields (additive).
@@ -225,6 +225,9 @@ void registerSyncRoutes(Router router, AppDb db) {
       final result = db.upsertLww(candidate);
       if (result.accepted) {
         accepted.add(result.record.toJson());
+      } else if (result.record.userId != userId) {
+        // Never return another user's record.
+        conflicts.add({'id': candidate.id, 'reason': 'ownership_conflict'});
       } else {
         conflicts.add({
           'id': candidate.id,

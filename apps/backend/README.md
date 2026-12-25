@@ -34,9 +34,11 @@ Forbidden fields (e.g. `secretKey`, `plaintext`/`note`, `pin`, `key`, `amk`, `de
 
 ## Sync model
 - Delta pull: `GET /v1/sync/pull?since=<iso8601>&sinceId=<id>&limit=` (also `cursor=`) 
+- Pulls are ordered by server arrival time (`received_at`), so changes uploaded late by an offline device still reach everyone. Treat `nextSince`/`nextCursor` as opaque; do not build them from `updatedAt`.
 - Delta push: `POST /v1/sync/push` with `{ "items": [ ... ] }`
 - Also available under `/api/sync/*`.
-- Conflict resolution: **last-write-wins (LWW)** by `updatedAt` (server authoritative on tie/ownership). Server rejects stale/older writes as conflicts and returns the current server record.
+- Conflict resolution: **last-write-wins (LWW)** by `updatedAt` (server authoritative on tie). Server rejects stale/older writes as conflicts and returns the current server record.
+- If an ID belongs to another user, the conflict has `reason: ownership_conflict` and no `server` record; the client should retry under a new ID.
 - Tombstones (`deletedAt`) are synced.
 - Pagination: `limit` (max 500) + `nextSince`/`nextId`/`nextCursor`/`hasMore`.
 - ID strategy: client-provided string IDs (UUID recommended); legacy non-UUID string IDs accepted.
@@ -127,6 +129,7 @@ Then set `RATE_LIMIT_STORE=redis` and `REDIS_URL=redis://127.0.0.1:6379/0`. Mana
 
 ## Migration / startup notes
 - Schema migrations are **additive** at startup (new tables/columns/indexes; legacy `updated_at` normalization).
+- `encryptboxes.received_at` is added and backfilled on first start; each device then re-pulls its notes once.
 - Existing local DBs are safe to keep; startup applies best-effort `ALTER TABLE ... ADD COLUMN` guards.
 - Password hash format is versioned (PHC string for Argon2id); legacy hashes remain verifiable and are upgraded on successful login.
 - For production: run behind TLS reverse proxy, set `APP_ENV=production`, set explicit `CORS_ORIGIN`, set `TRUST_PROXY=true` only when behind trusted proxy, configure managed backups, and prefer Redis rate-limit store for multi-instance.
