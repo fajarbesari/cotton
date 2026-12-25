@@ -1,0 +1,181 @@
+import 'dart:convert';
+
+import '../../../../core/exceptions/cotton_exception.dart';
+import '../../../../core/locator_service.dart';
+import '../../../../core/utils/tokenize.dart';
+import '../../../../repositories/user_repository.dart';
+import '../../../../services/preferences.dart';
+import '../../../../services/secure_storage.dart';
+import '../entities/login.dart';
+import '../entities/user.dart';
+
+class AuthModel {
+  static const String _passwordSecureKey = 'PASSWORD_SECURE_KEY';
+  static const String _tokenSecureKey = 'TOKEN_SECURE_KEY';
+
+  final UserRepository _userRepository = locator<UserRepository>();
+  final Preferences _prefs = locator<Preferences>();
+  final SecureStorage _secureStorage = locator<SecureStorage>();
+
+  Future<User?> get() async {
+    try {
+      final token = await _prefs.get(_tokenSecureKey);
+      if (token == null || token.isEmpty) return null;
+
+      final passwordHash = await _secureStorage.read(_passwordSecureKey);
+      if (passwordHash == null || passwordHash.isEmpty) return null;
+      if (token != passwordHash) return null;
+
+      // Prefer DB as source of truth; refresh secure payload when possible.
+      final users = await _userRepository.get();
+      final matches = users.where((e) => e.login.password == passwordHash).toList();
+      if (matches.isNotEmpty) {
+        final user = matches.first;
+        await _secureStorage.save(passwordHash, jsonEncode(user.toDbMap()));
+        return user;
+      }
+
+      // Fallback to secure-stored session payload.
+      final userSecure = await _secureStorage.query(passwordHash);
+      return UserDbX.fromDbMap(userSecure);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<User?> authentication(Login login) async {
+    final username = login.username.trim();
+    final password = login.password;
+
+    final users = await _userRepository.get();
+    if (users.isEmpty) {
+      throw AuthException('No registered users found', null, 'auth.no_users');
+    }
+
+    final usernameMatches = users.where((e) => e.login.username == username).toList();
+    if (usernameMatches.isEmpty) {
+      throw AuthException('Invalid username or password', null, 'auth.invalid_credentials');
+    }
+
+    for (final user in usernameMatches) {
+      final storedHash = user.login.password;
+      final normalizedLogin = login.copyWith(username: username, password: password);
+      final legacyPayloads = <String>[
+        jsonEncode(normalizedLogin.toJson()),
+        jsonEncode(normalizedLogin.toDbMap()),
+        jsonEncode({'id': normalizedLogin.id, 'username': username, 'password': password}),
+      ];
+      final ok = await Tokenize.verify(
+        password,
+        encoded: storedHash,
+        legacyPayloads: legacyPayloads,
+      );
+      if (!ok) continue;
+
+      var authenticatedUser = user;
+
+      // Migrate legacy hashes to v2 (random salt) on successful login.
+      if (!Tokenize.isV2(storedHash)) {
+        final upgraded = await Tokenize.create(password);
+        authenticatedUser = user.copyWith(
+          login: user.login.copyWith(password: upgraded.encoded),
+        );
+        authenticatedUser = await _userRepository.updateUser(authenticatedUser);
+        await _cleanupLegacySessionKey(storedHash);
+      }
+
+      await _persistSession(authenticatedUser, authenticatedUser.login.password);
+      return authenticatedUser;
+    }
+
+    throw AuthException('Invalid username or password', null, 'auth.invalid_credentials');
+  }
+
+  Future<User> registration(Login login) async {
+    final username = login.username.trim();
+    final password = login.password;
+
+    if (username.isEmpty) {
+      throw AuthException('Username is required', null, 'auth.username_required');
+    }
+    if (username.length <= 5) {
+      throw AuthException('Username is too short', null, 'auth.username_too_short');
+    }
+    if (password.isEmpty) {
+      throw AuthException('Password is required', null, 'auth.password_required');
+    }
+    if (password.length <= 8) {
+      throw AuthException('Password is too short', null, 'auth.password_too_short');
+    }
+
+    final users = await _userRepository.get();
+
+    final usernameExists = users.any((e) => e.login.username == username);
+    if (usernameExists) {
+      throw AuthException('Username "$username" is already taken', null, 'auth.username_taken');
+    }
+
+    final passwordHash = await Tokenize.create(password);
+    final hashedLogin = login.copyWith(username: username, password: passwordHash.encoded);
+
+    final newUser = User(
+      login: hashedLogin,
+      firstname: username,
+    );
+
+    final created = await _userRepository.createUser(newUser);
+    return created;
+  }
+
+  Future<bool> deletation() async {
+    try {
+      final passwordHash = await _secureStorage.read(_passwordSecureKey);
+
+      final results = await Future.wait<bool>([
+        _prefs.delete(_tokenSecureKey),
+        _secureStorage.delete(_passwordSecureKey),
+        if (passwordHash != null && passwordHash.isNotEmpty)
+          _secureStorage.delete(passwordHash)
+        else
+          Future.value(true),
+      ]);
+
+      return results.every((e) => e);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _persistSession(User user, String passwordHash) async {
+    var savedUser = false;
+    var savedPasswordKey = false;
+    var savedToken = false;
+
+    try {
+      savedUser = await _secureStorage.save(passwordHash, jsonEncode(user.toDbMap()));
+      savedPasswordKey = await _secureStorage.save(_passwordSecureKey, passwordHash);
+      savedToken = await _prefs.send(_tokenSecureKey, passwordHash);
+
+      if (!savedUser || !savedPasswordKey || !savedToken) {
+        throw AuthException('Failed to persist authentication session', null, 'auth.session_persist_failed');
+      }
+    } catch (e) {
+      // Best-effort rollback to avoid partial session state.
+      try { await _prefs.delete(_tokenSecureKey); } catch (_) {}
+      try { await _secureStorage.delete(_passwordSecureKey); } catch (_) {}
+      try { await _secureStorage.delete(passwordHash); } catch (_) {}
+      if (e is AuthException) rethrow;
+      throw AuthException('Failed to persist authentication session', e, 'auth.session_persist_failed');
+    }
+  }
+
+  Future<void> _cleanupLegacySessionKey(String legacyHash) async {
+    try {
+      await _secureStorage.delete(legacyHash);
+    } catch (_) {
+      // Best-effort cleanup.
+    }
+  }
+}
+
+

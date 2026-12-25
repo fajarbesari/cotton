@@ -1,0 +1,24 @@
+﻿# Optional local Redis for multi-instance-style rate limit testing.
+# This does NOT make the deployment production-ready by itself.
+# Usage:
+#   docker compose -f docker-compose.redis.yml up -d
+# Then set:
+#   RATE_LIMIT_STORE=redis
+#   REDIS_URL=redis://127.0.0.1:6379/0
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - cotton_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  cotton_redis_data:

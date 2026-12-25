@@ -1,0 +1,81 @@
+﻿import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton_ui/cotton_ui.dart';
+import '../../../providers/decryption_controller.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+class PinDialogDecryption extends ConsumerWidget {
+  const PinDialogDecryption({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.watch(decryptionControllerProvider.notifier);
+    final state = ref.watch(decryptionControllerProvider);
+    final pin = state.pin;
+    final l10n = AppLocalizations.of(context);
+    final wrongPin = state.isPinValid == false && (state.error == null);
+    final p = CottonPalette.of(context);
+
+    ref.listen(decryptionControllerProvider, (_, value) {
+      if (value.isPinValid == true) {
+        Navigator.pop(context, true);
+      }
+    });
+
+    return CottonDialog(
+      icon: Icons.lock_outline_rounded,
+      title: l10n?.enterPinTitle ?? 'Enter PIN',
+      message: l10n?.enterPinBody ?? 'Enter your 7-digit PIN to unlock this encrypted note.',
+      primaryLabel: l10n?.close ?? 'Close',
+      primaryVariant: CottonButtonVariant.secondary,
+      onPrimary: () {
+        ref.invalidate(decryptionControllerProvider);
+        Navigator.pop(context, false);
+      },
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (pin == null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: CottonInlineAlert(
+                type: CottonInlineAlertType.warning,
+                title: l10n?.noPinTitle ?? 'No PIN yet',
+                message: l10n?.noPinBody ?? 'Create a PIN first to protect and unlock your notes.',
+                action: CottonButton(
+                  label: l10n?.createpinbutton ?? 'Create PIN',
+                  variant: CottonButtonVariant.secondary,
+                  height: 40,
+                  onPressed: () {
+                    Navigator.pop(context, false);
+                    context.push('/createPin');
+                  },
+                ),
+              ),
+            ),
+          CottonPinInput(
+            length: 7,
+            obscureText: true,
+            onChanged: (value) {
+              if (value.length == 7) {
+                notifier.pinValidation(value);
+              }
+            },
+            onCompleted: (value) => notifier.pinValidation(value),
+          ),
+          if (wrongPin) ...[
+            const SizedBox(height: 12),
+            CottonInlineAlert(
+              type: CottonInlineAlertType.error,
+              message: l10n?.wrongPin ?? 'Incorrect PIN. Try again.',
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+

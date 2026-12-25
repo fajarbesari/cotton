@@ -1,0 +1,19 @@
+# Dart
+.dart_tool/
+.packages
+build/
+
+# Local config / secrets
+.env
+
+# IDE
+*.iml
+.idea/
+.vscode/
+
+# Local sqlite db
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+

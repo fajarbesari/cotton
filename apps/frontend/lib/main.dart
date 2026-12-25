@@ -1,0 +1,113 @@
+import 'package:cotton/core/controllers/current_language_controller.dart';
+import 'package:cotton/core/router/router_provider.dart';
+import 'package:cotton/features/cotton/providers/current_localization_controller.dart';
+import 'package:cotton/features/cotton/providers/os_notification_service_provider.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' as fl;
+import 'package:flutter_native_splash/flutter_native_splash.dart';
+import 'features/profile/providers/current_theme_controller.dart';
+import 'core/locator_service.dart';
+import 'core/usesCase/theme_model.dart';
+import 'package:cotton_ui/cotton_ui.dart' as cotton_ui;
+import 'package:material_ui/material_ui.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+void main() async {
+  WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
+
+  CurrentLocalizationController.initializeFormattedDateTime();
+
+  // initialize singleton service
+  // implement one service for all
+  await initializeServices();
+
+  await locator.allReady();
+
+  runApp(
+    ProviderScope(
+      observers: [
+        // AppProviderObserver()
+      ],
+      child: cottonApp(),
+    ),
+  );
+}
+
+class cottonApp extends ConsumerWidget {
+  const cottonApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _EigerInitialization(child: _MainApp());
+  }
+}
+
+class _EigerInitialization extends HookConsumerWidget {
+  const _EigerInitialization({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    useEffect(() {
+      Future.microtask(
+        () => ref.read(currentLanguageControllerProvider.notifier).initialize(),
+      );
+      FlutterNativeSplash.remove();
+      return null;
+    }, const []);
+
+    return child;
+  }
+}
+
+class _MainApp extends HookConsumerWidget {
+  // ignore: unused_element_parameter
+  const _MainApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    Brightness brightness = PlatformDispatcher.instance.platformBrightness;
+
+    final themeMode = ref.watch(currentThemeControllerProvider);
+    final locale = ref.watch(currentLocalizationControllerProvider);
+
+    final route = ref.watch(routerProvider);
+
+    useEffect(() {
+      final os = ref.read(osNotificationServiceProvider);
+      os.setRouteHandler((r) {
+        route.go(r);
+      });
+      Future.microtask(() async {
+        final initial = await os.getInitialRoute();
+        if (initial != null && initial.isNotEmpty) {
+          route.go(initial);
+        }
+      });
+      return null;
+    }, const []);
+
+    final bool useLight =
+        brightness == Brightness.light && themeMode == cottonThemeMode.light;
+
+    return MaterialApp.router(
+      routerConfig: route,
+      theme: useLight ? cotton_ui.CottonTheme.light : cotton_ui.CottonTheme.dark,
+      darkTheme: cotton_ui.CottonTheme.dark,
+      locale: locale,
+      localizationsDelegates: const [
+        ...AppLocalizations.localizationsDelegates,
+        GlobalMaterialLocalizations.delegate,
+        fl.GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      debugShowCheckedModeBanner: false,
+    );
+  }
+}

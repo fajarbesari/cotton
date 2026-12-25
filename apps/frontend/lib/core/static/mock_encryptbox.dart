@@ -1,0 +1,128 @@
+import 'dart:convert';
+import 'package:cotton/features/cotton/domain/entities/cotton.dart';
+import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
+import 'package:cotton/services/encryptor_service.dart';
+import 'package:cotton/core/utils/codecrypt.dart';
+import 'package:cotton/core/locator_service.dart';
+import 'package:uuid/uuid_value.dart';
+
+class MockEncryptbox {
+  final _encryptor = locator<EncryptorService>();
+
+  final now = DateTime.now();
+
+  List<cotton> get cottons => [
+    cotton(
+      id: UuidValue.fromString('1'),
+      userId: 1,
+      body: "cotton message 1",
+      createdAt: now,
+      isCompleted: false,
+      importanceLevel: ImportanceLevel.levelOne,
+    ),
+    cotton(
+      id: UuidValue.fromString('2'),
+      userId: 1,
+      body: "cotton message 2",
+      createdAt: now,
+      isCompleted: true,
+      importanceLevel: ImportanceLevel.levelTwo,
+    ),
+    cotton(
+      id: UuidValue.fromString('3'),
+      userId: 1,
+      body: "cotton message 3",
+      createdAt: now,
+      isCompleted: false,
+      importanceLevel: ImportanceLevel.levelThree,
+    ),
+    cotton(
+      id: UuidValue.fromString('4'),
+      userId: 1,
+      body: "cotton message 4",
+      createdAt: now,
+      isCompleted: true,
+      importanceLevel: ImportanceLevel.levelFour,
+    ),
+    cotton(
+      id: UuidValue.fromString('5'),
+      userId: 1,
+      body: "cotton message 5",
+      createdAt: now,
+      isCompleted: false,
+      importanceLevel: ImportanceLevel.levelOne,
+    ),
+    cotton(
+      id: UuidValue.fromString('6'),
+      userId: 1,
+      body: "cotton message 6",
+      createdAt: now,
+      isCompleted: true,
+      importanceLevel: ImportanceLevel.levelTwo,
+    ),
+    cotton(
+      id: UuidValue.fromString('7'),
+      userId: 1,
+      body: "cotton message 7",
+      createdAt: now,
+      isCompleted: false,
+      importanceLevel: ImportanceLevel.levelThree,
+    ),
+    cotton(
+      id: UuidValue.fromString('8'),
+      userId: 1,
+      body: "cotton message 8",
+      createdAt: now,
+      isCompleted: true,
+      importanceLevel: ImportanceLevel.levelFour,
+    ),
+    cotton(
+      id: UuidValue.fromString('9'),
+      userId: 1,
+      body: "cotton message 9",
+      createdAt: now,
+      isCompleted: false,
+      importanceLevel: ImportanceLevel.levelOne,
+    ),
+    cotton(
+      id: UuidValue.fromString('10'),
+      userId: 1,
+      body: "cotton message 10",
+      createdAt: now,
+      isCompleted: true,
+      importanceLevel: ImportanceLevel.levelTwo,
+    ),
+  ];
+
+  Future<List<cotton>> mockCrypotes(int userId) async {
+    return cottons.where((e) => e.userId == userId).toList();
+  }
+
+  Future<List<EncryptBox>> mockEncryptBox(int userId) async {
+    final cache = <EncryptBox>[];
+
+    for (final note in cottons) {
+      final secretBox = await _encryptor.encrypt(jsonEncode(note.toJson()));
+      final now = DateTime.now();
+      final code = CodecryptHelper.generate(secretBox.cipherText.length);
+      final modifiedKey = _encryptor.modifiedKey;
+      if (modifiedKey == null) {
+        throw StateError('Encryptor did not produce a modified key');
+      }
+
+      cache.add(
+        EncryptBox(
+          algorithm: _encryptor.algorithm.name,
+          userId: note.userId,
+          codecrypt: code,
+          cipherText: secretBox.cipherText,
+          nonce: secretBox.nonce,
+          mac: secretBox.mac.bytes,
+          secretKey: modifiedKey,
+          latestDecryptionAt: now.subtract(Duration(days: now.millisecond)),
+        ),
+      );
+    }
+    return cache.where((e) => e.userId == userId).toList();
+  }
+}

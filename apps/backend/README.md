@@ -1,0 +1,139 @@
+﻿# cotton-backend (Dart)
+
+Ciphertext-only backend for the Cotton monorepo (`apps/backend`).
+
+## Status
+Local-first sync scaffold with production-oriented hardening basics. Still single-node by default (SQLite) and not a full production deployment.
+
+Implemented hardening: JSON body size limits, trust-proxy-aware rate limiting with pluggable store (in-memory or Redis), configurable CORS allowlist, basic security headers, request IDs, structured JSON logging option, basic safe metrics endpoint, request timeout, graceful shutdown, and `/ready` readiness check.
+
+## Security: ciphertext-only (E2E encryption constraint)
+The backend is **ciphertext-only** and must **not** receive or store:
+
+- plaintext note bodies
+- PINs
+- raw decryption secret keys (AMK/DEK/password/secretKey)
+
+The client encrypts/decrypts locally. The server stores/syncs only **encrypted payload + metadata** (`cipherText`, `nonce`, `mac`, `algorithm`, timestamps/flags) and encrypted key-bundle metadata (`amk_nonce`, `amk_cipher_text`, `amk_mac`, KDF params).
+
+Forbidden fields (e.g. `secretKey`, `plaintext`/`note`, `pin`, `key`, `amk`, `dek`, `password`) are rejected.
+
+## Stack
+- Dart (console server)
+- `shelf` + `shelf_router`
+- SQLite (`sqlite3` package, WAL mode)
+
+## Auth & session model
+- Password KDF: **Argon2id** (PHC-encoded, versioned/self-describing params).
+- Legacy login verification is supported for migration from older `pbkdf2-sha256$...` and legacy `sha256(salt:password)` hashes; on successful legacy login the password hash is rehashed to Argon2id.
+- Access token: random bearer token, stored server-side as SHA-256 hash, short TTL (15 min).
+- Refresh token: random token, stored as SHA-256 hash, long TTL (30 days), **rotated on every refresh** (old token revoked with `replaced_by` link).
+- Refresh reuse detection: replay of a revoked+replaced refresh token revokes the session.
+- Per-device session records: `sessionId`, optional `deviceId`/`deviceName`, last-seen, revoked state.
+- Logout revokes the current session and associated refresh token(s).
+
+## Sync model
+- Delta pull: `GET /v1/sync/pull?since=<iso8601>&sinceId=<id>&limit=` (also `cursor=`) 
+- Delta push: `POST /v1/sync/push` with `{ "items": [ ... ] }`
+- Also available under `/api/sync/*`.
+- Conflict resolution: **last-write-wins (LWW)** by `updatedAt` (server authoritative on tie/ownership). Server rejects stale/older writes as conflicts and returns the current server record.
+- Tombstones (`deletedAt`) are synced.
+- Pagination: `limit` (max 500) + `nextSince`/`nextId`/`nextCursor`/`hasMore`.
+- ID strategy: client-provided string IDs (UUID recommended); legacy non-UUID string IDs accepted.
+
+## Key bundle lifecycle (ciphertext-only)
+- `GET /api/keys/bundle` returns the user's encrypted AMK bundle metadata.
+- `PUT /api/keys/bundle` upserts encrypted bundle metadata only.
+- **Password-change rewrap**: same `version`, new KDF params/salt and newly wrapped `amk_*` ciphertext (client rewraps locally; server stores ciphertext only).
+- **AMK rotation**: `version` must increment by exactly 1, `previous_version` must equal current version; server records `rotated_at` (or accepts client-provided ISO timestamp).
+- Version downgrades are rejected (`409`).
+- Server never accepts/stores raw AMK/DEK/KEK/password.
+
+## Endpoints
+- `GET /health` (liveness)
+- `GET /ready` (readiness: DB open + required schema present)
+- `GET /metrics` (safe counters only; optional bearer token via `METRICS_TOKEN`)
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `POST /api/auth/refresh`
+- `POST /api/auth/logout`
+- `GET /api/auth/sessions` (auth)
+- `POST /api/auth/sessions/revoke-current` (auth)
+- `POST /api/auth/sessions/revoke-all` (auth)
+- `POST /api/auth/sessions/<id>/revoke` (auth)
+- `GET /api/encryptboxes` (auth)
+- `POST /api/encryptboxes` (auth)
+- `GET /api/encryptboxes/:id` (auth)
+- `PUT /api/encryptboxes/:id` (auth)
+- `DELETE /api/encryptboxes/:id` (auth, soft delete)
+- `GET /api/keys/bundle` (auth)
+- `PUT /api/keys/bundle` (auth)
+- `GET /v1/sync/pull?since=&sinceId=&limit=&cursor=` (auth)
+- `POST /v1/sync/push` (auth)
+
+## Configuration
+Environment variables (process env takes precedence, `.env` local fallback):
+
+- `APP_ENV` (default `development`; `production`/`prod` enables tighter validation)
+- `PORT` (default `3000`)
+- `CORS_ORIGIN` (default `*`; comma-separated allowlist supported; **must be explicit in production**)
+- `DB_PATH` (default `cotton_backend.db`)
+- `BODY_LIMIT_BYTES` (default `262144` / 256 KiB; max JSON request body bytes; oversized requests return 413)
+- `TRUST_PROXY` (default `false`; only when `true` are `X-Forwarded-For` / `X-Real-IP` trusted for rate-limit client IP)
+- `REQUEST_TIMEOUT_SECONDS` (default `30`, `0` disables; timeout returns 504)
+- `LOG_FORMAT` (`text` default, or `json` for structured JSON lines to stdout/stderr; no secrets/bodies/tokens/ciphertext)
+- `METRICS_TOKEN` (optional bearer token for `GET /metrics`; if unset, endpoint returns safe counters only)
+- `RATE_LIMIT_STORE` (`memory` default, or `redis` for multi-instance-safe fixed-window counters)
+- `REDIS_URL` (required when `RATE_LIMIT_STORE=redis`, e.g. `redis://:password@127.0.0.1:6379/0`)
+- `RATE_LIMIT_KEY_PREFIX` (default `cotton:rl`)
+- `RATE_LIMIT_FAIL_OPEN` (default `true`; when Redis/store errors, allow requests but log/error-count)
+- `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_SECONDS` (default bucket)
+- `RATE_LIMIT_AUTH_MAX` / `RATE_LIMIT_AUTH_WINDOW_SECONDS` (auth bucket)
+- `RATE_LIMIT_SYNC_MAX` / `RATE_LIMIT_SYNC_WINDOW_SECONDS` (sync/data bucket)
+- `DATABASE_URL` (reserved)
+
+## Run
+```bash
+dart pub get
+dart run bin/server.dart
+```
+
+## Backup / restore (SQLite)
+Use the scripts (stop server / quiesce writes first for safest restore):
+
+```powershell
+# Backup (uses sqlite3 .backup when available; falls back to file copy with warning)
+powershell -ExecutionPolicy Bypass -File scripts/backup_db.ps1 -DbPath cotton_backend.db -OutDir backups
+
+# Restore (STOP server first)
+powershell -ExecutionPolicy Bypass -File scripts/restore_db.ps1 -BackupPath backups\cotton-backend-YYYYMMDD-HHMMSS.db -DbPath cotton_backend.db -Force
+```
+
+Manual sqlite3 command (consistent snapshot):
+```bash
+sqlite3 cotton_backend.db ".backup 'backups/cotton_backend_backup.db'"
+```
+
+Notes: prefer `sqlite3 .backup` for WAL-safe snapshots. The restore script removes `-wal`/`-shm` sidecars after copy. For production, store backups off-host and run periodic restore drills (external ops).
+
+## Local Redis (optional, for rate-limit store testing)
+For multi-instance-style rate limit behavior, the code supports a Redis-backed fixed-window store. A local Redis helper compose is provided (dev/testing only):
+
+```bash
+docker compose -f docker-compose.redis.yml up -d
+```
+
+Then set `RATE_LIMIT_STORE=redis` and `REDIS_URL=redis://127.0.0.1:6379/0`. Managed Redis/HA/TLS/auth is an external infra concern.
+
+## Migration / startup notes
+- Schema migrations are **additive** at startup (new tables/columns/indexes; legacy `updated_at` normalization).
+- Existing local DBs are safe to keep; startup applies best-effort `ALTER TABLE ... ADD COLUMN` guards.
+- Password hash format is versioned (PHC string for Argon2id); legacy hashes remain verifiable and are upgraded on successful login.
+- For production: run behind TLS reverse proxy, set `APP_ENV=production`, set explicit `CORS_ORIGIN`, set `TRUST_PROXY=true` only when behind trusted proxy, configure managed backups, and prefer Redis rate-limit store for multi-instance.
+
+## Tests
+```bash
+dart pub get
+dart analyze
+dart test
+```

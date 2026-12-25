@@ -1,0 +1,180 @@
+﻿import 'package:cotton/core/utils/responsive.dart';
+import 'package:cotton/features/cotton/providers/current_cipher_controller.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/widgets/page_body_container.dart';
+import 'package:cotton_ui/cotton_ui.dart';
+import 'package:cotton/widgets/secret_key_view.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+class ModifyEncryptorScreen extends ConsumerWidget {
+  const ModifyEncryptorScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return Scaffold(
+      appBar: AppBar(
+          title:
+              Text(l10n?.encryptionSettingsTitle ?? 'Encryption settings')),
+      body: const SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: PageBodyContainer(
+            maxWidth: CottonLayout.maxFormWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SecurityWarning(),
+                SizedBox(height: 16),
+                EncryptorRadio(),
+                SizedBox(height: 16),
+                GenerateScreetKey(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SecurityWarning extends ConsumerWidget {
+  const _SecurityWarning();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return CottonInlineAlert(
+      type: CottonInlineAlertType.warning,
+      title: l10n?.sensitiveSettings ?? 'Sensitive settings',
+      message: l10n?.sensitiveKeyWarning ??
+          'Your encryption key is stored locally on this device. Changing it may make older notes unreadable.',
+    );
+  }
+}
+
+class EncryptorRadio extends ConsumerWidget {
+  const EncryptorRadio({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = CottonPalette.of(context);
+    final state = ref.watch(currentCipherControllerProvider);
+    final notifier = ref.read(currentCipherControllerProvider.notifier);
+
+    return CottonCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n?.algorithmLabel ?? 'Algorithm',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleSmall
+                  ?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(
+              l10n?.algorithmHelper ??
+                  'The algorithm used to encrypt new notes.',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: p.textSecondary)),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: notifier.ciphers.map((e) {
+              final selected = e == (state.cipher as dynamic)?.name;
+              return ChoiceChip(
+                label: Text(e),
+                selected: selected,
+                onSelected: (_) => notifier.changeCipher(e),
+                selectedColor: AppColors.primary.withValues(alpha: 0.16),
+                labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: selected ? p.primaryOnSurface : p.textSecondary,
+                    fontWeight: FontWeight.w600),
+                side: BorderSide(
+                    color: selected ? p.primaryOnSurface : p.borderSubtle),
+                backgroundColor: p.surfaceDim,
+                showCheckmark: false,
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class GenerateScreetKey extends HookConsumerWidget {
+  const GenerateScreetKey({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = CottonPalette.of(context);
+    final state = ref.watch(currentCipherControllerProvider);
+    final notifier = ref.read(currentCipherControllerProvider.notifier);
+
+    Future<void> onGenerate() async {
+      final confirm = await showCottonDialog<bool>(
+        context: context,
+        builder: (ctx) => CottonDialog(
+          icon: Icons.key_rounded,
+          isDanger: true,
+          title: l10n?.generateKeyTitle ?? 'Generate a new encryption key?',
+          message: l10n?.generateKeyBody ??
+              'A new key will be stored on this device. Make sure you understand the impact before continuing.',
+          secondaryLabel: l10n?.cancel ?? 'Cancel',
+          primaryLabel: l10n?.generateNewKey ?? 'Generate new key',
+          onSecondary: () => Navigator.pop(ctx, false),
+          onPrimary: () => Navigator.pop(ctx, true),
+        ),
+      );
+      if (confirm != true) return;
+      await notifier.generateSecretKey();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                l10n?.newKeyGenerated ?? 'New encryption key generated.')));
+      }
+    }
+
+    return CottonCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n?.encryptionKeyLabel ?? 'Encryption key',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleSmall
+                  ?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(
+              "Your encryption key is stored locally on this device. Don't share it.",
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: p.textSecondary)),
+          const SizedBox(height: 12),
+          SecretKeyView(secretKey: state.secretKey),
+          const SizedBox(height: 12),
+          CottonButton(
+            label: l10n?.generateNewKey ?? 'Generate new key',
+            variant: CottonButtonVariant.secondary,
+            icon: Icons.refresh_rounded,
+            isLoading: state.isLoading == true,
+            onPressed: state.isLoading == true
+                ? null
+                : () {
+                    onGenerate();
+                  },
+          ),
+        ],
+      ),
+    );
+  }
+}
