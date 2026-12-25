@@ -32,6 +32,7 @@ Dokumen kerja untuk TODO 1-3. Keputusan security-critical di bawah sudah diputus
   - **Revocation endpoints:** `POST /api/auth/sessions/revoke-current`, `POST /api/auth/sessions/revoke-all`, `POST /api/auth/sessions/<id>/revoke`, `GET /api/auth/sessions`.
 - **Sync (delta):** `GET /v1/sync/pull?since=<iso>&limit=` dan `POST /v1/sync/push` (juga alias `/api/sync/*`).
   - Pagination: `limit` (max 500), response `nextSince` + `hasMore`.
+  - Urutan pull memakai waktu terima server (`received_at`, selalu naik), bukan `updatedAt` dari client, supaya perubahan yang terlambat diunggah (device offline) tetap sampai ke device lain. Cursor bersifat opaque bagi client.
   - Conflict resolution: **LWW (last-write-wins)** berdasarkan `updatedAt`; tie/older => conflict, server record authoritative. Tombstone (`deletedAt`) ikut tersync.
   - Ownership per-user enforced; server menolak overwrite lintas user.
   - `updatedAt` future-skew di-clamp (max +5 menit) untuk mitigasi abuse clock skew.
@@ -46,7 +47,8 @@ Dokumen kerja untuk TODO 1-3. Keputusan security-critical di bawah sudah diputus
 - Encryptbox CRUD ciphertext-only + delta sync pull/push + pagination + LWW conflict handling.
 - Validasi penolakan field terlarang (`plaintext/note/pin/secretKey/key/message`, dll).
 - Frontend: `CottonApiClient` selaras dengan kontrak backend auth/sync (Bearer access token + refresh rotation, session revocation, `/v1/sync/pull` + `/v1/sync/push`, guard field terlarang) + `CottonSyncService` local-first (delta pull/push, cursor `since`, LWW conflict apply, debounce/best-effort, trigger login/session-restore + mutasi lokal, manual "Sync now" di Profile).
-- Sync ID mapping (frontend): local SQLite tetap int PK; remote sync ID = UUIDv5 deterministik dari local ID (`cotton.encryptbox.local.<id>`) + dukung legacy `local-<id>`. Mapping stabil, tidak mengirim `secretKey`.
+- Sync ID mapping (frontend): local SQLite tetap int PK; remote sync ID = UUIDv4 acak per note, disimpan di `sync_remote_map`. ID lama yang diturunkan dari local ID (UUIDv5 `cotton.encryptbox.local.<id>` dan `local-<id>`) sama di semua device/user, jadi hanya diadopsi bila kunci note (atau ciphertext, jika tanpa envelope) cocok. Tidak mengirim `secretKey`.
+- State sync (cursor, watermark push, AMK) dan row yang di-push dipisah per akun backend + user lokal. Session lama tanpa info akun perlu login ulang sekali.
 - DB lokal frontend: migrasi additive v4 menambah `encryptbox.updatedAt` untuk LWW/cursor delta; data lama di-backfill best-effort.
 
 ## Backend - catatan lanjutan
@@ -66,7 +68,7 @@ Masih ditunda / perlu sebelum production:
   - AMK (Account Master Key) random 32-byte dibuat client-side sekali per akun, disimpan lokal (secure storage, local-only). Tidak pernah dikirim mentah.
   - Bundle kunci per-user (`user_key_bundles`, endpoint `GET/PUT /api/keys/bundle`): simpan hanya metadata KDF + `amk_nonce/cipher_text/mac` (AES-256-GCM). `kdf_name=pbkdf2-hmac-sha256` (frontend, via `cryptography`) + params + salt; backend menerima metadata ciphertext-only (whitelist alg).
   - Per-encryptbox envelope: `key_version`, `dek_wrap_alg`, `dek_wrap_nonce/cipher_text/mac` = DEK (secretKey lokal note) dibungkus AMK (AES-256-GCM). Dikirim bersama sync push/payload encryptbox; server simpan hanya field terenkripsi.
-  - Pull: jika row lokal ada -> update metadata/ciphertext, secretKey lokal dipertahankan. Jika row belum ada tapi envelope+AMK tersedia -> materialize row lokal (id lokal baru, secretKey didekripsi lokal saja, mapping remote->local persisten di SQLite v6). Jika tidak bisa didekripsi/envelope tidak ada -> safe skip.
+  - Pull: jika row lokal ada -> update metadata/ciphertext; secretKey ikut diperbarui dari envelope (edit di device lain memakai kunci device itu), atau dipertahankan jika tanpa envelope. Jika row belum ada tapi envelope+AMK tersedia -> materialize row lokal (id lokal baru, secretKey didekripsi lokal saja, mapping remote->local persisten di SQLite v6). Jika tidak bisa didekripsi/envelope tidak ada -> safe skip.
   - Trigger: saat login/register (password diketahui) best-effort fetch/create/unwrap bundle dan cache AMK lokal; restore session memuat AMK dari secure storage. Offline/error tidak memblokir auth lokal.
   - Belum: rotasi AMK/password-change rewrap, multi-device recovery UX, Argon2id di frontend (saat ini PBKDF2-HMAC-SHA256; upgradeable via bundle metadata).
 - Rate limit terdistribusi / reverse-proxy-aware yang lebih kuat, audit log terstruktur, metrics/tracing.
