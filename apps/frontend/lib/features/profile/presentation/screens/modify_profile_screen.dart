@@ -110,14 +110,22 @@ class _ModifyForm extends HookConsumerWidget {
     final state = ref.watch(currentUserControllerProvider);
     final notifier = ref.read(currentUserControllerProvider.notifier);
 
+    final didPrefill = useRef(false);
+    final user = state.value;
     useEffect(() {
-      final user = state.value;
-      if (user == null) return null;
-      username.text = user.login.username ?? '';
-      firstname.text = user.firstname ?? '';
-      lastname.text = user.lastname ?? '';
+      if (didPrefill.value) return null;
+      final u = user;
+      if (u == null) return null;
+      // Defer to after frame so TextFields are mounted.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (didPrefill.value) return;
+        username.text = u.login.username ?? '';
+        firstname.text = u.firstname ?? '';
+        lastname.text = u.lastname ?? '';
+        didPrefill.value = true;
+      });
       return null;
-    }, [state.value?.login.username, state.value?.firstname, state.value?.lastname]);
+    }, [user?.login.username, user?.firstname, user?.lastname, user != null]);
 
     return Column(
       children: [

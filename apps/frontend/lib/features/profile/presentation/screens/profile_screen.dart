@@ -3,10 +3,12 @@ import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/current_cipher_controller.dart';
 import 'package:cotton/features/profile/providers/current_profile_image.dart';
 import 'package:cotton/features/profile/providers/current_theme_controller.dart';
+import 'package:cotton/core/usesCase/theme_model.dart';
 import 'package:cotton/features/profile/presentation/widgets/setting_action_button.dart';
 import 'package:cotton/features/profile/presentation/widgets/theme_toggle.dart';
 import 'package:cotton/features/profile/presentation/widgets/username_profile.dart';
 import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/services/encryptor_service.dart';
 import 'package:cotton/widgets/page_body_container.dart';
 import 'package:cotton/widgets/secret_key_view.dart';
 import 'package:cotton_ui/cotton_ui.dart';
@@ -113,8 +115,9 @@ class EncryptorPreferences extends ConsumerWidget {
       child: Column(
         children: [
           _Row(
-              label: l10n?.algorithmLabel ?? 'Algorithm',
-              value: (encryptor.cipher as dynamic)?.name?.toString() ?? '-'),
+            label: l10n?.algorithmLabel ?? 'Algorithm',
+            value: encryptor.cipher?.name ?? '-',
+          ),
           const SizedBox(height: 12),
           Divider(color: p.borderSubtle, height: 1),
           const SizedBox(height: 12),
@@ -144,9 +147,11 @@ class ThemePreferences extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = ref.watch(currentThemeControllerProvider);
-    final name = theme.name == 'light'
-        ? (l10n?.themeLight ?? 'Light')
-        : (l10n?.themeDark ?? 'Dark');
+    final name = switch (theme) {
+      cottonThemeMode.light => l10n?.themeLight ?? 'Light',
+      cottonThemeMode.dark => l10n?.themeDark ?? 'Dark',
+      cottonThemeMode.system => l10n?.themeSystem ?? 'System',
+    };
     return CottonCard(
       padding: const EdgeInsets.all(16),
       child: _Row(label: l10n?.themeLabel ?? 'Theme', value: name),

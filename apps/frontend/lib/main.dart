@@ -27,6 +27,9 @@ void main() async {
 
   await locator.allReady();
 
+  // Preload theme to avoid a light/dark flash on startup.
+  await locator<ThemeModel>().initialize();
+
   runApp(
     ProviderScope(
       observers: [
@@ -71,8 +74,6 @@ class _MainApp extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    Brightness brightness = PlatformDispatcher.instance.platformBrightness;
-
     final themeMode = ref.watch(currentThemeControllerProvider);
     final locale = ref.watch(currentLocalizationControllerProvider);
 
@@ -92,13 +93,17 @@ class _MainApp extends HookConsumerWidget {
       return null;
     }, const []);
 
-    final bool useLight =
-        brightness == Brightness.light && themeMode == cottonThemeMode.light;
+    final materialThemeMode = switch (themeMode) {
+      cottonThemeMode.light => ThemeMode.light,
+      cottonThemeMode.dark => ThemeMode.dark,
+      cottonThemeMode.system => ThemeMode.system,
+    };
 
     return MaterialApp.router(
       routerConfig: route,
-      theme: useLight ? cotton_ui.CottonTheme.light : cotton_ui.CottonTheme.dark,
+      theme: cotton_ui.CottonTheme.light,
       darkTheme: cotton_ui.CottonTheme.dark,
+      themeMode: materialThemeMode,
       locale: locale,
       localizationsDelegates: const [
         ...AppLocalizations.localizationsDelegates,

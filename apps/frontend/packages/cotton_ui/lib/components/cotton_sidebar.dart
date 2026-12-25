@@ -31,6 +31,24 @@ class CottonSidebar extends StatelessWidget {
   final double width;
   final double collapsedWidth;
 
+  Widget _logoBox(CottonPalette p) {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: AppColors.primary.withValues(alpha: 0.12),
+        border: Border.all(color: p.borderSubtle),
+      ),
+      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.all(6),
+      child: Image.asset(
+        'assets/images/logo.png',
+        fit: BoxFit.contain,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = CottonPalette.of(context);
@@ -48,43 +66,47 @@ class CottonSidebar extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      color: AppColors.primary.withValues(alpha: 0.12),
-                      border: Border.all(color: p.borderSubtle),
+              child: collapsed
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _logoBox(p),
+                        if (onToggleCollapsed != null) ...[
+                          const SizedBox(height: 4),
+                          IconButton(
+                            onPressed: onToggleCollapsed,
+                            icon: Icon(
+                              Icons.chevron_right_rounded,
+                              color: p.textSecondary,
+                            ),
+                            tooltip: 'Expand sidebar',
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ],
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        _logoBox(p),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Cotton',
+                            style: AppTypography.titleMedium
+                                .copyWith(color: p.textPrimary),
+                          ),
+                        ),
+                        if (onToggleCollapsed != null)
+                          IconButton(
+                            onPressed: onToggleCollapsed,
+                            icon: Icon(
+                              Icons.chevron_left_rounded,
+                              color: p.textSecondary,
+                            ),
+                            tooltip: 'Collapse sidebar',
+                          ),
+                      ],
                     ),
-                    child: const Icon(Icons.shield_rounded,
-                        color: AppColors.primary),
-                  ),
-                  if (!collapsed) ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Cotton',
-                        style: AppTypography.titleMedium
-                            .copyWith(color: p.textPrimary),
-                      ),
-                    ),
-                  ],
-                  if (onToggleCollapsed != null)
-                    IconButton(
-                      onPressed: onToggleCollapsed,
-                      icon: Icon(
-                        collapsed
-                            ? Icons.chevron_right_rounded
-                            : Icons.chevron_left_rounded,
-                        color: p.textSecondary,
-                      ),
-                      tooltip:
-                          collapsed ? 'Expand sidebar' : 'Collapse sidebar',
-                    ),
-                ],
-              ),
             ),
             if (header != null && !collapsed)
               Padding(
