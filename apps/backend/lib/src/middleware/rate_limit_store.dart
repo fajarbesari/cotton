@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -100,7 +100,8 @@ class RedisRateLimitStore implements RateLimitStore {
   }) async {
     final uri = Uri.parse(redisUrl);
     if (uri.scheme != 'redis' && uri.scheme != 'rediss') {
-      throw const FormatException('REDIS_URL must use redis:// or rediss:// scheme');
+      throw const FormatException(
+          'REDIS_URL must use redis:// or rediss:// scheme');
     }
     final host = uri.host.isEmpty ? '127.0.0.1' : uri.host;
     final port = uri.hasPort ? uri.port : 6379;
@@ -170,7 +171,8 @@ class RedisRateLimitStore implements RateLimitStore {
     // Atomic increment for fixed window. EXPIRE is set on first hit.
     final count = await _command(['INCR', bucketKey]);
     if (count is! int) {
-      throw StateError('Redis INCR returned unexpected type: ${count.runtimeType}');
+      throw StateError(
+          'Redis INCR returned unexpected type: ${count.runtimeType}');
     }
     if (count == 1) {
       // Ensure expiry so counters don't leak. Small slack beyond window.
@@ -292,7 +294,8 @@ class _RespReader {
         return parsed.value;
       }
       if (_done) {
-        throw StateError('Redis connection closed before a complete RESP object was received');
+        throw StateError(
+            'Redis connection closed before a complete RESP object was received');
       }
       await _waitForData();
     }
@@ -303,7 +306,8 @@ class _RespReader {
     final type = buf[offset];
     final lineEnd = _findCrlf(buf, offset + 1);
     if (lineEnd == null) return null;
-    final line = utf8.decode(buf.sublist(offset + 1, lineEnd), allowMalformed: true);
+    final line =
+        utf8.decode(buf.sublist(offset + 1, lineEnd), allowMalformed: true);
 
     switch (type) {
       case 43: // '+'
@@ -312,26 +316,33 @@ class _RespReader {
         return _RespParseResult(_RespError(line), lineEnd + 2);
       case 58: // ':'
         final n = int.tryParse(line);
-        if (n == null) return _RespParseResult(_RespError('Invalid integer: $line'), lineEnd + 2);
+        if (n == null) {
+          return _RespParseResult(
+              _RespError('Invalid integer: $line'), lineEnd + 2);
+        }
         return _RespParseResult(n, lineEnd + 2);
       case 36: // '$' bulk string
         final len = int.tryParse(line);
         if (len == null) {
-          return _RespParseResult(_RespError('Invalid bulk length: $line'), lineEnd + 2);
+          return _RespParseResult(
+              _RespError('Invalid bulk length: $line'), lineEnd + 2);
         }
         if (len == -1) return _RespParseResult(null, lineEnd + 2);
         final start = lineEnd + 2;
         final end = start + len;
         if (buf.length < end + 2) return null;
         if (buf[end] != 13 || buf[end + 1] != 10) {
-          return _RespParseResult(_RespError('Invalid bulk string terminator'), end + 2);
+          return _RespParseResult(
+              _RespError('Invalid bulk string terminator'), end + 2);
         }
-        final value = utf8.decode(buf.sublist(start, end), allowMalformed: true);
+        final value =
+            utf8.decode(buf.sublist(start, end), allowMalformed: true);
         return _RespParseResult(value, end + 2);
       case 42: // '*' array
         final count = int.tryParse(line);
         if (count == null) {
-          return _RespParseResult(_RespError('Invalid array length: $line'), lineEnd + 2);
+          return _RespParseResult(
+              _RespError('Invalid array length: $line'), lineEnd + 2);
         }
         if (count == -1) return _RespParseResult(null, lineEnd + 2);
         final items = <Object?>[];

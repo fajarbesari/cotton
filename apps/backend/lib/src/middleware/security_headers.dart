@@ -1,4 +1,4 @@
-﻿import 'package:shelf/shelf.dart';
+import 'package:shelf/shelf.dart';
 
 /// Small security-headers middleware for the JSON API.
 ///

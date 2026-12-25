@@ -89,7 +89,8 @@ class EncryptBoxDto {
     List<int> requireBytes(String name) {
       final value = json[name];
       if (value is! List || value.isEmpty) {
-        throw FormatException('$name is required and must be a non-empty array');
+        throw FormatException(
+            '$name is required and must be a non-empty array');
       }
       final bytes = <int>[];
       for (final item in value) {
@@ -190,7 +191,8 @@ class EncryptBoxDto {
         'scheduleAt': scheduleAt?.toUtc().toIso8601String(),
         'deletedAt': deletedAt?.toUtc().toIso8601String(),
         'reminderEnabled': reminderEnabled,
-        if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
+        if (updatedAt != null)
+          'updatedAt': updatedAt!.toUtc().toIso8601String(),
         if (keyVersion != null) 'keyVersion': keyVersion,
         if (dekWrapAlg != null) 'dekWrapAlg': dekWrapAlg,
         if (dekWrapNonce != null) 'dekWrapNonce': dekWrapNonce,

@@ -1,4 +1,4 @@
-﻿import 'package:shelf/shelf.dart';
+import 'package:shelf/shelf.dart';
 
 /// CORS middleware.
 ///
@@ -11,7 +11,8 @@ Middleware corsMiddleware({
 }) {
   final origins = origin != null ? [origin] : allowedOrigins;
   final allowAny = origins.any((o) => o == '*');
-  final normalized = origins.map((o) => o.trim()).where((o) => o.isNotEmpty).toSet();
+  final normalized =
+      origins.map((o) => o.trim()).where((o) => o.isNotEmpty).toSet();
 
   return (Handler innerHandler) {
     return (Request request) async {
@@ -31,6 +32,7 @@ Middleware corsMiddleware({
         'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
         'Access-Control-Allow-Headers':
             'Origin, Content-Type, Accept, Authorization, X-Request-Id',
+        'Access-Control-Expose-Headers': 'X-Request-Id',
         'Access-Control-Max-Age': '600',
         if (!allowAny) 'Vary': 'Origin',
       };
@@ -54,9 +56,8 @@ Middleware corsMiddleware({
       final response = await innerHandler(request);
       // Preserve any existing Vary values.
       final existingVary = response.headers['vary'];
-      final vary = (!allowAny)
-          ? _mergeVary(existingVary, 'Origin')
-          : existingVary;
+      final vary =
+          (!allowAny) ? _mergeVary(existingVary, 'Origin') : existingVary;
       return response.change(headers: {
         ...corsHeaders,
         if (vary != null) 'Vary': vary,
@@ -67,8 +68,11 @@ Middleware corsMiddleware({
 
 String _mergeVary(String? existing, String value) {
   if (existing == null || existing.trim().isEmpty) return value;
-  final parts =
-      existing.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+  final parts = existing
+      .split(',')
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
   if (parts.any((p) => p.toLowerCase() == value.toLowerCase())) return existing;
   parts.add(value);
   return parts.join(', ');

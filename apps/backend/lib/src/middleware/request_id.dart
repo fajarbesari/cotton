@@ -1,4 +1,4 @@
-﻿import 'dart:math';
+import 'dart:math';
 
 import 'package:shelf/shelf.dart';
 
@@ -22,7 +22,8 @@ Middleware requestIdMiddleware() {
   return (Handler innerHandler) {
     return (Request request) async {
       final inbound = request.headers['x-request-id'];
-      final requestId = _isSafeRequestId(inbound) ? inbound!.trim() : _newRequestId();
+      final requestId =
+          _isSafeRequestId(inbound) ? inbound!.trim() : _newRequestId();
       final next = request.change(context: {
         ...request.context,
         requestIdContextKey: requestId,

@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:shelf/shelf.dart';
@@ -31,14 +31,18 @@ Future<void> main(List<String> args) async {
   final router = Router(
     notFoundHandler: (Request request) =>
         jsonResponse({'error': 'Not found'}, statusCode: 404),
-  )..get('/', (Request request) => jsonResponse({
-        'service': 'cotton-backend',
-        'status': 'ok',
-        'docs': '/health, /ready, /metrics, /api/auth/*, /api/encryptboxes, /v1/sync/*',
-      }));
+  )..get(
+      '/',
+      (Request request) => jsonResponse({
+            'service': 'cotton-backend',
+            'status': 'ok',
+            'docs':
+                '/health, /ready, /metrics, /api/auth/*, /api/encryptboxes, /v1/sync/*',
+          }));
 
   registerHealthRoutes(router, db: db);
-  registerMetricsRoutes(router, metrics: metrics, metricsToken: config.metricsToken);
+  registerMetricsRoutes(router,
+      metrics: metrics, metricsToken: config.metricsToken);
   registerAuthRoutes(router, db);
 
   // Protected API (requires Bearer access token).
@@ -60,7 +64,8 @@ Future<void> main(List<String> args) async {
     try {
       var future = router.call(request);
       if (config.requestTimeoutSeconds > 0) {
-        future = future.timeout(Duration(seconds: config.requestTimeoutSeconds));
+        future =
+            future.timeout(Duration(seconds: config.requestTimeoutSeconds));
       }
       return await future;
     } on TimeoutException {
@@ -76,10 +81,24 @@ Future<void> main(List<String> args) async {
     } on FormatException catch (e) {
       return badRequest(e.message);
     } catch (e, stack) {
-      // Do not log request bodies/tokens/ciphertext; only the error + stack.
-      stderr.writeln('Unhandled error: $e');
-      stderr.writeln('$stack');
-      return jsonResponse({'error': 'Internal server error'}, statusCode: 500);
+      // Do not log request bodies/tokens/ciphertext; log type + stack only.
+      final requestId = request.context['cotton.requestId'];
+      if (config.logFormat == 'json') {
+        logger.error('unhandled_error', {
+          'request_id': requestId,
+          'method': request.method,
+          'path': '/${request.url.path}',
+          'error_type': e.runtimeType.toString(),
+        });
+        stderr.writeln('$stack');
+      } else {
+        stderr.writeln('Unhandled error: $e');
+        stderr.writeln('$stack');
+      }
+      return jsonResponse(
+        {'error': 'Internal server error', 'code': 'internal_error'},
+        statusCode: 500,
+      );
     }
   }
 
@@ -140,7 +159,8 @@ Future<void> main(List<String> args) async {
     InternetAddress.anyIPv4,
     config.port,
   );
-  server.autoCompress = false; // avoid leaking info via compression side-channels; small JSON anyway
+  server.autoCompress =
+      false; // avoid leaking info via compression side-channels; small JSON anyway
 
   stdout.writeln(
     'cotton-backend listening on http://${server.address.host}:${server.port} env=${config.appEnv}',

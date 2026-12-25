@@ -85,7 +85,9 @@ void registerSyncRoutes(Router router, AppDb db) {
         final cursorId = decoded['id'];
         if (cursorSince is String && cursorSince.trim().isNotEmpty) {
           since = DateTime.tryParse(cursorSince);
-          if (since == null) return badRequest('cursor.since must be an ISO-8601 timestamp');
+          if (since == null) {
+            return badRequest('cursor.since must be an ISO-8601 timestamp');
+          }
           since = since.toUtc();
         }
         if (cursorId is String && cursorId.trim().isNotEmpty) {
@@ -98,7 +100,9 @@ void registerSyncRoutes(Router router, AppDb db) {
 
     if (sinceParam != null && sinceParam.trim().isNotEmpty) {
       since = DateTime.tryParse(sinceParam);
-      if (since == null) return badRequest('since must be an ISO-8601 timestamp');
+      if (since == null) {
+        return badRequest('since must be an ISO-8601 timestamp');
+      }
       since = since.toUtc();
     }
     if (sinceIdParam != null && sinceIdParam.trim().isNotEmpty) {
@@ -108,6 +112,12 @@ void registerSyncRoutes(Router router, AppDb db) {
     // Guard: sinceId without since is ambiguous.
     if (since == null && sinceId != null) {
       return badRequest('sinceId requires since');
+    }
+    if (sinceId != null) {
+      if (sinceId.length > 128 ||
+          !RegExp(r'^[A-Za-z0-9._:-]+$').hasMatch(sinceId)) {
+        return badRequest('sinceId is invalid');
+      }
     }
 
     final limitParam = qp['limit'];
@@ -195,7 +205,8 @@ void registerSyncRoutes(Router router, AppDb db) {
       try {
         dto = EncryptBoxDto.fromJson({...item, 'userId': userId});
       } catch (e) {
-        errors.add({'index': i, 'id': item['id'], 'error': 'Invalid payload: $e'});
+        errors.add(
+            {'index': i, 'id': item['id'], 'error': 'Invalid payload: $e'});
         continue;
       }
 

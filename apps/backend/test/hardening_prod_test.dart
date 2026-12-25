@@ -1,4 +1,4 @@
-﻿import 'package:cotton_backend/src/config.dart';
+import 'package:cotton_backend/src/config.dart';
 import 'package:cotton_backend/src/metrics.dart';
 import 'package:cotton_backend/src/middleware/rate_limit.dart';
 import 'package:test/test.dart';
@@ -36,7 +36,8 @@ void main() {
 
     test('can be protected by METRICS_TOKEN', () async {
       final metrics = AppMetrics();
-      final app = TestApp.create(metrics: metrics, metricsToken: 'secret-metrics');
+      final app =
+          TestApp.create(metrics: metrics, metricsToken: 'secret-metrics');
       addTearDown(app.close);
 
       final noAuth = await app.requestJson('GET', '/metrics');
@@ -49,7 +50,9 @@ void main() {
       final ok = await app.requestJson('GET', '/metrics',
           headers: {'authorization': 'Bearer secret-metrics'});
       expect(ok['status'], 200);
-      expect(((ok['body'] as Map<String, dynamic>)['metrics'] as Map)['requests_total'],
+      expect(
+          ((ok['body'] as Map<String, dynamic>)['metrics']
+              as Map)['requests_total'],
           isA<int>());
     });
 
@@ -62,10 +65,12 @@ void main() {
         'username': 'met_user',
         'password': 'password123',
       });
-      final token = (reg['body'] as Map<String, dynamic>)['accessToken'] as String;
+      final token =
+          (reg['body'] as Map<String, dynamic>)['accessToken'] as String;
 
       Future<void> push(String id, String updatedAt, List<int> cipher) async {
-        final res = await app.requestJson('POST', '/api/sync/push', bearerToken: token, body: {
+        final res = await app
+            .requestJson('POST', '/api/sync/push', bearerToken: token, body: {
           'items': [
             {
               'id': id,
@@ -85,7 +90,8 @@ void main() {
       await push('c1', '2025-01-01T00:00:00.000Z', [9]);
 
       final m = await app.requestJson('GET', '/metrics');
-      final body = (m['body'] as Map<String, dynamic>)['metrics'] as Map<String, dynamic>;
+      final body = (m['body'] as Map<String, dynamic>)['metrics']
+          as Map<String, dynamic>;
       expect(body['named']['sync_push_conflicts'], greaterThanOrEqualTo(1));
       expect(body['named']['sync_push_accepted'], greaterThanOrEqualTo(1));
     });
@@ -104,9 +110,12 @@ void main() {
 
     test('rate limiter fails open when store throws (configurable)', () async {
       final limiter = RateLimiter(
-        defaultPolicy: const RateBucketPolicy(maxRequests: 100, window: Duration(minutes: 1)),
-        authPolicy: const RateBucketPolicy(maxRequests: 1, window: Duration(minutes: 1)),
-        dataPolicy: const RateBucketPolicy(maxRequests: 100, window: Duration(minutes: 1)),
+        defaultPolicy: const RateBucketPolicy(
+            maxRequests: 100, window: Duration(minutes: 1)),
+        authPolicy: const RateBucketPolicy(
+            maxRequests: 1, window: Duration(minutes: 1)),
+        dataPolicy: const RateBucketPolicy(
+            maxRequests: 100, window: Duration(minutes: 1)),
         store: _ThrowingStore(),
         failOpenOnStoreError: true,
       );
@@ -124,9 +133,12 @@ void main() {
 
     test('rate limiter fails closed when configured', () async {
       final limiter = RateLimiter(
-        defaultPolicy: const RateBucketPolicy(maxRequests: 100, window: Duration(minutes: 1)),
-        authPolicy: const RateBucketPolicy(maxRequests: 100, window: Duration(minutes: 1)),
-        dataPolicy: const RateBucketPolicy(maxRequests: 100, window: Duration(minutes: 1)),
+        defaultPolicy: const RateBucketPolicy(
+            maxRequests: 100, window: Duration(minutes: 1)),
+        authPolicy: const RateBucketPolicy(
+            maxRequests: 100, window: Duration(minutes: 1)),
+        dataPolicy: const RateBucketPolicy(
+            maxRequests: 100, window: Duration(minutes: 1)),
         store: _ThrowingStore(),
         failOpenOnStoreError: false,
       );
@@ -136,7 +148,8 @@ void main() {
       final res = await app.requestJson('POST', '/api/auth/login',
           body: {'username': 'nobody', 'password': 'wrongpass1'});
       expect(res['status'], 503);
-      expect((res['body'] as Map<String, dynamic>)['code'], 'rate_limiter_unavailable');
+      expect((res['body'] as Map<String, dynamic>)['code'],
+          'rate_limiter_unavailable');
     });
   });
 
@@ -175,9 +188,14 @@ void main() {
     });
 
     test('rejects invalid LOG_FORMAT / request timeout / redis url', () {
-      expect(() => AppConfig.fromEnv({'LOG_FORMAT': 'yaml'}), throwsA(isA<FormatException>()));
-      expect(() => AppConfig.fromEnv({'REQUEST_TIMEOUT_SECONDS': '-1'}), throwsA(isA<FormatException>()));
-      expect(() => AppConfig.fromEnv({'RATE_LIMIT_STORE': 'redis', 'REDIS_URL': 'http://nope'}), throwsA(isA<FormatException>()));
+      expect(() => AppConfig.fromEnv({'LOG_FORMAT': 'yaml'}),
+          throwsA(isA<FormatException>()));
+      expect(() => AppConfig.fromEnv({'REQUEST_TIMEOUT_SECONDS': '-1'}),
+          throwsA(isA<FormatException>()));
+      expect(
+          () => AppConfig.fromEnv(
+              {'RATE_LIMIT_STORE': 'redis', 'REDIS_URL': 'http://nope'}),
+          throwsA(isA<FormatException>()));
     });
   });
 }

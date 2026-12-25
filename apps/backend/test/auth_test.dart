@@ -1,4 +1,4 @@
-﻿import 'package:cotton_backend/src/auth.dart';
+import 'package:cotton_backend/src/auth.dart';
 import 'package:test/test.dart';
 
 import 'support/test_app.dart';
@@ -76,8 +76,7 @@ void main() {
       final sessions = await app.requestJson('GET', '/api/auth/sessions',
           bearerToken: body['accessToken'] as String);
       expect(sessions['status'], 200);
-      final items =
-          (sessions['body'] as Map<String, dynamic>)['items'] as List;
+      final items = (sessions['body'] as Map<String, dynamic>)['items'] as List;
       expect(items, hasLength(1));
       final s0 = items.first as Map<String, dynamic>;
       expect(s0['id'], session['id']);
@@ -156,12 +155,14 @@ void main() {
       expect(newRec.sessionId, sessionId);
     });
 
-    test('refresh replay of rotated token => 401 and revokes session (reuse detection)',
+    test(
+        'refresh replay of rotated token => 401 and revokes session (reuse detection)',
         () async {
       final reg = await register('dave', 'password123');
       final regBody = reg['body'] as Map<String, dynamic>;
       final refresh1 = regBody['refreshToken'] as String;
-      final sessionId = (regBody['session'] as Map<String, dynamic>)['id'] as String;
+      final sessionId =
+          (regBody['session'] as Map<String, dynamic>)['id'] as String;
 
       // Legitimate rotation.
       final first = await app.requestJson('POST', '/api/auth/refresh',
@@ -190,7 +191,8 @@ void main() {
       expect(refresh2Attempt['status'], 401);
 
       // DB confirms session revoked.
-      final session = app.db.findSessionById(sessionId, userId: regBody['user']['id'] as String);
+      final session = app.db
+          .findSessionById(sessionId, userId: regBody['user']['id'] as String);
       expect(session, isNotNull);
       expect(session!.isRevoked, isTrue);
     });
@@ -199,7 +201,8 @@ void main() {
       final reg = await register('erin', 'password123');
       final regBody = reg['body'] as Map<String, dynamic>;
       final userId = (regBody['user'] as Map<String, dynamic>)['id'] as String;
-      final sessionId = (regBody['session'] as Map<String, dynamic>)['id'] as String;
+      final sessionId =
+          (regBody['session'] as Map<String, dynamic>)['id'] as String;
 
       // Expired refresh token.
       final expiredHash = hashToken('expired-refresh-token');
@@ -257,7 +260,8 @@ void main() {
       expect(refreshRes['status'], 401);
     });
 
-    test('revoke-current invalidates current access and refresh tokens', () async {
+    test('revoke-current invalidates current access and refresh tokens',
+        () async {
       final reg = await register('gina', 'password123');
       final body = reg['body'] as Map<String, dynamic>;
       final access = body['accessToken'] as String;
@@ -307,11 +311,13 @@ void main() {
 
       // Both access tokens invalid.
       expect(
-        (await app.requestJson('GET', '/api/auth/sessions', bearerToken: access1))['status'],
+        (await app.requestJson('GET', '/api/auth/sessions',
+            bearerToken: access1))['status'],
         401,
       );
       expect(
-        (await app.requestJson('GET', '/api/auth/sessions', bearerToken: access2))['status'],
+        (await app.requestJson('GET', '/api/auth/sessions',
+            bearerToken: access2))['status'],
         401,
       );
 
@@ -328,7 +334,8 @@ void main() {
       );
     });
 
-    test('revoke-by-id enforces ownership and invalidates target session tokens',
+    test(
+        'revoke-by-id enforces ownership and invalidates target session tokens',
         () async {
       // User A has two sessions.
       final a1 = await register('alice_a', 'password123', deviceId: 'a1');
@@ -375,20 +382,20 @@ void main() {
 
       // a2 tokens invalidated.
       expect(
-        (await app.requestJson('GET', '/api/auth/sessions', bearerToken: a2Access))['status'],
+        (await app.requestJson('GET', '/api/auth/sessions',
+            bearerToken: a2Access))['status'],
         401,
       );
       expect(
         (await app.requestJson('POST', '/api/auth/refresh',
-            body: {
-              'refreshToken': a2Body['refreshToken']
-            }))['status'],
+            body: {'refreshToken': a2Body['refreshToken']}))['status'],
         401,
       );
 
       // a1 still works.
       expect(
-        (await app.requestJson('GET', '/api/auth/sessions', bearerToken: a1Access))['status'],
+        (await app.requestJson('GET', '/api/auth/sessions',
+            bearerToken: a1Access))['status'],
         200,
       );
       // a1 refresh still works? (not revoked) - sanity check by not consuming it; just confirm session active.

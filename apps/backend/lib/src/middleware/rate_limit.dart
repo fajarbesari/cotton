@@ -1,4 +1,4 @@
-﻿import 'package:shelf/shelf.dart';
+import 'package:shelf/shelf.dart';
 
 import '../http.dart';
 import 'rate_limit_store.dart';

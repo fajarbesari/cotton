@@ -105,6 +105,15 @@ void registerEncryptBoxRoutes(Router router, AppDb db) {
     final idErr = _validateId(dto.id);
     if (idErr != null) return badRequest(idErr);
 
+    // Ownership guard: prevent cross-user overwrite/takeover by ID.
+    final existingOwner = db.ownerUserIdForEncryptBox(dto.id!);
+    if (existingOwner != null && existingOwner != userId) {
+      return jsonResponse({
+        'error': 'Conflict',
+        'code': 'ownership_conflict',
+      }, statusCode: 409);
+    }
+
     final stored = _withServerTimestamps(dto);
     db.upsert(stored);
     return jsonResponse(stored.toJson(), statusCode: 201);
@@ -116,6 +125,8 @@ void registerEncryptBoxRoutes(Router router, AppDb db) {
     if (userId == null) {
       return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
     }
+    final idErr = _validateId(id);
+    if (idErr != null) return badRequest(idErr);
     final item = db.getById(id, userId: userId);
     if (item == null) {
       return jsonResponse({'error': 'Not found'}, statusCode: 404);
@@ -129,6 +140,8 @@ void registerEncryptBoxRoutes(Router router, AppDb db) {
     if (userId == null) {
       return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
     }
+    final idErr = _validateId(id);
+    if (idErr != null) return badRequest(idErr);
     final Map<String, dynamic> body;
     try {
       body = await readJsonBody(request) ?? <String, dynamic>{};
@@ -168,26 +181,21 @@ void registerEncryptBoxRoutes(Router router, AppDb db) {
     if (userId == null) {
       return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
     }
+    final idErr = _validateId(id);
+    if (idErr != null) return badRequest(idErr);
     final existing = db.getById(id, userId: userId);
     if (existing == null) {
       return jsonResponse({'error': 'Not found'}, statusCode: 404);
     }
     final now = DateTime.now().toUtc();
-    final deleted = EncryptBoxDto(
-      id: existing.id,
-      userId: existing.userId,
-      algorithm: existing.algorithm,
-      codecrypt: existing.codecrypt,
-      cipherText: existing.cipherText,
-      nonce: existing.nonce,
-      mac: existing.mac,
-      latestDecryptionAt: existing.latestDecryptionAt,
-      scheduleAt: existing.scheduleAt,
+    // Preserve all ciphertext/envelope fields; only mark tombstone + bump updatedAt.
+    final deleted = existing.copyWith(
+      userId: userId,
       deletedAt: now,
-      reminderEnabled: existing.reminderEnabled,
       updatedAt: now,
     );
     db.upsert(deleted);
-    return jsonResponse({'ok': true, 'id': id, 'deletedAt': now.toIso8601String()});
+    return jsonResponse(
+        {'ok': true, 'id': id, 'deletedAt': now.toIso8601String()});
   });
 }

@@ -85,17 +85,20 @@ void registerAuthRoutes(Router router, AppDb db) {
 
     final normalized = username.trim().toLowerCase();
     if (db.findUserByUsername(normalized) != null) {
-      return jsonResponse({'error': 'Username already exists'}, statusCode: 409);
+      return jsonResponse({'error': 'Username already exists'},
+          statusCode: 409);
     }
 
     final user = AuthUserRecord(
       id: randomHex(16),
       username: normalized,
-      salt: randomHex(16), // retained for legacy schema; Argon2 encodes its own salt
+      salt: randomHex(
+          16), // retained for legacy schema; Argon2 encodes its own salt
       passwordHash: hashPassword(password),
     );
     db.createUser(user);
-    return jsonResponse(issueTokens(user, deviceId: deviceId, deviceName: deviceName),
+    return jsonResponse(
+        issueTokens(user, deviceId: deviceId, deviceName: deviceName),
         statusCode: 201);
   });
 
@@ -217,10 +220,13 @@ void registerAuthRoutes(Router router, AppDb db) {
         sessionId = session.id;
         userId = session.userId;
       }
-      // Always delete/revoke the presented access token hash.
-      db.deleteSessionByTokenHash(hashToken(token));
+      // Revoke the presented session (marks access token rows revoked and revokes
+      // associated refresh tokens) to preserve an audit trail.
       if (sessionId != null && userId != null) {
         db.revokeSessionById(sessionId, userId: userId);
+      } else {
+        // Unknown/expired token: best-effort revoke by token hash row if present.
+        db.deleteSessionByTokenHash(hashToken(token));
       }
     }
     Map<String, dynamic> body = <String, dynamic>{};

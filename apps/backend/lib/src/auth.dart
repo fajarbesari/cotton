@@ -6,6 +6,7 @@ import 'package:hashlib/hashlib.dart';
 import 'package:shelf/shelf.dart';
 
 import 'db.dart';
+import 'http.dart';
 
 const userIdContextKey = 'cotton.userId';
 const usernameContextKey = 'cotton.username';
@@ -146,23 +147,23 @@ Middleware requireAuth(AppDb db) {
     return (Request request) async {
       final token = bearerToken(request);
       if (token == null) {
-        return Response.unauthorized(
-          jsonEncode({'error': 'Missing bearer token'}),
-          headers: {'content-type': 'application/json; charset=utf-8'},
+        return jsonResponse(
+          {'error': 'Missing bearer token', 'code': 'unauthorized'},
+          statusCode: 401,
         );
       }
       final session = db.sessionForTokenHash(hashToken(token));
       if (session == null) {
-        return Response.unauthorized(
-          jsonEncode({'error': 'Invalid or expired session'}),
-          headers: {'content-type': 'application/json; charset=utf-8'},
+        return jsonResponse(
+          {'error': 'Invalid or expired session', 'code': 'unauthorized'},
+          statusCode: 401,
         );
       }
       final user = db.findUserById(session.userId);
       if (user == null) {
-        return Response.unauthorized(
-          jsonEncode({'error': 'Invalid session'}),
-          headers: {'content-type': 'application/json; charset=utf-8'},
+        return jsonResponse(
+          {'error': 'Invalid session', 'code': 'unauthorized'},
+          statusCode: 401,
         );
       }
       final authed = request.change(context: {

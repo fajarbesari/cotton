@@ -102,7 +102,7 @@ dart run bin/server.dart
 Use the scripts (stop server / quiesce writes first for safest restore):
 
 ```powershell
-# Backup (uses sqlite3 .backup when available)
+# Backup (uses sqlite3 .backup when available; falls back to file copy with warning)
 powershell -ExecutionPolicy Bypass -File scripts/backup_db.ps1 -DbPath cotton_backend.db -OutDir backups
 
 # Restore (STOP server first)
@@ -113,6 +113,17 @@ Manual sqlite3 command (consistent snapshot):
 ```bash
 sqlite3 cotton_backend.db ".backup 'backups/cotton_backend_backup.db'"
 ```
+
+Notes: prefer `sqlite3 .backup` for WAL-safe snapshots. The restore script removes `-wal`/`-shm` sidecars after copy. For production, store backups off-host and run periodic restore drills (external ops).
+
+## Local Redis (optional, for rate-limit store testing)
+For multi-instance-style rate limit behavior, the code supports a Redis-backed fixed-window store. A local Redis helper compose is provided (dev/testing only):
+
+```bash
+docker compose -f docker-compose.redis.yml up -d
+```
+
+Then set `RATE_LIMIT_STORE=redis` and `REDIS_URL=redis://127.0.0.1:6379/0`. Managed Redis/HA/TLS/auth is an external infra concern.
 
 ## Migration / startup notes
 - Schema migrations are **additive** at startup (new tables/columns/indexes; legacy `updated_at` normalization).

@@ -1,4 +1,4 @@
-﻿import 'package:shelf/shelf.dart';
+import 'package:shelf/shelf.dart';
 
 import '../metrics.dart';
 import 'request_id.dart';

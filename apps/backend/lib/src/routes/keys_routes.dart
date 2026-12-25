@@ -1,4 +1,4 @@
-﻿import 'package:shelf/shelf.dart';
+import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import '../auth.dart';
@@ -84,7 +84,8 @@ void registerKeyRoutes(Router router, AppDb db) {
     final kdfSalt = _asNonEmptyString(body, 'kdf_salt', maxLen: 256);
     final wrapAlg = _asNonEmptyString(body, 'wrap_alg', maxLen: 64);
     final amkNonce = _asNonEmptyString(body, 'amk_nonce', maxLen: 256);
-    final amkCipherText = _asNonEmptyString(body, 'amk_cipher_text', maxLen: 8192);
+    final amkCipherText =
+        _asNonEmptyString(body, 'amk_cipher_text', maxLen: 8192);
     final amkMac = _asNonEmptyString(body, 'amk_mac', maxLen: 256);
 
     final versionRaw = body['version'];
@@ -143,7 +144,9 @@ void registerKeyRoutes(Router router, AppDb db) {
     final previousVersionRaw = body['previous_version'];
     int? previousVersion;
     if (previousVersionRaw != null) {
-      if (previousVersionRaw is! int || previousVersionRaw < 1 || previousVersionRaw > 1000) {
+      if (previousVersionRaw is! int ||
+          previousVersionRaw < 1 ||
+          previousVersionRaw > 1000) {
         return badRequest('previous_version must be an integer (1..1000)');
       }
       previousVersion = previousVersionRaw;
@@ -169,8 +172,10 @@ void registerKeyRoutes(Router router, AppDb db) {
       if (version == existing.version) {
         // Password-change rewrap (or idempotent metadata update): same version,
         // new wrapped AMK/KDF params. Do not allow changing rotation history.
-        if (previousVersion != null && previousVersion != existing.previousVersion) {
-          return badRequest('previous_version cannot be changed for same-version rewrap');
+        if (previousVersion != null &&
+            previousVersion != existing.previousVersion) {
+          return badRequest(
+              'previous_version cannot be changed for same-version rewrap');
         }
         previousVersion = existing.previousVersion;
         rotatedAt = existing.rotatedAt;
@@ -182,14 +187,16 @@ void registerKeyRoutes(Router router, AppDb db) {
         }
         previousVersion ??= existing.version;
         if (previousVersion != existing.version) {
-          return badRequest('previous_version must equal current version on rotation');
+          return badRequest(
+              'previous_version must equal current version on rotation');
         }
         rotatedAt ??= DateTime.now().toUtc();
       }
     } else {
       // Initial create: no previous version.
       if (previousVersion != null) {
-        return badRequest('previous_version is only valid when rotating an existing bundle');
+        return badRequest(
+            'previous_version is only valid when rotating an existing bundle');
       }
       // rotated_at on first create is meaningless; ignore if absent, reject nonsense? allow null.
       if (rotatedAt != null && version == 1) {

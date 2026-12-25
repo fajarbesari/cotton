@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:cotton_backend/src/auth.dart';
 import 'package:cotton_backend/src/db.dart';
@@ -52,7 +52,8 @@ class TestApp {
 
     registerHealthRoutes(router, db: db);
     if (metrics != null) {
-      registerMetricsRoutes(router, metrics: metrics, metricsToken: metricsToken);
+      registerMetricsRoutes(router,
+          metrics: metrics, metricsToken: metricsToken);
     }
     registerAuthRoutes(router, db);
 
@@ -65,10 +66,10 @@ class TestApp {
     registerSyncRoutes(protected, db);
     registerKeyRoutes(protected, db);
 
-    router.mount(
-        '/api/', Pipeline().addMiddleware(requireAuth(db)).addHandler(protected.call));
-    router.mount(
-        '/v1/', Pipeline().addMiddleware(requireAuth(db)).addHandler(protected.call));
+    router.mount('/api/',
+        Pipeline().addMiddleware(requireAuth(db)).addHandler(protected.call));
+    router.mount('/v1/',
+        Pipeline().addMiddleware(requireAuth(db)).addHandler(protected.call));
 
     Future<Response> rootHandler(Request request) async {
       try {
@@ -82,7 +83,8 @@ class TestApp {
 
     var pipeline = const Pipeline();
     if (maxBodyBytes != null) {
-      pipeline = pipeline.addMiddleware(bodyLimitMiddleware(maxBytes: maxBodyBytes));
+      pipeline =
+          pipeline.addMiddleware(bodyLimitMiddleware(maxBytes: maxBodyBytes));
     }
     if (metrics != null) {
       pipeline = pipeline.addMiddleware(metricsMiddleware(metrics));

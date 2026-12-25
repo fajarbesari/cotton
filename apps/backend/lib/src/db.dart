@@ -105,7 +105,8 @@ class UserKeyBundleRecord {
         'amk_mac': amkMac,
         'created_at': createdAt.toUtc().toIso8601String(),
         'updated_at': updatedAt.toUtc().toIso8601String(),
-        if (rotatedAt != null) 'rotated_at': rotatedAt!.toUtc().toIso8601String(),
+        if (rotatedAt != null)
+          'rotated_at': rotatedAt!.toUtc().toIso8601String(),
         if (previousVersion != null) 'previous_version': previousVersion,
       };
 }
@@ -157,8 +158,7 @@ class AppDb {
     }
     db.execute(
         'CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);');
-    db.execute(
-        'CREATE INDEX IF NOT EXISTS idx_sessions_id ON sessions(id);');
+    db.execute('CREATE INDEX IF NOT EXISTS idx_sessions_id ON sessions(id);');
 
     db.execute('''
       CREATE TABLE IF NOT EXISTS refresh_tokens (
@@ -364,7 +364,32 @@ class AppDb {
     final rows = db.select(
         'SELECT * FROM sessions WHERE user_id = ? ORDER BY created_at DESC',
         [userId]);
-    return rows.map(_rowToSession).toList();
+    final byId = <String, SessionRecord>{};
+    for (final row in rows) {
+      final s = _rowToSession(row);
+      final existing = byId[s.id];
+      if (existing == null) {
+        byId[s.id] = s;
+        continue;
+      }
+      // Keep the most relevant record for a logical session id:
+      // prefer active over revoked/expired, then most recently seen/created.
+      final existingScore = (existing.isActive ? 1 : 0);
+      final newScore = (s.isActive ? 1 : 0);
+      final existingSeen = existing.lastSeenAt ?? existing.createdAt;
+      final newSeen = s.lastSeenAt ?? s.createdAt;
+      if (newScore > existingScore ||
+          (newScore == existingScore && newSeen.isAfter(existingSeen))) {
+        byId[s.id] = s;
+      }
+    }
+    final list = byId.values.toList();
+    list.sort((a, b) {
+      final as = a.lastSeenAt ?? a.createdAt;
+      final bs = b.lastSeenAt ?? b.createdAt;
+      return bs.compareTo(as);
+    });
+    return list;
   }
 
   void deleteSessionByTokenHash(String tokenHash) {
@@ -445,7 +470,8 @@ class AppDb {
       userId: row['user_id'] as String,
       sessionId: row['session_id'] as String?,
       deviceId: row['device_id'] as String?,
-      expiresAt: dt(row['expires_at']) ?? DateTime.fromMillisecondsSinceEpoch(0),
+      expiresAt:
+          dt(row['expires_at']) ?? DateTime.fromMillisecondsSinceEpoch(0),
       revokedAt: dt(row['revoked_at']),
       replacedBy: row['replaced_by'] as String?,
     );
@@ -465,7 +491,8 @@ class AppDb {
         [DateTime.now().toUtc().toIso8601String(), replacedBy, tokenHash]);
   }
 
-  void revokeRefreshTokensForSession(String sessionId, {required String userId}) {
+  void revokeRefreshTokensForSession(String sessionId,
+      {required String userId}) {
     db.execute(
         'UPDATE refresh_tokens SET revoked_at = ? WHERE session_id = ? AND user_id = ? AND revoked_at IS NULL',
         [DateTime.now().toUtc().toIso8601String(), sessionId, userId]);
@@ -493,6 +520,18 @@ class AppDb {
     );
     if (rows.isEmpty) return null;
     return _rowToDto(rows.first);
+  }
+
+  /// Returns the owning userId for an encryptbox id, or null if not found.
+  /// Used for ownership guards (must not leak record contents cross-user).
+  String? ownerUserIdForEncryptBox(String id) {
+    final rows = db.select(
+      'SELECT user_id FROM encryptboxes WHERE id = ? LIMIT 1',
+      [id],
+    );
+    if (rows.isEmpty) return null;
+    final v = rows.first['user_id'];
+    return v is String ? v : null;
   }
 
   /// LWW upsert by updatedAt. Returns the stored record and whether it was accepted.
@@ -554,7 +593,8 @@ class AppDb {
   }
 
   void upsert(EncryptBoxDto dto) {
-    _upsertRow(dto.copyWith(updatedAt: dto.updatedAt ?? DateTime.now().toUtc()));
+    _upsertRow(
+        dto.copyWith(updatedAt: dto.updatedAt ?? DateTime.now().toUtc()));
   }
 
   void _upsertRow(EncryptBoxDto dto) {
@@ -660,9 +700,9 @@ class AppDb {
     try {
       db.select('SELECT 1 AS ok');
       final rows = db.select(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('users','sessions','refresh_tokens','encryptboxes')",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('users','sessions','refresh_tokens','encryptboxes','user_key_bundles')",
       );
-      return rows.length == 4;
+      return rows.length == 5;
     } catch (_) {
       return false;
     }
@@ -803,7 +843,8 @@ class AppDb {
     final existing = getKeyBundle(userId);
     final createdAt = existing?.createdAt ?? now;
     final effectiveRotatedAt = rotatedAt ?? existing?.rotatedAt;
-    final effectivePreviousVersion = previousVersion ?? existing?.previousVersion;
+    final effectivePreviousVersion =
+        previousVersion ?? existing?.previousVersion;
     db.execute('''
       INSERT INTO user_key_bundles
         (user_id, version, kdf_name, kdf_salt, kdf_params_json, wrap_alg, amk_nonce, amk_cipher_text, amk_mac, created_at, updated_at, rotated_at, previous_version)

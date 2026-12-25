@@ -1,4 +1,4 @@
-﻿import 'package:cotton_backend/src/middleware/rate_limit.dart';
+import 'package:cotton_backend/src/middleware/rate_limit.dart';
 import 'package:test/test.dart';
 
 import 'support/test_app.dart';
@@ -55,19 +55,21 @@ void main() {
       );
 
       expect(res['status'], 413);
-      expect((res['body'] as Map<String, dynamic>)['code'], 'payload_too_large');
+      expect(
+          (res['body'] as Map<String, dynamic>)['code'], 'payload_too_large');
     });
   });
 
   group('Rate limiter', () {
-    test('trustProxy=false ignores XFF (all requests share direct bucket)', () async {
+    test('trustProxy=false ignores XFF (all requests share direct bucket)',
+        () async {
       final limiter = RateLimiter(
-        defaultPolicy:
-            const RateBucketPolicy(maxRequests: 100, window: Duration(minutes: 1)),
-        authPolicy:
-            const RateBucketPolicy(maxRequests: 2, window: Duration(minutes: 1)),
-        dataPolicy:
-            const RateBucketPolicy(maxRequests: 100, window: Duration(minutes: 1)),
+        defaultPolicy: const RateBucketPolicy(
+            maxRequests: 100, window: Duration(minutes: 1)),
+        authPolicy: const RateBucketPolicy(
+            maxRequests: 2, window: Duration(minutes: 1)),
+        dataPolicy: const RateBucketPolicy(
+            maxRequests: 100, window: Duration(minutes: 1)),
         trustProxy: false,
       );
       final app = TestApp.create(rateLimiter: limiter);
@@ -111,12 +113,12 @@ void main() {
 
     test('trustProxy=true uses XFF for per-client keying', () async {
       final limiter = RateLimiter(
-        defaultPolicy:
-            const RateBucketPolicy(maxRequests: 100, window: Duration(minutes: 1)),
-        authPolicy:
-            const RateBucketPolicy(maxRequests: 2, window: Duration(minutes: 1)),
-        dataPolicy:
-            const RateBucketPolicy(maxRequests: 100, window: Duration(minutes: 1)),
+        defaultPolicy: const RateBucketPolicy(
+            maxRequests: 100, window: Duration(minutes: 1)),
+        authPolicy: const RateBucketPolicy(
+            maxRequests: 2, window: Duration(minutes: 1)),
+        dataPolicy: const RateBucketPolicy(
+            maxRequests: 100, window: Duration(minutes: 1)),
         trustProxy: true,
       );
       final app = TestApp.create(rateLimiter: limiter);
@@ -143,14 +145,15 @@ void main() {
       expect(await loginFrom('2.2.2.2'), 429);
     });
 
-    test('separate auth vs data limits (auth exhaustion does not block data)', () async {
+    test('separate auth vs data limits (auth exhaustion does not block data)',
+        () async {
       final limiter = RateLimiter(
-        defaultPolicy:
-            const RateBucketPolicy(maxRequests: 100, window: Duration(minutes: 1)),
-        authPolicy:
-            const RateBucketPolicy(maxRequests: 1, window: Duration(minutes: 1)),
-        dataPolicy:
-            const RateBucketPolicy(maxRequests: 5, window: Duration(minutes: 1)),
+        defaultPolicy: const RateBucketPolicy(
+            maxRequests: 100, window: Duration(minutes: 1)),
+        authPolicy: const RateBucketPolicy(
+            maxRequests: 1, window: Duration(minutes: 1)),
+        dataPolicy: const RateBucketPolicy(
+            maxRequests: 5, window: Duration(minutes: 1)),
         trustProxy: false,
       );
       final app = TestApp.create(rateLimiter: limiter);
@@ -174,22 +177,24 @@ void main() {
       // Without auth token it will be 401 from requireAuth, but NOT 429 from limiter.
       final data = await app.requestJson('GET', '/api/sync/pull');
       expect(data['status'], 401);
-      expect((data['body'] as Map<String, dynamic>)['error'], isNot('Too many requests'));
+      expect((data['body'] as Map<String, dynamic>)['error'],
+          isNot('Too many requests'));
 
       // Also confirm /v1/sync path is classified as data bucket.
       final dataV1 = await app.requestJson('GET', '/v1/sync/pull');
       expect(dataV1['status'], 401);
-      expect((dataV1['body'] as Map<String, dynamic>)['error'], isNot('Too many requests'));
+      expect((dataV1['body'] as Map<String, dynamic>)['error'],
+          isNot('Too many requests'));
     });
 
     test('trustProxy=false ignores X-Real-IP spoofing for keying', () async {
       final limiter = RateLimiter(
-        defaultPolicy:
-            const RateBucketPolicy(maxRequests: 100, window: Duration(minutes: 1)),
-        authPolicy:
-            const RateBucketPolicy(maxRequests: 1, window: Duration(minutes: 1)),
-        dataPolicy:
-            const RateBucketPolicy(maxRequests: 100, window: Duration(minutes: 1)),
+        defaultPolicy: const RateBucketPolicy(
+            maxRequests: 100, window: Duration(minutes: 1)),
+        authPolicy: const RateBucketPolicy(
+            maxRequests: 1, window: Duration(minutes: 1)),
+        dataPolicy: const RateBucketPolicy(
+            maxRequests: 100, window: Duration(minutes: 1)),
         trustProxy: false,
       );
       final app = TestApp.create(rateLimiter: limiter);

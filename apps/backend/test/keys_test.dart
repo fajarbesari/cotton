@@ -43,7 +43,8 @@ void main() {
         };
 
     test('GET returns 404 when no bundle exists', () async {
-      final res = await app.requestJson('GET', '/api/keys/bundle', bearerToken: tokenA);
+      final res =
+          await app.requestJson('GET', '/api/keys/bundle', bearerToken: tokenA);
       expect(res['status'], 404);
     });
 
@@ -63,12 +64,20 @@ void main() {
       expect(putBody['created_at'], isA<String>());
       expect(putBody['updated_at'], isA<String>());
       for (final forbidden in const [
-        'amk', 'amk_raw', 'masterKey', 'dek', 'secretKey', 'password', 'plaintext', 'key'
+        'amk',
+        'amk_raw',
+        'masterKey',
+        'dek',
+        'secretKey',
+        'password',
+        'plaintext',
+        'key'
       ]) {
         expect(putBody.containsKey(forbidden), isFalse, reason: forbidden);
       }
 
-      final get = await app.requestJson('GET', '/api/keys/bundle', bearerToken: tokenA);
+      final get =
+          await app.requestJson('GET', '/api/keys/bundle', bearerToken: tokenA);
       expect(get['status'], 200);
       final getBody = get['body'] as Map<String, dynamic>;
       expect(getBody['amk_cipher_text'], 'Y2lwaGVyLWJhc2U2NA==');
@@ -79,22 +88,26 @@ void main() {
       await app.requestJson('PUT', '/api/keys/bundle',
           bearerToken: tokenA, body: validBundle());
 
-      final getB = await app.requestJson('GET', '/api/keys/bundle', bearerToken: tokenB);
+      final getB =
+          await app.requestJson('GET', '/api/keys/bundle', bearerToken: tokenB);
       expect(getB['status'], 404);
 
       // B can create their own
-      final putB = await app.requestJson('PUT', '/api/keys/bundle',
-          bearerToken: tokenB,
-          body: {
-            ...validBundle(),
-            'amk_cipher_text': 'Qi1jaXBoZXI=',
-          });
+      final putB = await app
+          .requestJson('PUT', '/api/keys/bundle', bearerToken: tokenB, body: {
+        ...validBundle(),
+        'amk_cipher_text': 'Qi1jaXBoZXI=',
+      });
       expect(putB['status'], 200);
 
-      final getA = await app.requestJson('GET', '/api/keys/bundle', bearerToken: tokenA);
-      expect((getA['body'] as Map<String, dynamic>)['amk_cipher_text'], 'Y2lwaGVyLWJhc2U2NA==');
-      final getB2 = await app.requestJson('GET', '/api/keys/bundle', bearerToken: tokenB);
-      expect((getB2['body'] as Map<String, dynamic>)['amk_cipher_text'], 'Qi1jaXBoZXI=');
+      final getA =
+          await app.requestJson('GET', '/api/keys/bundle', bearerToken: tokenA);
+      expect((getA['body'] as Map<String, dynamic>)['amk_cipher_text'],
+          'Y2lwaGVyLWJhc2U2NA==');
+      final getB2 =
+          await app.requestJson('GET', '/api/keys/bundle', bearerToken: tokenB);
+      expect((getB2['body'] as Map<String, dynamic>)['amk_cipher_text'],
+          'Qi1jaXBoZXI=');
     });
 
     test('rejects forbidden raw key/secret fields', () async {
@@ -117,20 +130,19 @@ void main() {
         final res = await app.requestJson('PUT', '/api/keys/bundle',
             bearerToken: tokenA, body: body);
         expect(res['status'], 400, reason: field);
-        expect((res['body'] as Map<String, dynamic>)['error'], contains('Forbidden'),
+        expect((res['body'] as Map<String, dynamic>)['error'],
+            contains('Forbidden'),
             reason: field);
       }
     });
 
     test('rejects missing/invalid fields and unsupported algorithms', () async {
       final missing = await app.requestJson('PUT', '/api/keys/bundle',
-          bearerToken: tokenA,
-          body: {'version': 1, 'kdf_name': 'argon2id'});
+          bearerToken: tokenA, body: {'version': 1, 'kdf_name': 'argon2id'});
       expect(missing['status'], 400);
 
       final badKdf = await app.requestJson('PUT', '/api/keys/bundle',
-          bearerToken: tokenA,
-          body: {...validBundle(), 'kdf_name': 'md5'});
+          bearerToken: tokenA, body: {...validBundle(), 'kdf_name': 'md5'});
       expect(badKdf['status'], 400);
 
       final badWrap = await app.requestJson('PUT', '/api/keys/bundle',
@@ -142,7 +154,8 @@ void main() {
     test('requires auth', () async {
       final res = await app.requestJson('GET', '/api/keys/bundle');
       expect(res['status'], 401);
-      final put = await app.requestJson('PUT', '/api/keys/bundle', body: validBundle());
+      final put =
+          await app.requestJson('PUT', '/api/keys/bundle', body: validBundle());
       expect(put['status'], 401);
     });
   });
@@ -162,8 +175,10 @@ void main() {
 
     tearDown(() => app.close());
 
-    test('sync push/pull carries envelope fields and rejects raw key', () async {
-      final push = await app.requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
+    test('sync push/pull carries envelope fields and rejects raw key',
+        () async {
+      final push = await app
+          .requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
         'items': [
           {
             'id': 'e1',
@@ -191,12 +206,15 @@ void main() {
       expect(accepted['dekWrapMac'], 'bWFj');
       expect(accepted.containsKey('secretKey'), isFalse);
 
-      final pull = await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenA);
-      final items = ((pull['body'] as Map<String, dynamic>)['items'] as List).cast<Map<String, dynamic>>();
+      final pull =
+          await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenA);
+      final items = ((pull['body'] as Map<String, dynamic>)['items'] as List)
+          .cast<Map<String, dynamic>>();
       expect(items.single['dekWrapCipherText'], 'Y2lwaGVy');
 
       // Raw key rejected
-      final bad = await app.requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
+      final bad = await app
+          .requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
         'items': [
           {
             'id': 'e2',

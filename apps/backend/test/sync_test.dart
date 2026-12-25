@@ -1,4 +1,4 @@
-﻿import 'package:test/test.dart';
+import 'package:test/test.dart';
 
 import 'support/test_app.dart';
 
@@ -85,7 +85,8 @@ void main() {
       expect(accepted['mac'], [7, 8, 9]);
       expect(accepted['reminderEnabled'], isTrue);
       expect(accepted['updatedAt'], '2026-01-01T00:00:00.000Z');
-      expect(accepted['userId'], isA<String>()); // ownership stamped server-side
+      expect(
+          accepted['userId'], isA<String>()); // ownership stamped server-side
       expect(accepted.containsKey('secretKey'), isFalse);
       expect(accepted.containsKey('plaintext'), isFalse);
     });
@@ -103,7 +104,8 @@ void main() {
       };
 
       for (final entry in forbiddenCases.entries) {
-        final payload = box(id: 'bad-${entry.key}', updatedAt: '2026-01-01T00:00:00.000Z');
+        final payload =
+            box(id: 'bad-${entry.key}', updatedAt: '2026-01-01T00:00:00.000Z');
         payload[entry.key] = entry.value;
 
         final res = await app.requestJson(
@@ -133,7 +135,8 @@ void main() {
       }
     });
 
-    test('LWW: newer accepted, older/equal timestamp returns conflict with server record',
+    test(
+        'LWW: newer accepted, older/equal timestamp returns conflict with server record',
         () async {
       // Initial version.
       final first = await app.requestJson(
@@ -142,7 +145,10 @@ void main() {
         bearerToken: tokenA,
         body: {
           'items': [
-            box(id: 'lww1', cipherText: [1], updatedAt: '2026-01-01T00:00:00.000Z'),
+            box(
+                id: 'lww1',
+                cipherText: [1],
+                updatedAt: '2026-01-01T00:00:00.000Z'),
           ],
         },
       );
@@ -155,14 +161,18 @@ void main() {
         bearerToken: tokenA,
         body: {
           'items': [
-            box(id: 'lww1', cipherText: [2], updatedAt: '2026-01-01T00:00:01.000Z'),
+            box(
+                id: 'lww1',
+                cipherText: [2],
+                updatedAt: '2026-01-01T00:00:01.000Z'),
           ],
         },
       );
       final newerBody = newer['body'] as Map<String, dynamic>;
       expect(newerBody['ok'], isTrue);
       expect((newerBody['accepted'] as List), hasLength(1));
-      final accepted = (newerBody['accepted'] as List).first as Map<String, dynamic>;
+      final accepted =
+          (newerBody['accepted'] as List).first as Map<String, dynamic>;
       expect(accepted['cipherText'], [2]);
       expect(accepted['updatedAt'], '2026-01-01T00:00:01.000Z');
 
@@ -173,7 +183,10 @@ void main() {
         bearerToken: tokenA,
         body: {
           'items': [
-            box(id: 'lww1', cipherText: [9], updatedAt: '2026-01-01T00:00:00.500Z'),
+            box(
+                id: 'lww1',
+                cipherText: [9],
+                updatedAt: '2026-01-01T00:00:00.500Z'),
           ],
         },
       );
@@ -181,7 +194,8 @@ void main() {
       expect(olderBody['ok'], isTrue); // no hard errors, but conflict reported
       expect((olderBody['accepted'] as List), isEmpty);
       expect((olderBody['conflicts'] as List), hasLength(1));
-      final conflict = (olderBody['conflicts'] as List).first as Map<String, dynamic>;
+      final conflict =
+          (olderBody['conflicts'] as List).first as Map<String, dynamic>;
       expect(conflict['id'], 'lww1');
       expect(conflict['reason'], 'conflict_lww_or_ownership');
       final server = conflict['server'] as Map<String, dynamic>;
@@ -195,16 +209,18 @@ void main() {
         bearerToken: tokenA,
         body: {
           'items': [
-            box(id: 'lww1', cipherText: [8], updatedAt: '2026-01-01T00:00:01.000Z'),
+            box(
+                id: 'lww1',
+                cipherText: [8],
+                updatedAt: '2026-01-01T00:00:01.000Z'),
           ],
         },
       );
       final equalBody = equal['body'] as Map<String, dynamic>;
       expect((equalBody['accepted'] as List), isEmpty);
       expect((equalBody['conflicts'] as List), hasLength(1));
-      final eqServer =
-          ((equalBody['conflicts'] as List).first as Map<String, dynamic>)['server']
-              as Map<String, dynamic>;
+      final eqServer = ((equalBody['conflicts'] as List).first
+          as Map<String, dynamic>)['server'] as Map<String, dynamic>;
       expect(eqServer['cipherText'], [2]);
     });
 
@@ -216,7 +232,10 @@ void main() {
         bearerToken: tokenA,
         body: {
           'items': [
-            box(id: 'owned1', cipherText: [10], updatedAt: '2026-01-01T00:00:00.000Z'),
+            box(
+                id: 'owned1',
+                cipherText: [10],
+                updatedAt: '2026-01-01T00:00:00.000Z'),
           ],
         },
       );
@@ -229,50 +248,60 @@ void main() {
         bearerToken: tokenB,
         body: {
           'items': [
-            box(id: 'owned1', cipherText: [99], updatedAt: '2026-01-02T00:00:00.000Z'),
+            box(
+                id: 'owned1',
+                cipherText: [99],
+                updatedAt: '2026-01-02T00:00:00.000Z'),
           ],
         },
       );
       final bBody = bPush['body'] as Map<String, dynamic>;
       expect((bBody['accepted'] as List), isEmpty);
       expect((bBody['conflicts'] as List), hasLength(1));
-      final conflict = (bBody['conflicts'] as List).first as Map<String, dynamic>;
+      final conflict =
+          (bBody['conflicts'] as List).first as Map<String, dynamic>;
       expect(conflict['reason'], 'conflict_lww_or_ownership');
       // Server returns the original record (A's) as conflict payload.
       final server = conflict['server'] as Map<String, dynamic>;
       expect(server['cipherText'], [10]);
 
       // User B cannot read A's record.
-      final bPull = await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenB);
+      final bPull =
+          await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenB);
       expect(bPull['status'], 200);
       final bPullBody = bPull['body'] as Map<String, dynamic>;
       expect((bPullBody['items'] as List), isEmpty);
 
       // User A still sees original.
-      final aPull = await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenA);
+      final aPull =
+          await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenA);
       final aItems = ((aPull['body'] as Map<String, dynamic>)['items'] as List);
       expect(aItems, hasLength(1));
       expect((aItems.first as Map<String, dynamic>)['cipherText'], [10]);
     });
 
-    test('pull returns only caller records and respects since (current behavior)',
+    test(
+        'pull returns only caller records and respects since (current behavior)',
         () async {
       // A has two records at different times.
-      await app.requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
+      await app
+          .requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
         'items': [
           box(id: 'a1', cipherText: [1], updatedAt: '2026-01-01T00:00:00.000Z'),
           box(id: 'a2', cipherText: [2], updatedAt: '2026-01-02T00:00:00.000Z'),
         ],
       });
       // B has one record.
-      await app.requestJson('POST', '/api/sync/push', bearerToken: tokenB, body: {
+      await app
+          .requestJson('POST', '/api/sync/push', bearerToken: tokenB, body: {
         'items': [
           box(id: 'b1', cipherText: [3], updatedAt: '2026-01-01T12:00:00.000Z'),
         ],
       });
 
       // Pull without since returns only caller's records.
-      final aAll = await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenA);
+      final aAll =
+          await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenA);
       final aBody = aAll['body'] as Map<String, dynamic>;
       final aItems = (aBody['items'] as List).cast<Map<String, dynamic>>();
       expect(aItems.map((e) => e['id']).toList(), ['a1', 'a2']);
@@ -280,7 +309,8 @@ void main() {
       expect(aBody['hasMore'], isFalse);
       expect(aBody['limit'], 100);
 
-      final bAll = await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenB);
+      final bAll =
+          await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenB);
       final bItems = ((bAll['body'] as Map<String, dynamic>)['items'] as List)
           .cast<Map<String, dynamic>>();
       expect(bItems.map((e) => e['id']).toList(), ['b1']);
@@ -318,7 +348,8 @@ void main() {
 
     test('tombstone (deletedAt) syncs via LWW', () async {
       // Create live record.
-      await app.requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
+      await app
+          .requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
         'items': [
           box(id: 't1', cipherText: [1], updatedAt: '2026-01-01T00:00:00.000Z'),
         ],
@@ -343,12 +374,14 @@ void main() {
       final tombBody = tombstone['body'] as Map<String, dynamic>;
       expect(tombBody['ok'], isTrue);
       expect((tombBody['accepted'] as List), hasLength(1));
-      final accepted = (tombBody['accepted'] as List).first as Map<String, dynamic>;
+      final accepted =
+          (tombBody['accepted'] as List).first as Map<String, dynamic>;
       expect(accepted['deletedAt'], '2026-01-02T00:00:00.000Z');
       expect(accepted['updatedAt'], '2026-01-02T00:00:00.000Z');
 
       // Pull returns tombstone (current behavior: pull returns changed records incl. deleted).
-      final pull = await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenA);
+      final pull =
+          await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenA);
       final items = ((pull['body'] as Map<String, dynamic>)['items'] as List)
           .cast<Map<String, dynamic>>();
       expect(items, hasLength(1));
@@ -362,23 +395,28 @@ void main() {
         bearerToken: tokenA,
         body: {
           'items': [
-            box(id: 't1', cipherText: [2], updatedAt: '2026-01-01T12:00:00.000Z'),
+            box(
+                id: 't1',
+                cipherText: [2],
+                updatedAt: '2026-01-01T12:00:00.000Z'),
           ],
         },
       );
       final staleBody = stale['body'] as Map<String, dynamic>;
       expect((staleBody['accepted'] as List), isEmpty);
       expect((staleBody['conflicts'] as List), hasLength(1));
-      final server =
-          ((staleBody['conflicts'] as List).first as Map<String, dynamic>)['server']
-              as Map<String, dynamic>;
+      final server = ((staleBody['conflicts'] as List).first
+          as Map<String, dynamic>)['server'] as Map<String, dynamic>;
       expect(server['deletedAt'], '2026-01-02T00:00:00.000Z');
       expect(server['cipherText'], [1]);
     });
 
-    test('pull pages deterministically when updatedAt is identical (composite cursor)', () async {
+    test(
+        'pull pages deterministically when updatedAt is identical (composite cursor)',
+        () async {
       const ts = '2026-01-01T00:00:00.000Z';
-      await app.requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
+      await app
+          .requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
         'items': [
           box(id: 'a', cipherText: [1], updatedAt: ts),
           box(id: 'b', cipherText: [2], updatedAt: ts),
@@ -401,7 +439,8 @@ void main() {
         final qp = params.entries
             .map((e) => '${e.key}=${Uri.encodeQueryComponent(e.value)}')
             .join('&');
-        final res = await app.requestJson('GET', '/api/sync/pull?$qp', bearerToken: tokenA);
+        final res = await app.requestJson('GET', '/api/sync/pull?$qp',
+            bearerToken: tokenA);
         expect(res['status'], 200);
         final body = res['body'] as Map<String, dynamic>;
         final items = (body['items'] as List).cast<Map<String, dynamic>>();
@@ -428,7 +467,8 @@ void main() {
     });
 
     test('legacy since-only pull still works (backward compatible)', () async {
-      await app.requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
+      await app
+          .requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
         'items': [
           box(id: 'l1', cipherText: [1], updatedAt: '2026-01-01T00:00:00.000Z'),
           box(id: 'l2', cipherText: [2], updatedAt: '2026-01-02T00:00:00.000Z'),
@@ -450,8 +490,10 @@ void main() {
       expect(body['hasMore'], isFalse);
     });
 
-    test('composite cursor resumes with explicit sinceId and opaque cursor', () async {
-      await app.requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
+    test('composite cursor resumes with explicit sinceId and opaque cursor',
+        () async {
+      await app
+          .requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
         'items': [
           box(id: 'a', cipherText: [1], updatedAt: '2026-01-01T00:00:00.000Z'),
           box(id: 'b', cipherText: [2], updatedAt: '2026-01-01T00:00:00.000Z'),
@@ -489,7 +531,8 @@ void main() {
         bearerToken: tokenA,
       );
       final secondBody = secondPage['body'] as Map<String, dynamic>;
-      final secondItems = (secondBody['items'] as List).cast<Map<String, dynamic>>();
+      final secondItems =
+          (secondBody['items'] as List).cast<Map<String, dynamic>>();
       expect(secondItems.map((e) => e['id']).toList(), ['b', 'c']);
 
       // sinceId without since is rejected.
