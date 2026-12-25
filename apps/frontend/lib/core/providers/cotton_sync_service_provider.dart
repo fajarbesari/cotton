@@ -3,5 +3,7 @@ import 'package:cotton/core/services/cotton_sync_service.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 final cottonSyncServiceProvider = Provider<CottonSyncService>((ref) {
-  return CottonSyncService(ref.watch(cottonApiClientProvider));
+  final service = CottonSyncService(ref.watch(cottonApiClientProvider));
+  ref.onDispose(service.dispose);
+  return service;
 });

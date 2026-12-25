@@ -81,9 +81,11 @@ class cottonRepository {
         secretKey: modifiedKey,
       );
 
+      final map = updatedEncryptBox.toDbMap();
+      map['updatedAt'] = DateTime.now().toUtc().toIso8601String();
       final result = await _sqfliteService.update(
         databaseTableName: SqfliteService.databasecottonTableName,
-        updatedValue: updatedEncryptBox.toDbMap(),
+        updatedValue: map,
       );
 
       return EncryptBoxDbX.fromDbMap(result);
@@ -120,9 +122,11 @@ class cottonRepository {
         reminderEnabled: scheduleAt == null ? false : reminderEnabled,
       );
 
+      final map = encryptBox.toDbMap();
+      map['updatedAt'] = DateTime.now().toUtc().toIso8601String();
       final result = await _sqfliteService.insert(
         SqfliteService.databasecottonTableName,
-        encryptBox.toDbMap(),
+        map,
       );
       return EncryptBoxDbX.fromDbMap(result);
     } catch (e) {

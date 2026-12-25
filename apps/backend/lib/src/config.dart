@@ -26,14 +26,18 @@ Map<String, String> loadDotEnv([String path = '.env']) {
 class AppConfig {
   final int port;
   final String corsOrigin;
-  final String? databaseUrl;
-  final String? jwtSecret;
+  final String dbPath;
+  final int rateLimitMaxRequests;
+  final int rateLimitWindowSeconds;
+  final String? databaseUrl; // reserved for future non-sqlite backends
 
   const AppConfig({
     required this.port,
     required this.corsOrigin,
+    required this.dbPath,
+    required this.rateLimitMaxRequests,
+    required this.rateLimitWindowSeconds,
     required this.databaseUrl,
-    required this.jwtSecret,
   });
 
   factory AppConfig.fromEnv(Map<String, String> dotEnv) {
@@ -47,15 +51,47 @@ class AppConfig {
 
     final portRaw = read('PORT', '3000');
     final port = int.tryParse(portRaw);
-    if (port == null || port <= 0) {
+    if (port == null || port <= 0 || port > 65535) {
       throw FormatException('Invalid PORT: $portRaw');
+    }
+
+    final corsOrigin = read('CORS_ORIGIN', '*').trim();
+    if (corsOrigin.isEmpty) {
+      throw const FormatException('CORS_ORIGIN must not be empty');
+    }
+
+    final dbPath = read('DB_PATH', 'cotton_backend.db').trim();
+    if (dbPath.isEmpty) {
+      throw const FormatException('DB_PATH must not be empty');
+    }
+
+    final rlMaxRaw = read('RATE_LIMIT_MAX', '120');
+    final rlMax = int.tryParse(rlMaxRaw);
+    if (rlMax == null || rlMax <= 0) {
+      throw FormatException('Invalid RATE_LIMIT_MAX: $rlMaxRaw');
+    }
+    final rlWinRaw = read('RATE_LIMIT_WINDOW_SECONDS', '60');
+    final rlWin = int.tryParse(rlWinRaw);
+    if (rlWin == null || rlWin <= 0) {
+      throw FormatException('Invalid RATE_LIMIT_WINDOW_SECONDS: $rlWinRaw');
+    }
+
+    final databaseUrl = readOptional('DATABASE_URL');
+    if (databaseUrl != null &&
+        !databaseUrl.startsWith('sqlite:') &&
+        !databaseUrl.startsWith('postgres:') &&
+        !databaseUrl.startsWith('postgresql:')) {
+      // Keep permissive but catch obvious misconfig.
+      stderr.writeln('WARN: DATABASE_URL scheme not recognized; using DB_PATH/sqlite.');
     }
 
     return AppConfig(
       port: port,
-      corsOrigin: read('CORS_ORIGIN', '*'),
-      databaseUrl: readOptional('DATABASE_URL'),
-      jwtSecret: readOptional('JWT_SECRET'),
+      corsOrigin: corsOrigin,
+      dbPath: dbPath,
+      rateLimitMaxRequests: rlMax,
+      rateLimitWindowSeconds: rlWin,
+      databaseUrl: databaseUrl,
     );
   }
 }

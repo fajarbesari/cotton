@@ -1,73 +1,85 @@
-# cotton-backend (Dart scaffold)
+# cotton-backend (Dart)
 
-Minimal Dart backend scaffold for the Cotton monorepo (`apps/backend`).
+Ciphertext-only backend for the Cotton monorepo (`apps/backend`).
 
 ## Status
-Initial scaffold (not production-ready). `GET /health` works; auth and encryptbox endpoints are structured placeholders that return `501 Not Implemented` (with basic request validation).
+Local-first sync scaffold with production-oriented hardening basics. Still single-node (SQLite) and not a full production deployment.
 
 ## Security: ciphertext-only (E2E encryption constraint)
-Cotton stores encrypted notes ("encrypt boxes"). The backend is **ciphertext-only** and must **not** receive or store:
+The backend is **ciphertext-only** and must **not** receive or store:
 
 - plaintext note bodies
 - PINs
 - raw decryption secret keys
 
-The client encrypts/decrypts locally. The server stores/syncs only **encrypted payload + metadata** (e.g. `cipherText`, `nonce`, `mac`, `algorithm`, timestamps/flags).
+The client encrypts/decrypts locally. The server stores/syncs only **encrypted payload + metadata** (`cipherText`, `nonce`, `mac`, `algorithm`, timestamps/flags).
 
-`secretKey` is intentionally **not** part of the sync DTO. The current mobile app stores a `secretKey` locally in its DB row; a sync-safe key design must be decided before any production sync implementation (do not upload raw local secret keys).
-
-The scaffold rejects requests that include forbidden fields such as `secretKey`, `plaintext`/`plainText`, `note`, or `pin` on encryptbox payloads.
+`secretKey` is intentionally **not** part of any sync DTO. The backend rejects requests containing forbidden fields such as `secretKey`/`secret_key`, `plaintext`/`plainText`, `note`, `message`, `pin`, or `key`.
 
 ## Stack
 - Dart (console server)
-- [`shelf`](https://pub.dev/packages/shelf) + [`shelf_router`](https://pub.dev/packages/shelf_router)
+- `shelf` + `shelf_router`
+- SQLite (`sqlite3` package, WAL mode)
+
+## Auth & session model
+- Password KDF: **Argon2id** (PHC-encoded, versioned/self-describing params).
+- Legacy login verification is supported for migration from older `pbkdf2-sha256$...` and legacy `sha256(salt:password)` hashes; on successful legacy login the password hash is rehashed to Argon2id.
+- Access token: random bearer token, stored server-side as SHA-256 hash, short TTL (15 min).
+- Refresh token: random token, stored as SHA-256 hash, long TTL (30 days), **rotated on every refresh** (old token revoked with `replaced_by` link).
+- Refresh reuse detection: replay of a revoked+replaced refresh token revokes the session.
+- Per-device session records: `sessionId`, optional `deviceId`/`deviceName`, last-seen, revoked state.
+- Logout revokes the current session and associated refresh token(s).
+- Revocation endpoints:
+  - `POST /api/auth/sessions/revoke-current` (auth)
+  - `POST /api/auth/sessions/revoke-all` (auth)
+  - `POST /api/auth/sessions/<id>/revoke` (auth)
+  - `GET /api/auth/sessions` (auth, device/session list)
+
+## Sync model
+- Delta pull: `GET /v1/sync/pull?since=<iso8601>&limit=`
+- Delta push: `POST /v1/sync/push` with `{ "items": [ ... ] }`
+- Also available under `/api/sync/*`.
+- Conflict resolution: **last-write-wins (LWW)** by `updatedAt` (server authoritative on tie/ownership). Server rejects stale/older writes as conflicts and returns the current server record.
+- Tombstones (`deletedAt`) are synced.
+- Pagination: `limit` (max 500) + `nextSince`/`hasMore`.
+- ID strategy: client-provided string IDs (UUID recommended) for sync-friendly stable identity; legacy non-UUID string IDs are accepted for compatibility.
 
 ## Endpoints
-- `GET /health` — health check (200)
-- `POST /api/auth/register` — placeholder (501)
-- `POST /api/auth/login` — placeholder (501)
-- `POST /api/auth/logout` — placeholder (501)
-- `GET /api/encryptboxes` — placeholder list (200, empty)
-- `POST /api/encryptboxes` — placeholder create (validates ciphertext-only DTO, 501)
-- `PUT /api/encryptboxes/:id` — placeholder update (501)
-- `DELETE /api/encryptboxes/:id` — placeholder delete (501)
+- `GET /health`
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `POST /api/auth/refresh`
+- `POST /api/auth/logout`
+- `GET /api/auth/sessions` (auth)
+- `POST /api/auth/sessions/revoke-current` (auth)
+- `POST /api/auth/sessions/revoke-all` (auth)
+- `POST /api/auth/sessions/<id>/revoke` (auth)
+- `GET /api/encryptboxes` (auth)
+- `POST /api/encryptboxes` (auth)
+- `GET /api/encryptboxes/:id` (auth)
+- `PUT /api/encryptboxes/:id` (auth)
+- `DELETE /api/encryptboxes/:id` (auth, soft delete)
+- `GET /v1/sync/pull?since=&limit=` (auth)
+- `POST /v1/sync/push` (auth)
 
 ## Configuration
-Environment variables (process env takes precedence):
+Environment variables (process env takes precedence, `.env` local fallback):
 
-- `PORT` (default: `3000`)
-- `CORS_ORIGIN` (default: `*`)
-- `DATABASE_URL` (optional, reserved)
-- `JWT_SECRET` (optional, reserved)
-
-For local dev, copy `.env.example` to `.env`:
-
-```bash
-cp .env.example .env
-```
-
-The server loads `.env` (simple `KEY=VALUE` parser) as a local fallback; real process environment variables override it.
+- `PORT` (default `3000`)
+- `CORS_ORIGIN` (default `*`; set explicit origin in production)
+- `DB_PATH` (default `cotton_backend.db`)
+- `RATE_LIMIT_MAX` (default `120`)
+- `RATE_LIMIT_WINDOW_SECONDS` (default `60`)
+- `DATABASE_URL` (reserved)
 
 ## Run
-From `apps/backend`:
-
 ```bash
 dart pub get
 dart run bin/server.dart
 ```
 
-The server listens on `http://0.0.0.0:3000` by default.
-
-Quick check:
-
-```bash
-curl http://localhost:3000/health
-```
-
-## Next implementation steps
-1. Choose DB (e.g. Postgres) and add migrations/schema for users + encryptboxes.
-2. Implement auth (password hashing, sessions/JWT) with secure defaults; keep note decryption secrets out of auth flows.
-3. Add auth middleware and per-user ownership checks.
-4. Implement encryptbox CRUD/sync with conflict strategy (ciphertext + metadata only).
-5. Align with mobile app encryption/sync model (key handling decision required before syncing secrets).
-6. Add integration tests for route validation and the ciphertext-only contract.
+## Backup / migration notes
+- SQLite DB is a single file (`DB_PATH`); for backup, stop writes or use SQLite backup API / `.backup` while server is quiesced.
+- Schema migrations are lightweight and additive at startup (new columns/indexes, null `updated_at` normalization).
+- Password hash format is versioned (PHC string for Argon2id); legacy hashes remain verifiable and are upgraded on successful login.
+- For production, move to managed Postgres, external secret/config management, structured audit logging, distributed rate limiting, and TLS/reverse-proxy deployment.

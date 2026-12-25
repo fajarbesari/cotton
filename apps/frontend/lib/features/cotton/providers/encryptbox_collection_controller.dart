@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
 import 'package:cotton/features/authentication/providers/current_user_controller.dart';
 import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
 import 'package:cotton/features/cotton/providers/recycle_encryptbox_controller.dart';
@@ -51,5 +52,6 @@ class EncryptBoxCollectionController extends _$EncryptBoxCollectionController {
       ..invalidate(recycleEncryptBoxControllerProvider)
       ..invalidate(dashboardControllerProvider)
       ..invalidateSelf();
+    ref.read(cottonSyncServiceProvider).scheduleSync();
   }
 }

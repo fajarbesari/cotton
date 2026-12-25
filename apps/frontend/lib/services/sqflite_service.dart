@@ -5,7 +5,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart' show databaseFactoryFfiWeb;
 
 class SqfliteService {
-  static const int databaseVersion = 3;
+  static const int databaseVersion = 4;
   static const String databasecottonTableName = 'encryptbox';
   static const String databaseUserTableName = 'user';
 
@@ -86,6 +86,22 @@ class SqfliteService {
         // Column may already exist on partially-migrated/dev DBs.
       }
     }
+
+    // v3 -> v4: sync metadata (ciphertext-only delta sync). Never stores secrets.
+    if (oldVersion < 4) {
+      try {
+        await db.execute(
+          "ALTER TABLE $databasecottonTableName ADD COLUMN updatedAt TEXT",
+        );
+      } catch (_) {
+        // Column may already exist on partially-migrated/dev DBs.
+      }
+      try {
+        await db.execute(
+          "UPDATE $databasecottonTableName SET updatedAt = COALESCE(updatedAt, deletedAt, latestDecryptionAt, scheduleAt, datetime('now'))",
+        );
+      } catch (_) {}
+    }
   }
 
   Future<void> _createSchema(Database db, {bool safe = false}) async {
@@ -94,7 +110,7 @@ class SqfliteService {
       '$prefix $databaseUserTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, login TEXT NOT NULL, firstname TEXT, lastname TEXT , pin TEXT)',
     );
     await db.execute(
-      "$prefix $databasecottonTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, algorithm TEXT NOT NULL, userId INTEGER NOT NULL, codecrypt INTEGER NOT NULL, cipherText TEXT NOT NULL, nonce TEXT NOT NULL, mac TEXT NOT NULL, secretKey TEXT NOT NULL, latestDecryptionAt TEXT, scheduleAt TEXT, deletedAt TEXT, reminderEnabled INTEGER NOT NULL DEFAULT 1, FOREIGN KEY(userId) REFERENCES user(id))",
+      "$prefix $databasecottonTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, algorithm TEXT NOT NULL, userId INTEGER NOT NULL, codecrypt INTEGER NOT NULL, cipherText TEXT NOT NULL, nonce TEXT NOT NULL, mac TEXT NOT NULL, secretKey TEXT NOT NULL, latestDecryptionAt TEXT, scheduleAt TEXT, deletedAt TEXT, reminderEnabled INTEGER NOT NULL DEFAULT 1, updatedAt TEXT, FOREIGN KEY(userId) REFERENCES user(id))",
     );
   }
 

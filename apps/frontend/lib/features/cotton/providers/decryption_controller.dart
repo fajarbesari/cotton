@@ -1,4 +1,5 @@
 ﻿import 'dart:async';
+import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
 import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
 import 'package:cotton/features/cotton/providers/current_nearest_encryptbox_controller.dart';
 import 'package:cotton/features/cotton/providers/encryptbox_collection_controller.dart';
@@ -67,9 +68,17 @@ class DecryptionController extends _$DecryptionController {
     );
     final decrypted = await _decryption.decryptById(latestDecryption.id!);
 
-    // Scheduled notes are hard-erased once decrypted (and also at expiry).
+    // Scheduled notes are erased once decrypted (tombstone synced, then removed locally).
     if (latestDecryption.scheduleAt != null && latestDecryption.id != null) {
       await ref.read(osNotificationServiceProvider).cancelForEncryptBoxId(latestDecryption.id!);
+      // Soft-delete first so sync can push tombstone, then hard-delete locally.
+      await _decryption.updatedLatestDecryption(
+        latestDecryption.id!,
+        latestDecryption.copyWith(deletedAt: DateTime.now().toUtc()),
+      );
+      try {
+        await ref.read(cottonSyncServiceProvider).syncNowAuto();
+      } catch (_) {}
       await _decryption.destroyById(latestDecryption.id!);
     }
 
@@ -85,6 +94,7 @@ class DecryptionController extends _$DecryptionController {
       ..invalidate(dashboardControllerProvider)
       ..invalidate(encryptBoxCollectionControllerProvider)
       ..invalidate(currentNearestEncryptBoxControllerProvider);
+    ref.read(cottonSyncServiceProvider).scheduleSync();
   }
 
   Future<void> updatedCompleted(bool completed) async {
@@ -105,6 +115,7 @@ class DecryptionController extends _$DecryptionController {
       decryptedCotton: updatedcotton,
       encryptBox: updatedEncryptBox,
     );
+    ref.read(cottonSyncServiceProvider).scheduleSync();
   }
 }
 

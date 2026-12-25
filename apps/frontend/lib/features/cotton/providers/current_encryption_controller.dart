@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
 import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
 import 'package:cotton/features/cotton/providers/encryptbox_collection_controller.dart';
 import 'package:cotton/features/cotton/providers/current_nearest_encryptbox_controller.dart';
@@ -79,6 +80,7 @@ class CurrentEncryptionController extends _$CurrentEncryptionController {
         ..invalidate(dashboardControllerProvider)
         ..invalidate(encryptBoxCollectionControllerProvider)
         ..invalidate(currentNearestEncryptBoxControllerProvider);
+      ref.read(cottonSyncServiceProvider).scheduleSync();
       return encryption;
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);

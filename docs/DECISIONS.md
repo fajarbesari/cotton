@@ -1,13 +1,13 @@
 # Cotton - keputusan implementasi (awal)
 
 ## Status
-Dokumen kerja untuk TODO 1-3. Keputusan keamanan/sync di bawah harus dikonfirmasi sebelum production.
+Dokumen kerja untuk TODO 1-3. Keputusan security-critical di bawah sudah diputuskan untuk implementasi backend scaffold saat ini (masih perlu review sebelum production deployment).
 
 ## TODO 1 (UI/UX + cotton_ui)
 - Sumber desain komponen: `apps/frontend/packages/cotton_ui`.
 - Tema app: `CottonTheme` (cotton_ui) sebagai default.
 - Lokalisasi: ARB/gen-l10n sebagai sumber utama (`lib/l10n`). `assets/lang/app_en.json` masih disinkronkan untuk kompatibilitas; dipensiunkan bertahap.
-- Dashboard: redesign "Secure vault at a glance" diterapkan (cotton_ui cards/alerts/badges/empty state, copy lokalized EN/FR).
+- Dashboard: redesign "Secure vault at a glance" diterapkan (cotton_ui cards/alerts/badges/empty state, copy localized EN/FR).
 
 ## TODO 2 (Logo)
 - Sumber logo: `assets/logo.jpg` (root) -> `apps/frontend/assets/images/logo.png`.
@@ -19,31 +19,50 @@ Dokumen kerja untuk TODO 1-3. Keputusan keamanan/sync di bawah harus dikonfirmas
 - Backend **ciphertext-only**: hanya simpan metadata + payload terenkripsi (`cipherText`, `nonce`, `mac`, `algorithm`, jadwal, status).
 - Backend **tidak boleh** menerima/menyimpan: plaintext note, PIN, raw secret key dekripsi.
 - Client melakukan enkripsi/dekripsi lokal.
+- `secretKey` lokal **tidak boleh** disync/dikirim mentah ke backend.
 
-### Keputusan yang perlu ditetapkan
-- **Auth (production)**: migrasi final ke Argon2id (disarankan) untuk password; tambah refresh-token/rotation policy dan revocation device-level.
-- **Kunci E2E**: `secretKey` lokal saat ini tidak boleh disync mentah. Pilihan: turunkan key dari master secret/PIN dengan KDF + salt per-user/per-note; atau model device key dengan envelope encryption.
-- **Sync**: conflict resolution (last-write-wins + version/updatedAt), endpoint pull/push delta, pagination, dan strategi ID (UUID client) karena local DB saat ini integer ID.
-- **Storage/deploy**: migrasi/backup policy, environment config produksi.
+### Keputusan yang ditetapkan (implemented in backend scaffold)
+- **Auth password KDF (final): Argon2id** (`hashlib`, pure Dart) dengan parameter versioned/self-describing (PHC string): Argon2id v=19, m=19456 KiB, t=2, p=1, hashLen=32, random 16-byte salt.
+  - Kompatibilitas migrasi: verifikasi legacy `pbkdf2-sha256$...` dan legacy `sha256(salt:password)` tetap didukung saat login; hash di-*rehash* ke Argon2id setelah login sukses.
+- **Session/token model:** access token Bearer random (hash SHA-256 disimpan di DB, TTL 15 menit) + refresh token random (hash SHA-256, TTL 30 hari).
+  - **Refresh rotation policy:** rotate on refresh (refresh token baru diterbitkan, token lama di-revoke dengan `replaced_by`).
+  - **Reuse detection:** replay refresh token yang sudah revoked+replaced => revoke session terkait (safety measure).
+  - **Per-device/session management:** session record (`sessionId`, optional `deviceId`/`deviceName`, created/last_seen/expires/revoked). Refresh token terikat ke session.
+  - **Logout:** revoke current session + refresh token terkait.
+  - **Revocation endpoints:** `POST /api/auth/sessions/revoke-current`, `POST /api/auth/sessions/revoke-all`, `POST /api/auth/sessions/<id>/revoke`, `GET /api/auth/sessions`.
+- **Sync (delta):** `GET /v1/sync/pull?since=<iso>&limit=` dan `POST /v1/sync/push` (juga alias `/api/sync/*`).
+  - Pagination: `limit` (max 500), response `nextSince` + `hasMore`.
+  - Conflict resolution: **LWW (last-write-wins)** berdasarkan `updatedAt`; tie/older => conflict, server record authoritative. Tombstone (`deletedAt`) ikut tersync.
+  - Ownership per-user enforced; server menolak overwrite lintas user.
+  - `updatedAt` future-skew di-clamp (max +5 menit) untuk mitigasi abuse clock skew.
+- **ID strategy sync:** client-provided **string ID (UUID direkomendasikan)** sebagai identitas canonical sync untuk encryptbox; backend menerima string ID non-UUID legacy untuk kompatibilitas/migrasi. SQLite schema tetap TEXT PK (UUID-friendly).
+- **Hardening scaffold (implemented):** in-memory rate limit (per IP + route bucket), CORS origin configurable via env, DB path configurable, env validation, safe logging default (tidak log body/ciphertext/secrets), startup schema migration additive.
 
 ### Implementasi saat ini (progress)
-- `apps/backend` (Dart, shelf) + SQLite (`AppDb`).
-- Auth DB-persisted: register/login/logout, session token random disimpan sebagai hash di SQLite, token punya expiry (default 7 hari).
-- Password hashing ditingkatkan ke PBKDF2-HMAC-SHA256 (pure Dart, scaffold upgrade) + verifikasi kompatibel dengan hash sha256 lama.
-- Middleware auth Bearer token untuk endpoint encryptbox; ownership per-user enforced (user hanya bisa akses box miliknya).
-- Encryptbox CRUD SQLite (ciphertext-only) + validasi penolakan field terlarang (`plaintext/note/pin/secretKey`) + field `updatedAt` untuk dasar sync.
-- Frontend: `CottonApiClient` (ciphertext-only, menolak field terlarang) + provider + `CottonSyncService` scaffold (local-first, belum auto-wired; butuh keputusan ID mapping/conflict).
-- Belum: Argon2id final, refresh-token rotation, delta sync/version conflict penuh, integrasi sync otomatis ke flow lokal.
+- `apps/backend` (Dart, shelf) + SQLite (`AppDb`, WAL).
+- Auth DB-persisted: register/login/logout/refresh + session records + revocation endpoints.
+- Password hashing: **Argon2id final** + legacy pbkdf2-sha256/sha256 verification & rehash-on-login.
+- Middleware auth Bearer token untuk endpoint protect; ownership per-user enforced.
+- Encryptbox CRUD ciphertext-only + delta sync pull/push + pagination + LWW conflict handling.
+- Validasi penolakan field terlarang (`plaintext/note/pin/secretKey/key/message`, dll).
+- Frontend: `CottonApiClient` selaras dengan kontrak backend auth/sync (Bearer access token + refresh rotation, session revocation, `/v1/sync/pull` + `/v1/sync/push`, guard field terlarang) + `CottonSyncService` local-first (delta pull/push, cursor `since`, LWW conflict apply, debounce/best-effort, trigger login/session-restore + mutasi lokal, manual "Sync now" di Profile).
+- Sync ID mapping (frontend): local SQLite tetap int PK; remote sync ID = UUIDv5 deterministik dari local ID (`cotton.encryptbox.local.<id>`) + dukung legacy `local-<id>`. Mapping stabil, tidak mengirim `secretKey`.
+- DB lokal frontend: migrasi additive v4 menambah `encryptbox.updatedAt` untuk LWW/cursor delta; data lama di-backfill best-effort.
 
-## Backend - ditunda (catatan)
-Status: **DITUNDA** (fokus ke frontend/local-first dulu). Jangan lanjutkan backend produksi sampai ada keputusan/slot kerja.
+## Backend - catatan lanjutan
+Status: **scaffold ditingkatkan** (keputusan postponed utama sudah diimplementasikan). Belum production-ready.
 
-Yang sudah ada (cukup untuk scaffold/dev): auth DB+token expiry+refresh rotation dasar, ownership per-user, encryptbox CRUD ciphertext-only, `updatedAt`, validasi field terlarang.
+Sudah diimplementasikan:
+- Migrasi password KDF final ke Argon2id (format hash versioned/PHC) + legacy verify/rehash.
+- Refresh token rotation policy + device/session management + revocation endpoint.
+- Delta sync endpoint (`pull/push` by `updatedAt`), pagination, conflict resolution (LWW).
+- Strategi ID sync: client-provided UUID/string ID (TEXT PK) diterima; kompatibel dengan ID string legacy.
+- Hardening dasar: rate limit in-memory, CORS/config env, logging aman, catatan backup/migrasi.
+- Integrasi client sync otomatis awal (frontend): auto trigger saat session restore/login lokal dan setelah mutasi encryptbox lokal (create/update/delete/restore) + manual sync; offline/error tidak memblokir UI.
 
-Yang ditunda:
-- Migrasi password KDF final ke Argon2id (format hash sudah versioned).
-- Refresh token rotation policy lanjutan + device/session management + revocation endpoint.
-- Delta sync endpoint (`pull/push` by `updatedAt`/version), pagination, conflict resolution (last-write-wins/versioning).
-- Strategi ID sync final (UUID client) dan migrasi mapping local-int-id.
-- Hardening produksi: rate limit, CORS/config env, logging/audit aman, backup/migrasi DB, deployment.
-- Integrasi client sync otomatis ke flow lokal (tetap local-first, ciphertext-only, tanpa sync `secretKey`).
+Masih ditunda / perlu sebelum production:
+- Hard-delete lintas device: destroy lokal permanen belum menerbitkan tombstone lintas device secara sempurna (butuh delete-log/tombstone queue lokal). Soft-delete/restore sudah tersync.
+- Desain E2E key lintas device: `secretKey` lokal tidak boleh disync mentah. Pilihan: turunkan key dari master secret/PIN dengan KDF + salt per-user/per-note; atau device key dengan envelope encryption. Karena itu, record remote yang tidak punya material key lokal tidak dibuat sebagai row decryptable.
+- Rate limit terdistribusi / reverse-proxy-aware yang lebih kuat, audit log terstruktur, metrics/tracing.
+- Deploy produksi: TLS/secret manager, backup terjadwal teruji, migrasi ke Postgres bila perlu, monitoring/alerting.
+- Review parameter Argon2id terhadap kapasitas server produksi (kalibrasi cost factor).

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
 import 'package:cotton/features/authentication/providers/current_user_controller.dart';
 import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
 import 'package:cotton/features/cotton/providers/encryptbox_collection_controller.dart';
@@ -40,9 +41,15 @@ class RecycleEncryptBoxController extends _$RecycleEncryptBoxController {
       ..invalidate(dashboardControllerProvider)
       ..invalidate(currentNearestEncryptBoxControllerProvider)
       ..invalidateSelf();
+    ref.read(cottonSyncServiceProvider).scheduleSync();
   }
 
   Future<void> destroyById(int id) async {
+    // Hard delete removes local row; remote tombstone cannot be derived after delete.
+    // Best-effort: sync pending changes before local destroy (soft-deletes should be used normally).
+    try {
+      await ref.read(cottonSyncServiceProvider).syncNowAuto();
+    } catch (_) {}
     final deletedId = await _collection.destroyById(id);
 
     state = state.where((e) => e.id != deletedId).toList();

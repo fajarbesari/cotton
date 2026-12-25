@@ -23,15 +23,48 @@ bool _hasForbiddenKeys(Map<String, dynamic> body) {
   return body.keys.any(forbidden.contains);
 }
 
+String? _validateId(String? id) {
+  if (id == null || id.trim().isEmpty) return 'id is required';
+  if (id.length > 128) return 'id is too long';
+  // Allow UUIDs and legacy int-as-string ids; disallow path-breaking chars.
+  final ok = RegExp(r'^[A-Za-z0-9._:-]+$').hasMatch(id);
+  if (!ok) return 'id contains invalid characters';
+  return null;
+}
+
+EncryptBoxDto _withServerTimestamps(EncryptBoxDto dto, {DateTime? updatedAt}) {
+  return dto.copyWith(updatedAt: (updatedAt ?? DateTime.now()).toUtc());
+}
+
 void registerEncryptBoxRoutes(Router router, AppDb db) {
-  // GET /api/encryptboxes
+  // GET /api/encryptboxes?limit=&offset=
   router.get('/encryptboxes', (Request request) async {
     final userId = currentUserId(request);
     if (userId == null) {
       return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
     }
+    final limitParam = request.url.queryParameters['limit'];
+    final offsetParam = request.url.queryParameters['offset'];
+    final limit = limitParam == null ? 200 : int.tryParse(limitParam);
+    final offset = offsetParam == null ? 0 : int.tryParse(offsetParam);
+    if (limit == null || limit <= 0 || limit > 500) {
+      return badRequest('limit must be 1..500');
+    }
+    if (offset == null || offset < 0) {
+      return badRequest('offset must be >= 0');
+    }
     final items = db.listActive(userId: userId);
-    return jsonResponse({'items': items.map((e) => e.toJson()).toList()});
+    final page = items.skip(offset).take(limit).toList();
+    return jsonResponse({
+      'items': page.map((e) => e.toJson()).toList(),
+      'pagination': {
+        'limit': limit,
+        'offset': offset,
+        'returned': page.length,
+        'hasMore': offset + page.length < items.length,
+        'totalActive': items.length,
+      }
+    });
   });
 
   // POST /api/encryptboxes
@@ -60,11 +93,12 @@ void registerEncryptBoxRoutes(Router router, AppDb db) {
       return badRequest('Invalid encryptbox payload: $e');
     }
 
-    if (dto.id == null || dto.id!.isEmpty) return badRequest('id is required');
-    if (dto.algorithm.isEmpty) return badRequest('algorithm is required');
+    final idErr = _validateId(dto.id);
+    if (idErr != null) return badRequest(idErr);
 
-    db.upsert(dto);
-    return jsonResponse(dto.toJson(), statusCode: 201);
+    final stored = _withServerTimestamps(dto);
+    db.upsert(stored);
+    return jsonResponse(stored.toJson(), statusCode: 201);
   });
 
   // GET /api/encryptboxes/<id>
@@ -74,7 +108,9 @@ void registerEncryptBoxRoutes(Router router, AppDb db) {
       return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
     }
     final item = db.getById(id, userId: userId);
-    if (item == null) return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    if (item == null) {
+      return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    }
     return jsonResponse(item.toJson());
   });
 
@@ -98,11 +134,18 @@ void registerEncryptBoxRoutes(Router router, AppDb db) {
     }
 
     final existing = db.getById(id, userId: userId);
-    if (existing == null) return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    if (existing == null) {
+      return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    }
 
     try {
-      final merged = <String, dynamic>{...existing.toJson(), ...body, 'id': id, 'userId': userId};
-      final updated = EncryptBoxDto.fromJson(merged);
+      final merged = <String, dynamic>{
+        ...existing.toJson(),
+        ...body,
+        'id': id,
+        'userId': userId,
+      };
+      final updated = _withServerTimestamps(EncryptBoxDto.fromJson(merged));
       db.upsert(updated);
       return jsonResponse(updated.toJson());
     } catch (e) {
@@ -117,7 +160,10 @@ void registerEncryptBoxRoutes(Router router, AppDb db) {
       return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
     }
     final existing = db.getById(id, userId: userId);
-    if (existing == null) return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    if (existing == null) {
+      return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    }
+    final now = DateTime.now().toUtc();
     final deleted = EncryptBoxDto(
       id: existing.id,
       userId: existing.userId,
@@ -128,10 +174,11 @@ void registerEncryptBoxRoutes(Router router, AppDb db) {
       mac: existing.mac,
       latestDecryptionAt: existing.latestDecryptionAt,
       scheduleAt: existing.scheduleAt,
-      deletedAt: DateTime.now().toUtc(),
+      deletedAt: now,
       reminderEnabled: existing.reminderEnabled,
+      updatedAt: now,
     );
     db.upsert(deleted);
-    return jsonResponse({'ok': true});
+    return jsonResponse({'ok': true, 'id': id, 'deletedAt': now.toIso8601String()});
   });
 }

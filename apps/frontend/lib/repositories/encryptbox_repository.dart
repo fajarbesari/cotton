@@ -60,9 +60,11 @@ class EncryptBoxRepository {
     if (find.isEmpty) return null;
 
     final maybeRestored = EncryptBoxDbX.fromDbMap(find.first).copyWith(deletedAt: null);
+    final map = maybeRestored.toDbMap();
+    map['updatedAt'] = DateTime.now().toUtc().toIso8601String();
     final restored = await _sqfliteService.update(
       databaseTableName: SqfliteService.databasecottonTableName,
-      updatedValue: maybeRestored.toDbMap(),
+      updatedValue: map,
     );
 
     return EncryptBoxDbX.fromDbMap(restored);
@@ -95,10 +97,12 @@ class EncryptBoxRepository {
       final find = record.where((e) => e['id'] == id).toList();
       if (find.isEmpty) return null;
 
-      final deleted = EncryptBoxDbX.fromDbMap(find.first).copyWith(deletedAt: DateTime.now());
+      final deleted = EncryptBoxDbX.fromDbMap(find.first).copyWith(deletedAt: DateTime.now().toUtc());
+      final map = deleted.toDbMap();
+      map['updatedAt'] = DateTime.now().toUtc().toIso8601String();
       final deletedEncryptbox = await _sqfliteService.update(
         databaseTableName: SqfliteService.databasecottonTableName,
-        updatedValue: deleted.toDbMap(),
+        updatedValue: map,
       );
 
       return EncryptBoxDbX.fromDbMap(deletedEncryptbox);
@@ -122,7 +126,9 @@ class EncryptBoxRepository {
 
   Future<EncryptBox> insert(String databaseTableName, EncryptBox value) async {
     try {
-      final record = await _sqfliteService.insert(databaseTableName, value.toDbMap());
+      final map = value.toDbMap();
+      map['updatedAt'] = DateTime.now().toUtc().toIso8601String();
+      final record = await _sqfliteService.insert(databaseTableName, map);
       return EncryptBoxDbX.fromDbMap(record);
     } catch (e) {
       if (e is cottonException) rethrow;
@@ -175,9 +181,11 @@ class EncryptBoxRepository {
         deletedAt: updatedEncryptBox.deletedAt,
       );
 
+      final map = updated.toDbMap();
+      map['updatedAt'] = DateTime.now().toUtc().toIso8601String();
       final result = await _sqfliteService.update(
         databaseTableName: SqfliteService.databasecottonTableName,
-        updatedValue: updated.toDbMap(),
+        updatedValue: map,
       );
 
       return EncryptBoxDbX.fromDbMap(result);

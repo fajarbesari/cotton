@@ -1,3 +1,4 @@
+import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
 import 'package:cotton/features/cotton/providers/current_cipher_controller.dart';
 import 'package:cotton/features/profile/providers/current_profile_image.dart';
 import 'package:cotton/features/profile/providers/current_theme_controller.dart';
@@ -58,6 +59,10 @@ class Preferences extends ConsumerWidget {
         CottonSectionHeader(title: l10n?.appSection ?? 'App'),
         const SizedBox(height: 12),
         const ThemePreferences(),
+        const SizedBox(height: 20),
+        const CottonSectionHeader(title: 'Sync'),
+        const SizedBox(height: 12),
+        const SyncPreferences(),
       ],
     );
   }
@@ -192,6 +197,70 @@ class ImageGridSelector extends HookConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class SyncPreferences extends HookConsumerWidget {
+  const SyncPreferences({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = CottonPalette.of(context);
+    final syncing = useState(false);
+    final status = useState<String?>(null);
+
+    Future<void> runSync() async {
+      if (syncing.value) return;
+      syncing.value = true;
+      status.value = null;
+      try {
+        final result = await ref.read(cottonSyncServiceProvider).syncNowAuto();
+        if (!context.mounted) return;
+        if (result.skipped) {
+          status.value = result.error ?? 'Sync skipped (no backend session).';
+        } else if (result.ok) {
+          status.value =
+              'Sync complete (pushed ${result.pushed}, pulled ${result.pulled}).';
+        } else {
+          status.value = 'Sync failed. Will retry later.';
+        }
+      } catch (_) {
+        if (context.mounted) {
+          status.value = 'Sync failed. Will retry later.';
+        }
+      } finally {
+        syncing.value = false;
+      }
+    }
+
+    return CottonCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Local-first sync (ciphertext only). Your secret key never leaves this device.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  status.value ?? 'Sync runs automatically when possible.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton(
+                onPressed: syncing.value ? null : runSync,
+                child: Text(syncing.value ? 'Syncing...' : 'Sync now'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

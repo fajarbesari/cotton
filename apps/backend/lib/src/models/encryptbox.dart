@@ -36,16 +36,23 @@ class EncryptBoxDto {
   });
 
   /// Validates and parses a ciphertext-only payload. Throws [FormatException]
-  /// on invalid/missing fields. Unknown fields are ignored; `secretKey` (if
-  /// sent by a client) is explicitly rejected to prevent accidental storage.
+  /// on invalid/missing fields. Unknown fields are ignored; forbidden secret/
+  /// plaintext fields are explicitly rejected to prevent accidental storage.
   factory EncryptBoxDto.fromJson(Map<String, dynamic> json) {
-    if (json.containsKey('secretKey')) {
+    if (json.containsKey('secretKey') || json.containsKey('secret_key')) {
       throw const FormatException(
         'secretKey must not be sent to the server (E2E encryption constraint)',
       );
     }
     // Defensive: also reject obvious plaintext fields if a client sends them.
-    for (final forbidden in const ['plaintext', 'plainText', 'note', 'pin']) {
+    for (final forbidden in const [
+      'plaintext',
+      'plainText',
+      'note',
+      'pin',
+      'message',
+      'key',
+    ]) {
       if (json.containsKey(forbidden)) {
         throw FormatException(
           '$forbidden must not be sent to the server (E2E encryption constraint)',
@@ -125,10 +132,40 @@ class EncryptBoxDto {
         'cipherText': cipherText,
         'nonce': nonce,
         'mac': mac,
-        'latestDecryptionAt': latestDecryptionAt?.toIso8601String(),
-        'scheduleAt': scheduleAt?.toIso8601String(),
-        'deletedAt': deletedAt?.toIso8601String(),
+        'latestDecryptionAt': latestDecryptionAt?.toUtc().toIso8601String(),
+        'scheduleAt': scheduleAt?.toUtc().toIso8601String(),
+        'deletedAt': deletedAt?.toUtc().toIso8601String(),
         'reminderEnabled': reminderEnabled,
-        if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
+        if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
       };
+
+  EncryptBoxDto copyWith({
+    String? id,
+    String? userId,
+    String? algorithm,
+    int? codecrypt,
+    List<int>? cipherText,
+    List<int>? nonce,
+    List<int>? mac,
+    DateTime? latestDecryptionAt,
+    DateTime? scheduleAt,
+    DateTime? deletedAt,
+    bool? reminderEnabled,
+    DateTime? updatedAt,
+  }) {
+    return EncryptBoxDto(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      algorithm: algorithm ?? this.algorithm,
+      codecrypt: codecrypt ?? this.codecrypt,
+      cipherText: cipherText ?? this.cipherText,
+      nonce: nonce ?? this.nonce,
+      mac: mac ?? this.mac,
+      latestDecryptionAt: latestDecryptionAt ?? this.latestDecryptionAt,
+      scheduleAt: scheduleAt ?? this.scheduleAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
 }
