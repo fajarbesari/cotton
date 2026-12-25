@@ -1,3 +1,4 @@
+﻿import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/decryption_controller.dart';
 import 'package:cotton/features/cotton/providers/encryptbox_collection_controller.dart';
 import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
@@ -40,22 +41,53 @@ class CollectionView extends HookConsumerWidget {
           child: CottonEmptyState(
             icon: Icons.shield_outlined,
             title: l10n?.emptycollection ?? 'No encrypted notes yet',
-            message: l10n?.trustLocalEncrypted ?? 'Encrypted and stored on this device.',
+            message: l10n?.trustLocalEncrypted ??
+                'Encrypted and stored on this device.',
           ),
         ),
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.only(top: 8, bottom: 120),
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final encryptBox = items[index];
-        return EncryptBoxTile(
-          encryptBox: encryptBox,
-          onTap: () => onDecryption(encryptBox),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final windowWidth = MediaQuery.sizeOf(context).width;
+        final showBottomNav = CottonLayout.showBottomNav(windowWidth);
+        final useGrid = windowWidth >= CottonBreakpoints.medium;
+        final bottomPadding = showBottomNav ? 120.0 : 96.0;
+
+        if (useGrid) {
+          return GridView.builder(
+            padding: EdgeInsets.fromLTRB(12, 8, 12, bottomPadding),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 480,
+              mainAxisSpacing: 4,
+              crossAxisSpacing: 4,
+              mainAxisExtent: 176,
+            ),
+            itemCount: items.length,
+            itemBuilder: (context, index) {
+              final encryptBox = items[index];
+              return EncryptBoxTile(
+                encryptBox: encryptBox,
+                onTap: () => onDecryption(encryptBox),
+              );
+            },
+          );
+        }
+
+        return ListView.builder(
+          padding: EdgeInsets.only(top: 8, bottom: bottomPadding),
+          itemCount: items.length,
+          itemBuilder: (context, index) {
+            final encryptBox = items[index];
+            return EncryptBoxTile(
+              encryptBox: encryptBox,
+              onTap: () => onDecryption(encryptBox),
+            );
+          },
         );
       },
     );
   }
 }
+

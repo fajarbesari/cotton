@@ -1,5 +1,7 @@
-import 'package:cotton/core/providers/text_editing_provider.dart';
+﻿import 'package:cotton/core/providers/text_editing_provider.dart';
+import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/widgets/page_body_container.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../../../authentication/providers/current_user_controller.dart';
@@ -15,9 +17,12 @@ class ModifyProfileScreen extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(currentUserControllerProvider.notifier);
-    final username = ref.watch(textEditingControllerProvider(label: notifier.usernameId));
-    final firstname = ref.watch(textEditingControllerProvider(label: notifier.firstnameId));
-    final lastname = ref.watch(textEditingControllerProvider(label: notifier.lastnameId));
+    final username =
+        ref.watch(textEditingControllerProvider(label: notifier.usernameId));
+    final firstname =
+        ref.watch(textEditingControllerProvider(label: notifier.firstnameId));
+    final lastname =
+        ref.watch(textEditingControllerProvider(label: notifier.lastnameId));
     useListenable(username);
     useListenable(firstname);
     useListenable(lastname);
@@ -26,7 +31,9 @@ class ModifyProfileScreen extends HookConsumerWidget {
       final v = (value ?? '').trim();
       if (v.isEmpty) return null;
       final ok = RegExp(r"^[a-zA-Z\s'-]+$").hasMatch(v);
-      return ok ? null : (l10n?.nameValidation ?? 'Name can only contain letters and spaces.');
+      return ok
+          ? null
+          : (l10n?.nameValidation ?? 'Name can only contain letters and spaces.');
     }
 
     final isValid = notifier.usernameValidator(username.text) == null &&
@@ -36,14 +43,16 @@ class ModifyProfileScreen extends HookConsumerWidget {
     Future<void> onModify() async {
       try {
         await notifier.modifyUsername(username.text);
-        await notifier.modifyName(firstname: firstname.text, lastname: lastname.text);
+        await notifier.modifyName(
+            firstname: firstname.text, lastname: lastname.text);
         if (context.mounted) {
           context.showSnackBar(l10n?.profileUpdated ?? 'Profile updated.');
           context.pop();
         }
       } catch (_) {
         if (context.mounted) {
-          context.showSnackBar(l10n?.profileUpdateFailed ?? "Couldn't update profile. Try again.");
+          context.showSnackBar(
+              l10n?.profileUpdateFailed ?? "Couldn't update profile. Try again.");
         }
       }
     }
@@ -52,20 +61,31 @@ class ModifyProfileScreen extends HookConsumerWidget {
       appBar: AppBar(title: Text(l10n?.editProfile ?? 'Edit profile')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 8),
-              _ModifyForm(username: username, firstname: firstname, lastname: lastname, nameValidator: nameValidator),
-              const SizedBox(height: 24),
-              CottonButton(
-                label: l10n?.saveChanges ?? 'Save changes',
-                icon: Icons.check_rounded,
-                expand: true,
-                onPressed: isValid ? () { onModify(); } : null,
-              ),
-            ],
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: PageBodyContainer(
+            maxWidth: CottonLayout.maxFormWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 8),
+                _ModifyForm(
+                    username: username,
+                    firstname: firstname,
+                    lastname: lastname,
+                    nameValidator: nameValidator),
+                const SizedBox(height: 24),
+                CottonButton(
+                  label: l10n?.saveChanges ?? 'Save changes',
+                  icon: Icons.check_rounded,
+                  expand: true,
+                  onPressed: isValid
+                      ? () {
+                          onModify();
+                        }
+                      : null,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -74,7 +94,11 @@ class ModifyProfileScreen extends HookConsumerWidget {
 }
 
 class _ModifyForm extends HookConsumerWidget {
-  const _ModifyForm({required this.username, required this.firstname, required this.lastname, required this.nameValidator});
+  const _ModifyForm(
+      {required this.username,
+      required this.firstname,
+      required this.lastname,
+      required this.nameValidator});
   final TextEditingController username;
   final TextEditingController firstname;
   final TextEditingController lastname;
@@ -107,20 +131,42 @@ class _ModifyForm extends HookConsumerWidget {
           validator: (value) => notifier.usernameValidator(value),
         ),
         const SizedBox(height: 16),
-        CottonTextField(
-          controller: firstname,
-          label: l10n?.firstNameLabel ?? 'First name',
-          hintText: l10n?.optional ?? 'Optional',
-          textInputAction: TextInputAction.next,
-          validator: nameValidator,
-        ),
-        const SizedBox(height: 16),
-        CottonTextField(
-          controller: lastname,
-          label: l10n?.lastNameLabel ?? 'Last name',
-          hintText: l10n?.optional ?? 'Optional',
-          textInputAction: TextInputAction.done,
-          validator: nameValidator,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final sideBySide =
+                constraints.maxWidth >= CottonBreakpoints.compact;
+            final first = CottonTextField(
+              controller: firstname,
+              label: l10n?.firstNameLabel ?? 'First name',
+              hintText: l10n?.optional ?? 'Optional',
+              textInputAction: TextInputAction.next,
+              validator: nameValidator,
+            );
+            final last = CottonTextField(
+              controller: lastname,
+              label: l10n?.lastNameLabel ?? 'Last name',
+              hintText: l10n?.optional ?? 'Optional',
+              textInputAction: TextInputAction.done,
+              validator: nameValidator,
+            );
+            if (sideBySide) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: first),
+                  const SizedBox(width: 12),
+                  Expanded(child: last),
+                ],
+              );
+            }
+            return Column(
+              children: [
+                first,
+                const SizedBox(height: 16),
+                last,
+              ],
+            );
+          },
         ),
       ],
     );

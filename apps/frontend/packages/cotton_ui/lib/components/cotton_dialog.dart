@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
@@ -35,6 +35,7 @@ class CottonDialog extends StatelessWidget {
     this.onSecondary,
     this.primaryVariant = CottonButtonVariant.primary,
     this.isDanger = false,
+    this.maxWidth = 420,
   });
 
   /// Dialog title.
@@ -70,6 +71,9 @@ class CottonDialog extends StatelessWidget {
   /// Whether to style as a destructive/danger dialog.
   final bool isDanger;
 
+  /// Maximum dialog width.
+  final double maxWidth;
+
   @override
   Widget build(BuildContext context) {
     final p = CottonPalette.of(context);
@@ -79,7 +83,7 @@ class CottonDialog extends StatelessWidget {
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
+        constraints: BoxConstraints(maxWidth: maxWidth),
         child: Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -158,3 +162,4 @@ class CottonDialog extends StatelessWidget {
     );
   }
 }
+

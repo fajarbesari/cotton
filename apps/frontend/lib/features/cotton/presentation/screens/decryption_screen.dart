@@ -1,5 +1,7 @@
 ﻿import 'package:cotton/core/utils/extensions_date_time.dart';
+import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/widgets/page_body_container.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/decryption_controller.dart';
@@ -35,84 +37,100 @@ class DecryptionScreen extends HookConsumerWidget {
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: CottonInlineAlert(
-                        type: CottonInlineAlertType.error,
-                        title: l10n?.couldNotUnlockNote ?? "Couldn't unlock this note.",
-                        message: 'Please go back and try again.',
-                        action: CottonButton(
-                          label: l10n?.closeAction ?? 'Close',
-                          variant: CottonButtonVariant.secondary,
-                          onPressed: onBack,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                            maxWidth: CottonLayout.maxFormWidth),
+                        child: CottonInlineAlert(
+                          type: CottonInlineAlertType.error,
+                          title: l10n?.couldNotUnlockNote ??
+                              "Couldn't unlock this note.",
+                          message: 'Please go back and try again.',
+                          action: CottonButton(
+                            label: l10n?.closeAction ?? 'Close',
+                            variant: CottonButtonVariant.secondary,
+                            onPressed: onBack,
+                          ),
                         ),
                       ),
                     ),
                   )
                 : SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        CottonInlineAlert(
-                          type: CottonInlineAlertType.success,
-                          message: l10n?.decryptedNoteBanner ?? 'This note was unlocked locally on your device.',
-                        ),
-                        const SizedBox(height: 16),
-                        CottonSectionHeader(title: l10n?.noteContent ?? 'Note content'),
-                        const SizedBox(height: 12),
-                        CottonCard(
-                          padding: const EdgeInsets.all(16),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 140),
-                            child: SelectableText(
-                              note.body,
-                              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                    color: p.textPrimary,
-                                    height: 1.5,
-                                  ),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: PageBodyContainer(
+                      maxWidth: CottonLayout.maxFormWidth,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CottonInlineAlert(
+                            type: CottonInlineAlertType.success,
+                            message: l10n?.decryptedNoteBanner ??
+                                'This note was unlocked locally on your device.',
+                          ),
+                          const SizedBox(height: 16),
+                          CottonSectionHeader(
+                              title: l10n?.noteContent ?? 'Note content'),
+                          const SizedBox(height: 12),
+                          CottonCard(
+                            padding: const EdgeInsets.all(16),
+                            child: ConstrainedBox(
+                              constraints:
+                                  const BoxConstraints(minHeight: 140),
+                              child: SelectableText(
+                                note.body,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyLarge
+                                    ?.copyWith(
+                                      color: p.textPrimary,
+                                      height: 1.5,
+                                    ),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 24),
-                        CottonSectionHeader(title: l10n?.details ?? 'Details'),
-                        const SizedBox(height: 12),
-                        CottonCard(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            children: [
-                              _MetaRow(
-                                icon: Icons.calendar_today_rounded,
-                                label: l10n?.encryptedOnLabel ?? 'Encrypted on',
-                                value: note.createdAt?.formattedDateMonth ?? '-',
-                              ),
-                              const SizedBox(height: 12),
-                              _MetaRow(
-                                icon: Icons.star_outline_rounded,
-                                label: l10n?.priorityLabel ?? 'Priority',
-                                value: note.importanceLevel.levelIndicate.toString(),
-                              ),
-                              const SizedBox(height: 12),
-                              _MetaRow(
-                                icon: Icons.shield_outlined,
-                                label: l10n?.algorithmLabel ?? 'Algorithm',
-                                value: box?.algorithm ?? '-',
-                              ),
-                              const SizedBox(height: 12),
-                              _MetaRow(
-                                icon: Icons.tag_rounded,
-                                label: l10n?.noteIdShort ?? 'Note ID',
-                                value: box?.codecrypt.toString() ?? '-',
-                              ),
-                            ],
+                          const SizedBox(height: 24),
+                          CottonSectionHeader(
+                              title: l10n?.details ?? 'Details'),
+                          const SizedBox(height: 12),
+                          CottonCard(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              children: [
+                                _MetaRow(
+                                  icon: Icons.calendar_today_rounded,
+                                  label: l10n?.encryptedOnLabel ?? 'Encrypted on',
+                                  value: note.createdAt?.formattedDateMonth ?? '-',
+                                ),
+                                const SizedBox(height: 12),
+                                _MetaRow(
+                                  icon: Icons.star_outline_rounded,
+                                  label: l10n?.priorityLabel ?? 'Priority',
+                                  value: note.importanceLevel.levelIndicate
+                                      .toString(),
+                                ),
+                                const SizedBox(height: 12),
+                                _MetaRow(
+                                  icon: Icons.shield_outlined,
+                                  label: l10n?.algorithmLabel ?? 'Algorithm',
+                                  value: box?.algorithm ?? '-',
+                                ),
+                                const SizedBox(height: 12),
+                                _MetaRow(
+                                  icon: Icons.tag_rounded,
+                                  label: l10n?.noteIdShort ?? 'Note ID',
+                                  value: box?.codecrypt.toString() ?? '-',
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 20),
-                        CottonButton(
-                          label: l10n?.closeAction ?? 'Close',
-                          variant: CottonButtonVariant.secondary,
-                          expand: true,
-                          onPressed: onBack,
-                        ),
-                      ],
+                          const SizedBox(height: 20),
+                          CottonButton(
+                            label: l10n?.closeAction ?? 'Close',
+                            variant: CottonButtonVariant.secondary,
+                            expand: true,
+                            onPressed: onBack,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
       ),
@@ -134,11 +152,16 @@ class _MetaRow extends StatelessWidget {
         Icon(icon, size: 18, color: p.primaryOnSurface),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.textSecondary)),
+          child: Text(label,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: p.textSecondary)),
         ),
-        Text(value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w600)),
+        Text(value,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: p.textPrimary, fontWeight: FontWeight.w600)),
       ],
     );
   }
 }
-

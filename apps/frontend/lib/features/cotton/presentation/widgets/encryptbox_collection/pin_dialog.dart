@@ -1,4 +1,4 @@
-import 'package:cotton/l10n/app_localization.dart';
+﻿import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import '../../../providers/decryption_controller.dart';
 import 'package:go_router/go_router.dart';
@@ -77,3 +77,5 @@ class PinDialogDecryption extends ConsumerWidget {
     );
   }
 }
+
+

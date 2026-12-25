@@ -1,4 +1,4 @@
-import 'package:cotton/core/utils/extensions_date_time.dart';
+﻿import 'package:cotton/core/utils/extensions_date_time.dart';
 import 'package:cotton/features/cotton/providers/encryptbox_collection_controller.dart';
 import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
 import 'package:cotton/l10n/app_localization.dart';
@@ -24,7 +24,8 @@ class EncryptBoxTile extends ConsumerWidget {
           icon: Icons.delete_outline_rounded,
           isDanger: true,
           title: l10n?.moveToRecycleTitle ?? 'Move to recycle bin?',
-          message: l10n?.moveToRecycleBody ?? 'This note will be moved to the recycle bin. You can restore it later.',
+          message: l10n?.moveToRecycleBody ??
+              'This note will be moved to the recycle bin. You can restore it later.',
           secondaryLabel: l10n?.cancel ?? 'Cancel',
           primaryLabel: l10n?.move ?? 'Move',
           primaryVariant: CottonButtonVariant.primary,
@@ -34,15 +35,35 @@ class EncryptBoxTile extends ConsumerWidget {
       );
     }
 
+    Future<void> deleteNote() async {
+      final confirmed = await confirmDelete();
+      if (confirmed == true) {
+        await ref
+            .read(encryptBoxCollectionControllerProvider.notifier)
+            .deleteById(encryptBox.id!);
+      }
+    }
+
     final status = _status(encryptBox);
     final (statusLabel, statusType, statusIcon) = switch (status) {
-      _NoteStatus.ready => (l10n?.readyNowBadge ?? 'Ready to unlock', CottonBadgeStatus.warning, Icons.lock_open_rounded),
-      _NoteStatus.scheduled => (l10n?.scheduledBadge ?? 'Scheduled', CottonBadgeStatus.pending, Icons.schedule_rounded),
-      _NoteStatus.locked => (l10n?.lockedBadge ?? 'Locked', CottonBadgeStatus.neutral, Icons.lock_outline_rounded),
+      _NoteStatus.ready => (
+          l10n?.readyNowBadge ?? 'Ready to unlock',
+          CottonBadgeStatus.warning,
+          Icons.lock_open_rounded
+        ),
+      _NoteStatus.scheduled => (
+          l10n?.scheduledBadge ?? 'Scheduled',
+          CottonBadgeStatus.pending,
+          Icons.schedule_rounded
+        ),
+      _NoteStatus.locked => (
+          l10n?.lockedBadge ?? 'Locked',
+          CottonBadgeStatus.neutral,
+          Icons.lock_outline_rounded
+        ),
     };
 
     final shortId = encryptBox.codecrypt.toString();
-    final created = encryptBox.latestDecryptionAt?.formattedDateMonth; // best available
     final hasOpened = encryptBox.latestDecryptionAt != null;
 
     return Dismissible(
@@ -59,7 +80,9 @@ class EncryptBoxTile extends ConsumerWidget {
       ),
       confirmDismiss: (_) => confirmDelete(),
       onDismissed: (_) async {
-        await ref.read(encryptBoxCollectionControllerProvider.notifier).deleteById(encryptBox.id!);
+        await ref
+            .read(encryptBoxCollectionControllerProvider.notifier)
+            .deleteById(encryptBox.id!);
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -78,7 +101,8 @@ class EncryptBoxTile extends ConsumerWidget {
                       color: AppColors.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(Icons.shield_outlined, color: p.primaryOnSurface, size: 20),
+                    child: Icon(Icons.shield_outlined,
+                        color: p.primaryOnSurface, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -87,17 +111,58 @@ class EncryptBoxTile extends ConsumerWidget {
                       children: [
                         Text(
                           l10n?.noteEncrypted ?? 'Encrypted note',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w700),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(
+                                  color: p.textPrimary,
+                                  fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '${l10n?.noteIdShort ?? 'Note ID'} $shortId',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: p.textSecondary),
                         ),
                       ],
                     ),
                   ),
-                  CottonBadge(label: statusLabel, status: statusType, icon: statusIcon),
+                  Flexible(
+                    fit: FlexFit.loose,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: CottonBadge(
+                          label: statusLabel,
+                          status: statusType,
+                          icon: statusIcon),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  PopupMenuButton<String>(
+                    tooltip: 'Actions',
+                    icon: Icon(Icons.more_vert_rounded,
+                        color: p.textSecondary, size: 20),
+                    onSelected: (value) {
+                      if (value == 'delete') {
+                        deleteNote();
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem<String>(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.delete_outline_rounded,
+                                size: 18, color: AppColors.error),
+                            const SizedBox(width: 8),
+                            Text(l10n?.move ?? 'Move'),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -107,7 +172,9 @@ class EncryptBoxTile extends ConsumerWidget {
                 children: [
                   _MetaChip(icon: Icons.lock_outline_rounded, label: encryptBox.algorithm),
                   if (encryptBox.scheduleAt != null)
-                    _MetaChip(icon: Icons.schedule_rounded, label: encryptBox.scheduleAt!.formattedDateMonth),
+                    _MetaChip(
+                        icon: Icons.schedule_rounded,
+                        label: encryptBox.scheduleAt!.formattedDateMonth),
                 ],
               ),
               const SizedBox(height: 10),
@@ -115,7 +182,10 @@ class EncryptBoxTile extends ConsumerWidget {
                 hasOpened
                     ? '${l10n?.lastUnlockedLabel ?? 'Last unlocked'}: ${encryptBox.latestDecryptionAt!.formattedDateMonth}'
                     : (l10n?.neverUnlocked ?? 'Never unlocked'),
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: p.textSecondary),
+                style: Theme.of(context)
+                    .textTheme
+                    .labelMedium
+                    ?.copyWith(color: p.textSecondary),
               ),
             ],
           ),
@@ -128,7 +198,9 @@ class EncryptBoxTile extends ConsumerWidget {
     final s = box.scheduleAt;
     if (s == null) return _NoteStatus.locked;
     final now = DateTime.now();
-    if (now.isAfter(s.subtract(const Duration(minutes: 5))) && now.isBefore(s)) return _NoteStatus.ready;
+    if (now.isAfter(s.subtract(const Duration(minutes: 5))) && now.isBefore(s)) {
+      return _NoteStatus.ready;
+    }
     if (now.isBefore(s)) return _NoteStatus.scheduled;
     return _NoteStatus.locked;
   }
@@ -155,9 +227,16 @@ class _MetaChip extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: p.textSecondary),
           const SizedBox(width: 6),
-          Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: p.textSecondary, fontWeight: FontWeight.w600)),
+          Text(label,
+              style: Theme.of(context)
+                  .textTheme
+                  .labelSmall
+                  ?.copyWith(color: p.textSecondary, fontWeight: FontWeight.w600)),
         ],
       ),
     );
   }
 }
+
+
+

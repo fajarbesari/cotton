@@ -1,4 +1,5 @@
-import 'dart:async';
+﻿import 'dart:async';
+import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/current_nearest_encryptbox_controller.dart';
 import 'package:cotton/features/cotton/providers/nearest_encryptbox_notifier.dart';
 import 'package:cotton/features/cotton/providers/schedule_reminder_service_provider.dart';
@@ -9,6 +10,7 @@ import 'package:cotton/features/dashboard/presentation/widgets/near_on_elapsed_c
 import 'package:cotton/features/dashboard/presentation/widgets/near_waiting_card.dart';
 import 'package:cotton/features/dashboard/presentation/widgets/greeting_profile.dart';
 import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/widgets/page_body_container.dart';
 import '../../../authentication/providers/current_user_controller.dart';
 import '../../../dashboard/presentation/widgets/card_dashboard.dart';
 import '../../../dashboard/presentation/widgets/pin_banner.dart';
@@ -25,52 +27,59 @@ class cottonScreen extends HookConsumerWidget {
     final dashboard = ref.watch(dashboardControllerProvider);
     final hasPin = user?.pin != null;
     final l10n = AppLocalizations.of(context)!;
+    final width = MediaQuery.sizeOf(context).width;
+    final showBottomNav = CottonLayout.showBottomNav(width);
 
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const GreetingProfile(),
-              const SizedBox(height: 16),
-              if (!hasPin) ...[
-                const PinMaterialBanner(),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: PageBodyContainer(
+            maxWidth: CottonLayout.maxPageWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const GreetingProfile(),
                 const SizedBox(height: 16),
-              ],
-              const NearestContainer(),
-              if (dashboard.error != null) ...[
-                CottonInlineAlert(
-                  type: CottonInlineAlertType.error,
-                  title: l10n.dashboardLoadErrorTitle,
-                  message: dashboard.error!,
-                  action: CottonButton(
-                    label: l10n.retry,
-                    variant: CottonButtonVariant.secondary,
-                    height: 40,
-                    onPressed: () => ref.read(dashboardControllerProvider.notifier).initialize(),
+                if (!hasPin) ...[
+                  const PinMaterialBanner(),
+                  const SizedBox(height: 16),
+                ],
+                const NearestContainer(),
+                if (dashboard.error != null) ...[
+                  CottonInlineAlert(
+                    type: CottonInlineAlertType.error,
+                    title: l10n.dashboardLoadErrorTitle,
+                    message: dashboard.error!,
+                    action: CottonButton(
+                      label: l10n.retry,
+                      variant: CottonButtonVariant.secondary,
+                      height: 40,
+                      onPressed: () => ref
+                          .read(dashboardControllerProvider.notifier)
+                          .initialize(),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-              ],
-              CottonSectionHeader(title: l10n.vaultOverview),
-              const SizedBox(height: 12),
-              const DashboardGrid(),
-              const SizedBox(height: 24),
-              CottonSectionHeader(title: l10n.recentActivity),
-              const SizedBox(height: 12),
-              const LatestCard(),
-              if (dashboard.hasLoaded && (dashboard.amount ?? 0) == 0) ...[
+                  const SizedBox(height: 16),
+                ],
+                CottonSectionHeader(title: l10n.vaultOverview),
+                const SizedBox(height: 12),
+                const DashboardGrid(),
                 const SizedBox(height: 24),
-                CottonEmptyState(
-                  icon: Icons.shield_outlined,
-                  title: l10n.vaultEmptyTitle,
-                  message: l10n.vaultEmptyMessage,
-                ),
+                CottonSectionHeader(title: l10n.recentActivity),
+                const SizedBox(height: 12),
+                const LatestCard(),
+                if (dashboard.hasLoaded && (dashboard.amount ?? 0) == 0) ...[
+                  const SizedBox(height: 24),
+                  CottonEmptyState(
+                    icon: Icons.shield_outlined,
+                    title: l10n.vaultEmptyTitle,
+                    message: l10n.vaultEmptyMessage,
+                  ),
+                ],
+                SizedBox(height: showBottomNav ? 88 : 24),
               ],
-              const SizedBox(height: 88),
-            ],
+            ),
           ),
         ),
       ),
@@ -166,7 +175,9 @@ class NearestContainer extends HookConsumerWidget {
             label: l10n.retry,
             variant: CottonButtonVariant.secondary,
             height: 40,
-            onPressed: () => ref.read(currentNearestEncryptBoxControllerProvider.notifier).refresh(),
+            onPressed: () => ref
+                .read(currentNearestEncryptBoxControllerProvider.notifier)
+                .refresh(),
           ),
         ),
       ),

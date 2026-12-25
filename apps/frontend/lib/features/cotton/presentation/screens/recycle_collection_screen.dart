@@ -1,7 +1,9 @@
-import 'package:cotton/core/utils/extensions_date_time.dart';
+﻿import 'package:cotton/core/utils/extensions_date_time.dart';
+import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/recycle_encryptbox_controller.dart';
 import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
 import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/widgets/page_body_container.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -31,28 +33,82 @@ class RecycleCollectionView extends ConsumerWidget {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: CottonEmptyState(
-            icon: Icons.delete_outline_rounded,
-            title: l10n?.recycleEmptyTitle ?? 'Recycle bin is empty',
-            message: l10n?.recycleEmptyBody ?? 'Notes moved here can be restored or permanently deleted.',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: CottonLayout.maxPageWidth),
+            child: CottonEmptyState(
+              icon: Icons.delete_outline_rounded,
+              title: l10n?.recycleEmptyTitle ?? 'Recycle bin is empty',
+              message: l10n?.recycleEmptyBody ??
+                  'Notes moved here can be restored or permanently deleted.',
+            ),
           ),
         ),
       );
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        CottonInlineAlert(
-          type: CottonInlineAlertType.info,
-          message: l10n?.recycleInfo ?? 'Notes here stay on this device until you delete them permanently.',
-        ),
-        const SizedBox(height: 12),
-        for (final box in state) ...[
-          _RecycleTile(encryptBox: box),
-          const SizedBox(height: 10),
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final windowWidth = MediaQuery.sizeOf(context).width;
+        final useGrid = windowWidth >= CottonBreakpoints.medium;
+
+        if (useGrid) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: PageBodyContainer(
+              maxWidth: CottonLayout.maxPageWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CottonInlineAlert(
+                    type: CottonInlineAlertType.info,
+                    message: l10n?.recycleInfo ??
+                        'Notes here stay on this device until you delete them permanently.',
+                  ),
+                  const SizedBox(height: 12),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 480,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      mainAxisExtent: 170,
+                    ),
+                    itemCount: state.length,
+                    itemBuilder: (context, index) =>
+                        _RecycleTile(encryptBox: state[index]),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return ListView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          children: [
+            PageBodyContainer(
+              maxWidth: CottonLayout.maxPageWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CottonInlineAlert(
+                    type: CottonInlineAlertType.info,
+                    message: l10n?.recycleInfo ??
+                        'Notes here stay on this device until you delete them permanently.',
+                  ),
+                  const SizedBox(height: 12),
+                  for (final box in state) ...[
+                    _RecycleTile(encryptBox: box),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -75,7 +131,8 @@ class _RecycleTile extends ConsumerWidget {
           icon: Icons.delete_forever_rounded,
           isDanger: true,
           title: l10n?.deleteForeverTitle ?? 'Delete this note permanently?',
-          message: l10n?.deleteForeverBody ?? "This can't be undone. The note will be removed from this device.",
+          message: l10n?.deleteForeverBody ??
+              "This can't be undone. The note will be removed from this device.",
           secondaryLabel: l10n?.cancel ?? 'Cancel',
           primaryLabel: l10n?.deleteForever ?? 'Delete permanently',
           onSecondary: () => Navigator.pop(ctx, false),
@@ -85,7 +142,9 @@ class _RecycleTile extends ConsumerWidget {
       if (confirm == true) {
         await notifier.destroyById(encryptBox.id!);
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n?.deletedForeverSuccess ?? 'Note permanently deleted.')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(
+                  l10n?.deletedForeverSuccess ?? 'Note permanently deleted.')));
         }
       }
     }
@@ -94,7 +153,8 @@ class _RecycleTile extends ConsumerWidget {
       if (encryptBox.id == null) return;
       await notifier.restoreById(encryptBox.id!);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n?.restoreSuccess ?? 'Note restored.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(l10n?.restoreSuccess ?? 'Note restored.')));
       }
     }
 
@@ -109,15 +169,23 @@ class _RecycleTile extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(l10n?.noteEncrypted ?? 'Encrypted note',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w700)),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: p.textPrimary, fontWeight: FontWeight.w700)),
               ),
               Text('${l10n?.noteIdShort ?? 'Note ID'} ${encryptBox.codecrypt}',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: p.textSecondary)),
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelMedium
+                      ?.copyWith(color: p.textSecondary)),
             ],
           ),
           const SizedBox(height: 8),
-          Text('${l10n?.deletedOn ?? 'Deleted on'}: ${encryptBox.deletedAt?.formattedDateMonth ?? '-'}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary)),
+          Text(
+              '${l10n?.deletedOn ?? 'Deleted on'}: ${encryptBox.deletedAt?.formattedDateMonth ?? '-'}',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: p.textSecondary)),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -127,7 +195,9 @@ class _RecycleTile extends ConsumerWidget {
                   variant: CottonButtonVariant.secondary,
                   height: 40,
                   icon: Icons.restore_rounded,
-                  onPressed: () { restore(); },
+                  onPressed: () {
+                    restore();
+                  },
                 ),
               ),
               const SizedBox(width: 10),
@@ -137,7 +207,9 @@ class _RecycleTile extends ConsumerWidget {
                   variant: CottonButtonVariant.primary,
                   height: 40,
                   icon: Icons.delete_forever_rounded,
-                  onPressed: () { destroy(); },
+                  onPressed: () {
+                    destroy();
+                  },
                 ),
               ),
             ],
@@ -147,3 +219,4 @@ class _RecycleTile extends ConsumerWidget {
     );
   }
 }
+

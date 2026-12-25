@@ -1,5 +1,7 @@
+﻿import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/presentation/widgets/encryptbox_collection/collection.dart';
 import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/widgets/page_body_container.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -12,15 +14,23 @@ class EncryptionBoxCollectionScreen extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     void navigateToEncryptcotton() => context.push('/encryption/create');
+    final showBottomNav =
+        CottonLayout.showBottomNav(MediaQuery.sizeOf(context).width);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n?.vaultTitle ?? 'Vault'),
         actions: const [Recyclecotton()],
       ),
-      body: const SafeArea(child: CollectionView()),
+      body: const SafeArea(
+        child: PageBodyContainer(
+          maxWidth: CottonLayout.maxPageWidth,
+          padding: EdgeInsets.zero,
+          child: CollectionView(),
+        ),
+      ),
       floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 88),
+        padding: EdgeInsets.only(bottom: showBottomNav ? 88 : 16),
         child: CottonFloatingActionButton(
           onPressed: navigateToEncryptcotton,
           icon: Icons.add_rounded,
