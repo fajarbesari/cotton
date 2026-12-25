@@ -58,8 +58,12 @@ class CottonSidebar extends StatelessWidget {
                       color: AppColors.primary.withValues(alpha: 0.12),
                       border: Border.all(color: p.borderSubtle),
                     ),
-                    child: const Icon(Icons.shield_rounded,
-                        color: AppColors.primary),
+                    clipBehavior: Clip.antiAlias,
+                    padding: const EdgeInsets.all(6),
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      fit: BoxFit.contain,
+                    ),
                   ),
                   if (!collapsed) ...[
                     const SizedBox(width: 10),
