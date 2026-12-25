@@ -3,7 +3,9 @@
 import 'package:cotton_backend/src/auth.dart';
 import 'package:cotton_backend/src/db.dart';
 import 'package:cotton_backend/src/http.dart';
+import 'package:cotton_backend/src/metrics.dart';
 import 'package:cotton_backend/src/middleware/rate_limit.dart';
+import 'package:cotton_backend/src/middleware/request_log.dart';
 import 'package:cotton_backend/src/routes/auth_routes.dart';
 import 'package:cotton_backend/src/routes/encryptbox_routes.dart';
 import 'package:cotton_backend/src/routes/health_routes.dart';
@@ -13,28 +15,35 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 class TestApp {
-  TestApp(this.db, this.handler);
+  TestApp(this.db, this.handler, this.metrics);
 
   final AppDb db;
   final Handler handler;
+  final AppMetrics? metrics;
 
   static TestApp create({
     int? maxBodyBytes,
     RateLimiter? rateLimiter,
+    AppMetrics? metrics,
+    String? metricsToken,
   }) {
     final db = AppDb.open(':memory:');
     final handler = _buildHandler(
       db,
       maxBodyBytes: maxBodyBytes,
       rateLimiter: rateLimiter,
+      metrics: metrics,
+      metricsToken: metricsToken,
     );
-    return TestApp(db, handler);
+    return TestApp(db, handler, metrics);
   }
 
   static Handler _buildHandler(
     AppDb db, {
     int? maxBodyBytes,
     RateLimiter? rateLimiter,
+    AppMetrics? metrics,
+    String? metricsToken,
   }) {
     final router = Router(
       notFoundHandler: (Request request) =>
@@ -42,6 +51,9 @@ class TestApp {
     );
 
     registerHealthRoutes(router, db: db);
+    if (metrics != null) {
+      registerMetricsRoutes(router, metrics: metrics, metricsToken: metricsToken);
+    }
     registerAuthRoutes(router, db);
 
     final protected = Router(
@@ -71,6 +83,9 @@ class TestApp {
     var pipeline = const Pipeline();
     if (maxBodyBytes != null) {
       pipeline = pipeline.addMiddleware(bodyLimitMiddleware(maxBytes: maxBodyBytes));
+    }
+    if (metrics != null) {
+      pipeline = pipeline.addMiddleware(metricsMiddleware(metrics));
     }
     if (rateLimiter != null) {
       pipeline = pipeline.addMiddleware(rateLimiter.middleware());

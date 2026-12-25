@@ -76,6 +76,8 @@ class UserKeyBundleRecord {
     required this.amkMac,
     required this.createdAt,
     required this.updatedAt,
+    this.rotatedAt,
+    this.previousVersion,
   });
 
   final String userId;
@@ -89,6 +91,8 @@ class UserKeyBundleRecord {
   final String amkMac;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final DateTime? rotatedAt;
+  final int? previousVersion;
 
   Map<String, dynamic> toJson() => {
         'version': version,
@@ -101,6 +105,8 @@ class UserKeyBundleRecord {
         'amk_mac': amkMac,
         'created_at': createdAt.toUtc().toIso8601String(),
         'updated_at': updatedAt.toUtc().toIso8601String(),
+        if (rotatedAt != null) 'rotated_at': rotatedAt!.toUtc().toIso8601String(),
+        if (previousVersion != null) 'previous_version': previousVersion,
       };
 }
 
@@ -235,9 +241,19 @@ class AppDb {
         amk_mac TEXT NOT NULL,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
+        rotated_at TEXT,
+        previous_version INTEGER,
         FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
       );
     ''');
+    for (final stmt in [
+      'ALTER TABLE user_key_bundles ADD COLUMN rotated_at TEXT',
+      'ALTER TABLE user_key_bundles ADD COLUMN previous_version INTEGER',
+    ]) {
+      try {
+        db.execute(stmt);
+      } catch (_) {}
+    }
     return AppDb(db);
   }
 
@@ -723,6 +739,22 @@ class AppDb {
           : DateTime.now().toUtc();
     }
 
+    DateTime? parseDtOpt(String col) {
+      try {
+        final v = row[col];
+        if (v is String && v.isNotEmpty) return DateTime.tryParse(v)?.toUtc();
+      } catch (_) {}
+      return null;
+    }
+
+    int? parseIntOpt(String col) {
+      try {
+        final v = row[col];
+        return v is int ? v : null;
+      } catch (_) {}
+      return null;
+    }
+
     final paramsRaw = row['kdf_params_json'] as String;
     final decoded = jsonDecode(paramsRaw);
     final params = decoded is Map
@@ -740,12 +772,20 @@ class AppDb {
       amkMac: row['amk_mac'] as String,
       createdAt: parseDt('created_at'),
       updatedAt: parseDt('updated_at'),
+      rotatedAt: parseDtOpt('rotated_at'),
+      previousVersion: parseIntOpt('previous_version'),
     );
   }
 
-  /// Upsert key bundle. Server does NOT allow overwriting an existing bundle
-  /// with a different version implicitly; caller controls version. For v1 we
-  /// allow simple upsert by user_id.
+  /// Upsert key bundle (ciphertext-only metadata).
+  ///
+  /// Supports:
+  /// - initial create
+  /// - password-change rewrap (same version, new wrapped AMK / new KDF params)
+  /// - AMK rotation (version increases; previous_version/rotated_at metadata)
+  ///
+  /// Version downgrades are rejected by the route; this method persists what it
+  /// is given.
   UserKeyBundleRecord upsertKeyBundle({
     required String userId,
     required int version,
@@ -756,14 +796,18 @@ class AppDb {
     required String amkNonce,
     required String amkCipherText,
     required String amkMac,
+    DateTime? rotatedAt,
+    int? previousVersion,
   }) {
     final now = DateTime.now().toUtc();
     final existing = getKeyBundle(userId);
     final createdAt = existing?.createdAt ?? now;
+    final effectiveRotatedAt = rotatedAt ?? existing?.rotatedAt;
+    final effectivePreviousVersion = previousVersion ?? existing?.previousVersion;
     db.execute('''
       INSERT INTO user_key_bundles
-        (user_id, version, kdf_name, kdf_salt, kdf_params_json, wrap_alg, amk_nonce, amk_cipher_text, amk_mac, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (user_id, version, kdf_name, kdf_salt, kdf_params_json, wrap_alg, amk_nonce, amk_cipher_text, amk_mac, created_at, updated_at, rotated_at, previous_version)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET
         version=excluded.version,
         kdf_name=excluded.kdf_name,
@@ -773,7 +817,9 @@ class AppDb {
         amk_nonce=excluded.amk_nonce,
         amk_cipher_text=excluded.amk_cipher_text,
         amk_mac=excluded.amk_mac,
-        updated_at=excluded.updated_at
+        updated_at=excluded.updated_at,
+        rotated_at=excluded.rotated_at,
+        previous_version=excluded.previous_version
     ''', [
       userId,
       version,
@@ -786,6 +832,8 @@ class AppDb {
       amkMac,
       createdAt.toIso8601String(),
       now.toIso8601String(),
+      effectiveRotatedAt?.toUtc().toIso8601String(),
+      effectivePreviousVersion,
     ]);
     return getKeyBundle(userId)!;
   }

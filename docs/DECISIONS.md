@@ -1,4 +1,4 @@
-# Cotton - keputusan implementasi (awal)
+﻿# Cotton - keputusan implementasi (awal)
 
 ## Status
 Dokumen kerja untuk TODO 1-3. Keputusan security-critical di bawah sudah diputuskan untuk implementasi backend scaffold saat ini (masih perlu review sebelum production deployment).
@@ -72,3 +72,19 @@ Masih ditunda / perlu sebelum production:
 - Rate limit terdistribusi / reverse-proxy-aware yang lebih kuat, audit log terstruktur, metrics/tracing.
 - Deploy produksi: TLS/secret manager, backup terjadwal teruji, migrasi ke Postgres bila perlu, monitoring/alerting.
 - Review parameter Argon2id terhadap kapasitas server produksi (kalibrasi cost factor).
+
+## Backend hardening follow-up (implemented in code, this pass)
+- Rate limit refactor: pluggable store interface (RateLimitStore) + in-memory default + Redis fixed-window store (REDIS_URL, RATE_LIMIT_STORE=redis) for multi-instance-safe counters. Keying includes explicit prefix + client IP + bucket + window slot. Fail-open configurable (RATE_LIMIT_FAIL_OPEN).
+- Production hardening: structured JSON request logging option (LOG_FORMAT=json, no secrets/bodies/tokens/ciphertext), safe metrics endpoint (GET /metrics, optional METRICS_TOKEN) with counters (requests/status/401/403/409/429/5xx/sync conflicts), request timeout (REQUEST_TIMEOUT_SECONDS, 504), graceful shutdown (SIGINT/SIGTERM where supported), tighter prod config validation (APP_ENV=production rejects wildcard CORS, validates Redis config).
+- Key bundle lifecycle: PUT /api/keys/bundle supports password-change rewrap (same version, new KDF/wrap metadata + new ciphertext bundle) and AMK rotation (version+1, previous_version, otated_at). Version downgrade rejected (409). Ciphertext-only; raw AMK/DEK/KEK/password never accepted.
+- Ops safety: SQLite backup/restore PowerShell scripts (pps/backend/scripts/backup_db.ps1, estore_db.ps1), README migration/startup notes, "/ready" retained.
+
+Still requires external infra/ops (not fully solvable in code only):
+- Managed Redis deployment/HA/TLS/auth (code supports Redis URL; infra must provide it).
+- Distributed tracing/centralized log sink/alerting dashboards.
+- TLS termination/reverse proxy config and real proxy client-IP policy in deployment.
+- Scheduled/verified backups to off-host storage + restore drills.
+- Postgres migration for multi-node durable primary store (currently SQLite single-node).
+- Stronger production secret management and key-rotation operational runbooks.
+
+

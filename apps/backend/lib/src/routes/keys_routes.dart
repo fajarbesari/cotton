@@ -1,4 +1,4 @@
-import 'package:shelf/shelf.dart';
+﻿import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import '../auth.dart';
@@ -25,6 +25,10 @@ bool _hasForbiddenKeys(Map<String, dynamic> body) {
     'dek_raw',
     'privateKey',
     'private_key',
+    'kek',
+    'kek_raw',
+    'wrappedDek',
+    'rawAmk',
   };
   return body.keys.any(forbidden.contains);
 }
@@ -56,7 +60,7 @@ void registerKeyRoutes(Router router, AppDb db) {
     return jsonResponse(bundle.toJson());
   });
 
-  // PUT /api/keys/bundle (upsert)
+  // PUT /api/keys/bundle (upsert / rotation / password-change rewrap)
   router.put('/keys/bundle', (Request request) async {
     final userId = currentUserId(request);
     if (userId == null) {
@@ -85,8 +89,8 @@ void registerKeyRoutes(Router router, AppDb db) {
 
     final versionRaw = body['version'];
     final version = versionRaw is int ? versionRaw : 1;
-    if (version < 1 || version > 100) {
-      return badRequest('version must be 1..100');
+    if (version < 1 || version > 1000) {
+      return badRequest('version must be 1..1000');
     }
 
     final paramsRaw = body['kdf_params'];
@@ -135,6 +139,64 @@ void registerKeyRoutes(Router router, AppDb db) {
       return badRequest('Unsupported wrap_alg');
     }
 
+    // Optional rotation metadata (ciphertext-only metadata; no secrets).
+    final previousVersionRaw = body['previous_version'];
+    int? previousVersion;
+    if (previousVersionRaw != null) {
+      if (previousVersionRaw is! int || previousVersionRaw < 1 || previousVersionRaw > 1000) {
+        return badRequest('previous_version must be an integer (1..1000)');
+      }
+      previousVersion = previousVersionRaw;
+    }
+    final rotatedAtRaw = body['rotated_at'];
+    DateTime? rotatedAt;
+    if (rotatedAtRaw != null) {
+      if (rotatedAtRaw is! String || DateTime.tryParse(rotatedAtRaw) == null) {
+        return badRequest('rotated_at must be an ISO-8601 string');
+      }
+      rotatedAt = DateTime.parse(rotatedAtRaw).toUtc();
+    }
+
+    final existing = db.getKeyBundle(userId);
+    if (existing != null) {
+      if (version < existing.version) {
+        return jsonResponse({
+          'error': 'Key bundle version downgrade is not allowed',
+          'code': 'version_conflict',
+          'currentVersion': existing.version,
+        }, statusCode: 409);
+      }
+      if (version == existing.version) {
+        // Password-change rewrap (or idempotent metadata update): same version,
+        // new wrapped AMK/KDF params. Do not allow changing rotation history.
+        if (previousVersion != null && previousVersion != existing.previousVersion) {
+          return badRequest('previous_version cannot be changed for same-version rewrap');
+        }
+        previousVersion = existing.previousVersion;
+        rotatedAt = existing.rotatedAt;
+      } else {
+        // Rotation: version must advance by exactly 1 and reference previous.
+        if (version != existing.version + 1) {
+          return badRequest(
+              'Key bundle rotation must increment version by 1 (current=${existing.version})');
+        }
+        previousVersion ??= existing.version;
+        if (previousVersion != existing.version) {
+          return badRequest('previous_version must equal current version on rotation');
+        }
+        rotatedAt ??= DateTime.now().toUtc();
+      }
+    } else {
+      // Initial create: no previous version.
+      if (previousVersion != null) {
+        return badRequest('previous_version is only valid when rotating an existing bundle');
+      }
+      // rotated_at on first create is meaningless; ignore if absent, reject nonsense? allow null.
+      if (rotatedAt != null && version == 1) {
+        // Allow but not required; keep metadata harmless.
+      }
+    }
+
     final stored = db.upsertKeyBundle(
       userId: userId,
       version: version,
@@ -145,6 +207,8 @@ void registerKeyRoutes(Router router, AppDb db) {
       amkNonce: amkNonce!,
       amkCipherText: amkCipherText!,
       amkMac: amkMac!,
+      rotatedAt: rotatedAt,
+      previousVersion: previousVersion,
     );
     return jsonResponse(stored.toJson());
   });

@@ -6,6 +6,7 @@ import 'package:shelf_router/shelf_router.dart';
 import '../auth.dart';
 import '../db.dart';
 import '../http.dart';
+import '../metrics.dart';
 import '../models/encryptbox.dart';
 
 bool _hasForbiddenKeys(Map<String, dynamic> body) {
@@ -219,6 +220,16 @@ void registerSyncRoutes(Router router, AppDb db) {
           'reason': 'conflict_lww_or_ownership',
           'server': result.record.toJson(),
         });
+      }
+    }
+
+    final metrics = request.context[metricsContextKey];
+    if (metrics is AppMetrics) {
+      if (conflicts.isNotEmpty) {
+        metrics.incNamed('sync_push_conflicts', conflicts.length);
+      }
+      if (accepted.isNotEmpty) {
+        metrics.incNamed('sync_push_accepted', accepted.length);
       }
     }
 
