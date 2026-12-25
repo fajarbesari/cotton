@@ -34,7 +34,10 @@ class CottonSyncResult {
 /// - Local SQLite is the source of truth for UI.
 /// - NEVER syncs or logs raw `secretKey`, plaintext note, PIN, or password.
 /// - Only ciphertext + metadata are sent/accepted.
-/// - Remote IDs are deterministic UUIDv5 values derived from local int IDs.
+/// - Remote IDs are random UUIDs kept in `sync_remote_map`; local int IDs are
+///   never used to derive them (they repeat across devices and users).
+/// - Cursors, the AMK and pushed rows are scoped to the signed-in account and
+///   its local user, so users sharing a device never mix.
 class CottonSyncService {
   CottonSyncService(this._api,
       {SecureStorage? secureStorage, KeyEnvelopeService? keyEnvelope})
@@ -48,45 +51,40 @@ class CottonSyncService {
   static const _kAccessToken = 'cotton.backend.accessToken';
   static const _kRefreshToken = 'cotton.backend.refreshToken';
   static const _kSessionId = 'cotton.backend.sessionId';
-  static const _kCursorSince = 'cotton.sync.cursorSince';
-  static const _kCursorSinceId = 'cotton.sync.cursorSinceId';
-  static const _kCursorOpaque = 'cotton.sync.cursor';
-  static const _kLastPushAt = 'cotton.sync.lastPushAt';
-  static const _kAmkB64 = 'cotton.key.amk.b64';
-  static const _kAmkVersion = 'cotton.key.amk.version';
+  static const _kAccount = 'cotton.backend.account';
+  static const _kLocalUserId = 'cotton.backend.localUserId';
 
   static const _uuid = Uuid();
-  // Namespace.url.value from uuid package (URL namespace UUID).
-  static final String _remoteIdNamespace = Namespace.url.value;
-  static const _remoteIdPrefix = 'cotton.encryptbox.local.';
+
+  String? _account;
+  int? _localUserId;
+
+  // Per-account keys. The account is hashed because some platforms use the key
+  // as a file name.
+  String _scoped(String key) =>
+      '$key.${_uuid.v5(Namespace.url.value, 'cotton.account.$_account')}';
+  String get _kCursorSince => _scoped('cotton.sync.cursorSince');
+  String get _kCursorSinceId => _scoped('cotton.sync.cursorSinceId');
+  String get _kCursorOpaque => _scoped('cotton.sync.cursor');
+  String get _kLastPushAt => _scoped('cotton.sync.lastPushAt');
+  String get _kAmkB64 => _scoped('cotton.key.amk.b64');
+  String get _kAmkVersion => _scoped('cotton.key.amk.version');
 
   Future<void>? _inFlight;
   Timer? _debounce;
   UnlockedAmk? _cachedAmk;
 
-  static String remoteIdForLocalEncryptBoxId(int localId) =>
-      _uuid.v5(_remoteIdNamespace, '$_remoteIdPrefix$localId');
+  /// IDs that releases before random remote IDs gave to a local row. They are
+  /// not unique, so they only hint at a match; see [_adoptLegacyRow].
+  static List<String> legacyRemoteIds(int localId) => [
+        _uuid.v5(Namespace.url.value, 'cotton.encryptbox.local.$localId'),
+        'local-$localId',
+      ];
 
-  String remoteIdForLocalId(int localId) => remoteIdForLocalEncryptBoxId(localId);
-
-  int? localIdForRemoteId(String remoteId) {
-    // Current deterministic UUIDv5 mapping.
-    // We cannot reverse UUIDv5; try to match by scanning known local IDs via
-    // caller. This helper only handles legacy local-<id> ids.
-    if (remoteId.startsWith('local-')) {
-      return int.tryParse(remoteId.substring('local-'.length));
-    }
-    return null;
-  }
-
-  Map<String, dynamic> _toCipherPayload(Map<String, dynamic> row) {
-    final localId = row['id'];
-    if (localId is! int) {
-      throw StateError('Cannot sync encryptbox without local int id');
-    }
+  Map<String, dynamic> _toCipherPayload(Map<String, dynamic> row, String remoteId) {
     final updatedAt = _parseDate(row['updatedAt']) ?? DateTime.now().toUtc();
     return <String, dynamic>{
-      'id': remoteIdForLocalId(localId),
+      'id': remoteId,
       'algorithm': row['algorithm'],
       'codecrypt': row['codecrypt'],
       'cipherText': _decodeBytes(row['cipherText']),
@@ -126,9 +124,34 @@ class CottonSyncService {
     await _secureStorage.delete(_kAccessToken);
     await _secureStorage.delete(_kRefreshToken);
     await _secureStorage.delete(_kSessionId);
+    await _secureStorage.delete(_kAccount);
+    await _secureStorage.delete(_kLocalUserId);
+    _account = null;
+    _localUserId = null;
+    _cachedAmk = null;
+  }
+
+  Future<void> _bindAccount(String username, int localUserId) async {
+    final account = username.trim().toLowerCase();
+    if (account != _account) _cachedAmk = null;
+    _account = account;
+    _localUserId = localUserId;
+    await _secureStorage.save(_kAccount, account);
+    await _secureStorage.save(_kLocalUserId, '$localUserId');
   }
 
   Future<bool> restoreSession() async {
+    final account = await _secureStorage.read(_kAccount);
+    final localUserId =
+        int.tryParse(await _secureStorage.read(_kLocalUserId) ?? '');
+    if (account == null || account.isEmpty || localUserId == null) {
+      // Signed out, or a session saved before state was scoped per account:
+      // the next login binds it.
+      return false;
+    }
+    if (account != _account) _cachedAmk = null;
+    _account = account;
+    _localUserId = localUserId;
     final access = await _secureStorage.read(_kAccessToken);
     final refresh = await _secureStorage.read(_kRefreshToken);
     final sessionId = await _secureStorage.read(_kSessionId);
@@ -139,62 +162,61 @@ class CottonSyncService {
     return _api.hasSession;
   }
 
-  /// Best-effort backend sign-in. Tries login then (only when explicitly
-  /// "user not found") register. Never throws; local-first flow must continue.
+  /// Best-effort backend sign-in; creates the account when it does not exist.
+  /// Never throws; local-first flow must continue.
   Future<bool> signInOrRegisterBackend({
     required String username,
     required String password,
+    required int localUserId,
   }) async {
+    await _inFlight; // never switch accounts in the middle of a sync
+    if (!await _authenticate(username, password)) return false;
+    try {
+      await _bindAccount(username, localUserId);
+      await persistSession();
+    } catch (_) {
+      return false;
+    }
+    // Awaited: a sync without the AMK could not open notes from other devices.
+    await ensureKeyEnvelope(password: password);
+    return true;
+  }
+
+  Future<bool> _authenticate(String username, String password) async {
+    final bool notFound;
     try {
       await _api.login(username: username, password: password);
-      await persistSession();
-      unawaited(ensureKeyEnvelope(password: password));
       return true;
     } on CottonApiException catch (e) {
-      if (_isUserNotFound(e)) {
-        // Fall through to register only for explicit "not found".
-      } else if (e.isAuthFailure) {
-        // Wrong password / unauthorized: do NOT register.
-        return false;
-      } else if (e.isServerError) {
-        // Transient server error: backoff/skip.
-        return false;
-      } else {
-        // Other 4xx: do not guess.
-        return false;
-      }
+      notFound = _isUserNotFound(e);
+      // The server answers 401 for both an unknown user and a wrong password,
+      // so it does not reveal which. Registering tells them apart safely: an
+      // existing username is rejected with 409 and nothing changes.
+      if (!notFound && e.statusCode != 401) return false;
     } catch (_) {
-      // Network/transient: skip.
+      return false; // Network/transient: skip.
+    }
+
+    try {
+      await _api.register(username: username, password: password);
+      return true;
+    } on CottonApiException catch (e) {
+      // 409 after a 401 means the password was wrong.
+      if (!e.isConflict || !notFound) return false;
+    } catch (_) {
       return false;
     }
 
-    // Register path (only when login said "user not found").
+    // Explicit "not found" then 409: the account was created meanwhile.
     try {
-      await _api.register(username: username, password: password);
-      await persistSession();
-      unawaited(ensureKeyEnvelope(password: password));
+      await _api.login(username: username, password: password);
       return true;
-    } on CottonApiException catch (e) {
-      if (e.isConflict) {
-        // Race: user exists now -> login once.
-        try {
-          await _api.login(username: username, password: password);
-          await persistSession();
-          unawaited(ensureKeyEnvelope(password: password));
-          return true;
-        } catch (_) {
-          return false;
-        }
-      }
-      // 4xx/5xx: skip.
-      return false;
     } catch (_) {
       return false;
     }
   }
 
   bool _isUserNotFound(CottonApiException e) {
-    // Never treat 401 as "not found" for registration fallback.
     if (e.statusCode == 401 || e.statusCode == 403) return false;
     if (e.statusCode == 404) return true;
     final code = (e.errorCode ?? '').toLowerCase();
@@ -406,9 +428,22 @@ class CottonSyncService {
         await persistSession();
       }
 
-      await _loadCachedAmk();
+      if (await _loadCachedAmk() == null) {
+        // Without the AMK, pulled notes would be skipped for good and pushed
+        // notes would be unreadable elsewhere. The next login unlocks it.
+        return const CottonSyncResult(
+          skipped: true,
+          error: 'Encryption key unavailable; sign in again to sync',
+        );
+      }
+      final userId = _localUserId!;
       final pulled = await _pullAndApply(db);
-      final pushed = await _pushChanged(db);
+      if (!pulled.complete) {
+        // Push only once every remote note is known, so legacy rows are matched
+        // to their server copy before they could get a new remote ID.
+        return CottonSyncResult(pulled: pulled.pulled);
+      }
+      final pushed = await _pushChanged(db, userId);
       await persistSession();
       return CottonSyncResult(
         pulled: pulled.pulled,
@@ -436,6 +471,7 @@ class CottonSyncService {
     // Legacy fallback: if we only have `since`, keep using it without sinceId.
     var pulled = 0;
     var guard = 0;
+    var complete = false;
     while (true) {
       guard++;
       if (guard > 20) break; // safety cap
@@ -482,17 +518,25 @@ class CottonSyncService {
       }
 
       final hasMore = data['hasMore'] == true;
-      if (!hasMore || items.isEmpty) break;
+      if (!hasMore || items.isEmpty) {
+        complete = true;
+        break;
+      }
     }
-    return _PullStats(pulled);
+    return _PullStats(pulled, complete: complete);
   }
 
-  Future<_PushStats> _pushChanged(Database db) async {
-    final rows = await db.query(SqfliteService.databasecottonTableName);
-    final outboxRows = await db.query(
-      SqfliteService.databaseSyncOutboxTableName,
-      where: 'entity = ? AND op = ?',
-      whereArgs: const ['encryptbox', 'destroy'],
+  Future<_PushStats> _pushChanged(Database db, int userId) async {
+    final rows = await db.query(
+      SqfliteService.databasecottonTableName,
+      where: 'userId = ?',
+      whereArgs: [userId],
+    );
+    final outboxRows = await db.rawQuery(
+      'SELECT o.* FROM ${SqfliteService.databaseSyncOutboxTableName} o '
+      'JOIN ${SqfliteService.databasecottonTableName} e ON e.id = o.local_id '
+      'WHERE o.entity = ? AND o.op = ? AND e.userId = ?',
+      ['encryptbox', 'destroy', userId],
     );
 
     if (rows.isEmpty && outboxRows.isEmpty) return const _PushStats(0, 0);
@@ -502,8 +546,8 @@ class CottonSyncService {
     final outboxByRemoteId = <String, Map<String, dynamic>>{};
 
     for (final o in outboxRows) {
-      final remoteId = o['remote_id'];
-      if (remoteId is! String || remoteId.isEmpty) continue;
+      // The outbox `remote_id` is only a local dedupe key; the map is the truth.
+      final remoteId = await _ensureRemoteId(db, o['local_id'] as int);
       outboxByRemoteId[remoteId] = Map<String, dynamic>.from(o);
     }
 
@@ -514,9 +558,9 @@ class CottonSyncService {
           updatedAt == null ||
           updatedAt.toUtc().isAfter(lastPushAt.toUtc());
       if (!shouldPush) continue;
-      final payload = await _toCipherPayloadWithEnvelope(row);
-      final remoteId = payload['id'] as String;
-      pendingByRemoteId[remoteId] = payload;
+      final remoteId = await _ensureRemoteId(db, row['id'] as int);
+      pendingByRemoteId[remoteId] =
+          await _toCipherPayloadWithEnvelope(row, remoteId);
     }
 
     // 2) Durable outbox tombstones. Merge/dedupe by remoteId preferring newest updatedAt.
@@ -525,6 +569,7 @@ class CottonSyncService {
       final outbox = entry.value;
       final payload = _decodeOutboxPayload(outbox['payload_json']);
       if (payload == null) continue;
+      payload['id'] = remoteId;
       _assertCiphertextOnly(payload);
 
       final existing = pendingByRemoteId[remoteId];
@@ -624,6 +669,11 @@ class CottonSyncService {
               await _deleteDestroyOutbox(db, cid);
             }
           }
+        } else if (cid is String && conflict['reason'] == 'ownership_conflict') {
+          // The ID belongs to another account (e.g. this note was first synced
+          // under a different username). Forget it; the next sync assigns a new
+          // one. The local note is left untouched.
+          await _forgetMapping(db, cid);
         }
       }
     }
@@ -704,6 +754,12 @@ class CottonSyncService {
 
     final localId = await _resolveLocalId(db, remoteId);
     if (localId == null) {
+      final adopted = await _adoptLegacyRow(db, remoteId, item);
+      if (adopted == _Adoption.duplicate) return false;
+      if (adopted == _Adoption.adopted) {
+        return _applyRemoteItem(db, item,
+            serverAuthoritative: serverAuthoritative);
+      }
       // No local row. Try to materialize from envelope+AMK (E2E key envelope).
       return await _materializeRemoteItem(db, remoteId, item);
     }
@@ -728,7 +784,15 @@ class CottonSyncService {
       }
     }
 
-    // Update ciphertext/metadata only; preserve local secretKey.
+    // An edit on another device re-encrypts with that device's key, so the key
+    // must follow the ciphertext. Without an envelope the local key is kept.
+    var secretKey = existing['secretKey'];
+    if (_hasEnvelope(item)) {
+      final dek = await _unwrapItemDek(item);
+      if (dek == null) return false; // keep the readable local copy
+      secretKey = jsonEncode(dek);
+    }
+
     await db.update(
       SqfliteService.databasecottonTableName,
       {
@@ -744,7 +808,7 @@ class CottonSyncService {
             ? ((item['reminderEnabled'] == true) ? 1 : 0)
             : existing['reminderEnabled'],
         'updatedAt': (remoteUpdatedAt ?? DateTime.now().toUtc()).toUtc().toIso8601String(),
-        // secretKey intentionally preserved.
+        'secretKey': secretKey,
       },
       where: 'id = ?',
       whereArgs: [localId],
@@ -768,42 +832,17 @@ class CottonSyncService {
     String remoteId,
     Map<String, dynamic> item,
   ) async {
-    // Only materialize when we have an AMK and a valid envelope.
-    final amk = _cachedAmk ?? await _loadCachedAmk();
-    if (amk == null) return false;
-
-    final dekWrapNonce = item['dekWrapNonce'];
-    final dekWrapCipherText = item['dekWrapCipherText'];
-    final dekWrapMac = item['dekWrapMac'];
-    if (dekWrapNonce is! String || dekWrapCipherText is! String || dekWrapMac is! String) {
-      return false; // No envelope; safe skip.
-    }
-    if (dekWrapNonce.isEmpty || dekWrapCipherText.isEmpty || dekWrapMac.isEmpty) {
-      return false;
-    }
-
     // Do not materialize tombstones.
     final deletedAt = item['deletedAt'];
     if (deletedAt != null && deletedAt.toString().isNotEmpty) {
       return false;
     }
 
-    final List<int> dekBytes;
-    try {
-      dekBytes = await _keyEnvelope.unwrapDek(
-        wrapped: WrappedBlob(
-          nonceB64: dekWrapNonce,
-          cipherTextB64: dekWrapCipherText,
-          macB64: dekWrapMac,
-        ),
-        amkBytes: amk.amkBytes,
-      );
-    } catch (_) {
-      // Wrong key / corrupted envelope: safe skip.
-      return false;
-    }
+    // Missing/corrupted envelope or wrong key: safe skip.
+    final dekBytes = await _unwrapItemDek(item);
+    if (dekBytes == null) return false;
 
-    final userId = await _localUserIdFallback(db);
+    final userId = _localUserId;
     if (userId == null) return false;
 
     final remoteUpdatedAt = _parseDate(item['updatedAt']) ?? DateTime.now().toUtc();
@@ -823,8 +862,11 @@ class CottonSyncService {
     };
 
     try {
-      final localId = await db.insert(SqfliteService.databasecottonTableName, row);
-      await _saveMapping(db, remoteId: remoteId, localId: localId);
+      await db.transaction((txn) async {
+        final localId =
+            await txn.insert(SqfliteService.databasecottonTableName, row);
+        await _saveMapping(txn, remoteId: remoteId, localId: localId);
+      });
       return true;
     } catch (e) {
       debugPrint('[CottonSync] materialize failed: ${e.runtimeType}');
@@ -832,15 +874,68 @@ class CottonSyncService {
     }
   }
 
-  Future<int?> _localUserIdFallback(Database db) async {
+  static bool _hasEnvelope(Map<String, dynamic> item) =>
+      ['dekWrapNonce', 'dekWrapCipherText', 'dekWrapMac'].every((k) {
+        final v = item[k];
+        return v is String && v.isNotEmpty;
+      });
+
+  /// The note key from the item's envelope, or null if it cannot be opened.
+  Future<List<int>?> _unwrapItemDek(Map<String, dynamic> item) async {
+    if (!_hasEnvelope(item)) return null;
+    final amk = _cachedAmk ?? await _loadCachedAmk();
+    if (amk == null) return null;
     try {
-      final rows = await db.query(SqfliteService.databaseUserTableName, columns: ['id'], limit: 1);
-      if (rows.isEmpty) return null;
-      final id = rows.first['id'];
-      return id is int ? id : null;
+      return await _keyEnvelope.unwrapDek(
+        wrapped: WrappedBlob(
+          nonceB64: item['dekWrapNonce'] as String,
+          cipherTextB64: item['dekWrapCipherText'] as String,
+          macB64: item['dekWrapMac'] as String,
+        ),
+        amkBytes: amk.amkBytes,
+      );
     } catch (_) {
       return null;
     }
+  }
+
+  /// Links a server record that still has a pre-UUID remote ID to the local row
+  /// it came from. The ID alone proves nothing (every device had the same ones),
+  /// so the note key must match too, or the ciphertext if there is no envelope.
+  Future<_Adoption> _adoptLegacyRow(
+    Database db,
+    String remoteId,
+    Map<String, dynamic> item,
+  ) async {
+    // Current IDs are v4; only v5 and `local-` ones can be legacy.
+    if (!remoteId.startsWith('local-') &&
+        (remoteId.length != 36 || remoteId[14] != '5')) {
+      return _Adoption.none;
+    }
+    final rows = await db.query(
+      SqfliteService.databasecottonTableName,
+      where: 'userId = ?',
+      whereArgs: [_localUserId],
+    );
+    for (final row in rows) {
+      final localId = row['id'] as int;
+      if (!legacyRemoteIds(localId).contains(remoteId)) continue;
+      final bool same;
+      if (_hasEnvelope(item)) {
+        final dek = await _unwrapItemDek(item);
+        same = dek != null && jsonEncode(dek) == row['secretKey'];
+      } else {
+        same = ['cipherText', 'nonce', 'mac'].every((k) =>
+            jsonEncode(_asBytes(item[k], fallback: '[]')) ==
+            jsonEncode(_decodeBytes(row[k])));
+      }
+      if (!same) return _Adoption.none;
+      // Already linked elsewhere: an old duplicate of a note we have.
+      if (await _mappedRemoteId(db, localId) != null) return _Adoption.duplicate;
+      await _saveMapping(db, remoteId: remoteId, localId: localId);
+      return _Adoption.adopted;
+    }
+    return _Adoption.none;
   }
 
   Future<Map<String, dynamic>?> _findLocalRowByRemoteId(Database db, String remoteId) async {
@@ -866,22 +961,24 @@ class CottonSyncService {
   }
 
   Future<void> _deleteDestroyOutbox(Database db, String remoteId) async {
+    final localId = await _resolveLocalId(db, remoteId);
+    if (localId == null) return;
     await db.delete(
       SqfliteService.databaseSyncOutboxTableName,
-      where: 'entity = ? AND op = ? AND remote_id = ?',
-      whereArgs: ['encryptbox', 'destroy', remoteId],
+      where: 'entity = ? AND op = ? AND local_id = ?',
+      whereArgs: ['encryptbox', 'destroy', localId],
     );
   }
 
   Future<void> _clearDestroyOutboxAndPurge(Database db, {required String remoteId}) async {
     final localId = await _resolveLocalId(db, remoteId);
+    if (localId == null) return;
     await db.transaction((txn) async {
       await txn.delete(
         SqfliteService.databaseSyncOutboxTableName,
-        where: 'entity = ? AND op = ? AND remote_id = ?',
-        whereArgs: ['encryptbox', 'destroy', remoteId],
+        where: 'entity = ? AND op = ? AND local_id = ?',
+        whereArgs: ['encryptbox', 'destroy', localId],
       );
-      if (localId == null) return;
       // Purge only if the local row is a tombstone (or already deleted-marked).
       final rows = await txn.query(
         SqfliteService.databasecottonTableName,
@@ -938,68 +1035,67 @@ class CottonSyncService {
       await db.rawUpdate(
         'UPDATE ${SqfliteService.databaseSyncOutboxTableName} '
         'SET attempt_count = attempt_count + 1, last_error = ?, last_attempt_at = ? '
-        'WHERE entity = ? AND op = ? AND remote_id = ?',
-        ['push_not_accepted', nowIso, 'encryptbox', 'destroy', remoteId],
+        'WHERE entity = ? AND op = ? AND local_id = ?',
+        ['push_not_accepted', nowIso, 'encryptbox', 'destroy', outboxByRemoteId[remoteId]!['local_id']],
       );
     }
   }
-
 
   Future<int?> _resolveLocalId(Database db, String remoteId) async {
-    final legacy = localIdForRemoteId(remoteId);
-    if (legacy != null) return legacy;
-
-    // 1) Persistent mapping table (survives across devices/materializations).
-    final mapped = await _lookupMappedLocalId(db, remoteId);
-    if (mapped != null) return mapped;
-
-    // 2) Deterministic mapping: find local row whose computed remoteId matches.
-    // This avoids storing an extra mapping table while keeping IDs stable.
-    final rows = await db.query(SqfliteService.databasecottonTableName, columns: ['id']);
-    for (final row in rows) {
-      final localId = row['id'];
-      if (localId is! int) continue;
-      if (remoteIdForLocalId(localId) == remoteId) return localId;
-    }
-    return null;
+    final rows = await db.query(
+      SqfliteService.databaseSyncRemoteMapTableName,
+      columns: ['local_id'],
+      where: 'remote_id = ? AND entity = ?',
+      whereArgs: [remoteId, 'encryptbox'],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['local_id'] as int;
   }
 
-  Future<int?> _lookupMappedLocalId(Database db, String remoteId) async {
-    try {
-      final rows = await db.query(
+  Future<String?> _mappedRemoteId(Database db, int localId) async {
+    final rows = await db.query(
+      SqfliteService.databaseSyncRemoteMapTableName,
+      columns: ['remote_id'],
+      where: 'local_id = ? AND entity = ?',
+      whereArgs: [localId, 'encryptbox'],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['remote_id'] as String;
+  }
+
+  Future<String> _ensureRemoteId(Database db, int localId) async {
+    final existing = await _mappedRemoteId(db, localId);
+    if (existing != null) return existing;
+    final remoteId = _uuid.v4();
+    await _saveMapping(db, remoteId: remoteId, localId: localId);
+    return remoteId;
+  }
+
+  // Must not fail silently: an unsaved mapping would duplicate the note on
+  // every sync.
+  Future<void> _saveMapping(DatabaseExecutor db,
+      {required String remoteId, required int localId}) async {
+    await db.insert(
+      SqfliteService.databaseSyncRemoteMapTableName,
+      {
+        'remote_id': remoteId,
+        'local_id': localId,
+        'entity': 'encryptbox',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> _forgetMapping(Database db, String remoteId) => db.delete(
         SqfliteService.databaseSyncRemoteMapTableName,
-        columns: ['local_id'],
         where: 'remote_id = ? AND entity = ?',
         whereArgs: [remoteId, 'encryptbox'],
-        limit: 1,
       );
-      if (rows.isEmpty) return null;
-      final v = rows.first['local_id'];
-      return v is int ? v : null;
-    } catch (_) {
-      return null;
-    }
-  }
 
-  Future<void> _saveMapping(Database db, {required String remoteId, required int localId}) async {
-    try {
-      await db.insert(
-        SqfliteService.databaseSyncRemoteMapTableName,
-        {
-          'remote_id': remoteId,
-          'local_id': localId,
-          'entity': 'encryptbox',
-          'created_at': DateTime.now().toUtc().toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    } catch (_) {
-      // Best-effort; deterministic scan can still resolve local-origin rows.
-    }
-  }
-
-  Future<Map<String, dynamic>> _toCipherPayloadWithEnvelope(Map<String, dynamic> row) async {
-    final payload = _toCipherPayload(row);
+  Future<Map<String, dynamic>> _toCipherPayloadWithEnvelope(
+      Map<String, dynamic> row, String remoteId) async {
+    final payload = _toCipherPayload(row, remoteId);
     final amk = _cachedAmk ?? await _loadCachedAmk();
     if (amk == null) return payload;
     try {
@@ -1069,9 +1165,12 @@ class CottonSyncService {
   }
 }
 
+enum _Adoption { none, adopted, duplicate }
+
 class _PullStats {
-  const _PullStats(this.pulled);
+  const _PullStats(this.pulled, {required this.complete});
   final int pulled;
+  final bool complete;
 }
 
 class _PushStats {

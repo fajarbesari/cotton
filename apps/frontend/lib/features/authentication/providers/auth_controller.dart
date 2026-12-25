@@ -59,12 +59,15 @@ class AuthStateController extends _$AuthStateController {
     }
   }
 
-  Future<void> _backendSignInAndSync(Login login) async {
+  Future<void> _backendSignInAndSync(Login login, User user) async {
+    final localUserId = user.id;
+    if (localUserId == null) return;
     try {
       final sync = ref.read(cottonSyncServiceProvider);
       final ok = await sync.signInOrRegisterBackend(
         username: login.username.trim(),
         password: login.password,
+        localUserId: localUserId,
       );
       if (ok) {
         await sync.syncNowAuto();
@@ -81,7 +84,7 @@ class AuthStateController extends _$AuthStateController {
       final user = await _auth.registration(login);
 
       state = state.copyWith(user: user, isLoading: false);
-      unawaited(_backendSignInAndSync(login));
+      unawaited(_backendSignInAndSync(login, user));
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false, user: null);
     }
@@ -125,7 +128,7 @@ class AuthStateController extends _$AuthStateController {
         ),
       };
       if (user != null) {
-        unawaited(_backendSignInAndSync(login));
+        unawaited(_backendSignInAndSync(login, user));
       }
     } catch (e) {
       state = state.copyWith(
