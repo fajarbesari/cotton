@@ -27,6 +27,9 @@ void main() async {
 
   await locator.allReady();
 
+  // Preload theme to avoid a light/dark flash on startup.
+  await locator<ThemeModel>().initialize();
+
   runApp(
     ProviderScope(
       observers: [

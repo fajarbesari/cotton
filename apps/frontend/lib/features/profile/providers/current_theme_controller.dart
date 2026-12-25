@@ -12,8 +12,13 @@ class CurrentThemeController extends _$CurrentThemeController {
 
   @override
   cottonThemeMode build() {
-    unawaited(initialize());
-    return cottonThemeMode.system;
+    // Preloaded in main(); fall back to async init to avoid a theme flash.
+    try {
+      return _theme.currentMode;
+    } catch (_) {
+      unawaited(initialize());
+      return cottonThemeMode.system;
+    }
   }
 
   cottonThemeMode get current => _theme.currentMode;
