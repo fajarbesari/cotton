@@ -1,4 +1,4 @@
-flutter_native_splash:
+﻿flutter_native_splash:
   # This package generates native code to customize Flutter's default white native splash screen
   # with background color and splash image.
   # Steps to make this work:
@@ -37,8 +37,8 @@ flutter_native_splash:
   # remain optional. NOTE that if you specify the [required] color, then you cant 
   # use the [required] background_image in the next section. the reverse is true.
   # select one, they cant work together.
-  color: "#685f12"  ##====================================[REQUIRED]==========
-  #color_dark: "#042a49"
+  color: '#F7F9FB'  ##====================================[REQUIRED]==========
+  color_dark: '#031427'
   # platform-specific color. will override general color if active:
   #color_android: "#42a5f5"
   #color_dark_android: "#042a49"
@@ -63,8 +63,8 @@ flutter_native_splash:
   # general image for all platform (except android 12+):
   # allows you to specify an image used in the splash screen. It must be a
   # png file and should be sized for 4x pixel density.
-  image:                assets/images/splash.png
-  #image_dark:          assets/splash-invert.png
+  image:                assets/images/logo.png
+  image_dark:          assets/images/logo.png
   # platform-specific image. will override general image if active:
   #image_android:       assets/splash-android.png
   #image_dark_android:  assets/splash-invert-android.png
@@ -137,22 +137,22 @@ flutter_native_splash:
   #! ANDROID 12+ configuration:
   android_12:
     # background color
-    color: #685f12
-    # color_dark: "#042a49"
+    color: '#F7F9FB'
+    color_dark: '#031427'
 
     # center-logo
     # If this parameter is not specified, the app's launcher icon will be used instead. 
     # Please note that the splash screen will be clipped to a circle on the center of the screen. 
-    # with background: 960×960 px (fit within circle 640px in diameter)    
-    # without background: 1152×1152 px (fit within circle 768px in diameter)
+    # with background: 960Ã—960 px (fit within circle 640px in diameter)    
+    # without background: 1152Ã—1152 px (fit within circle 768px in diameter)
     # ensure that the most important design elements of your image are placed within a circular area 
     # image: assets/images/logo/blank.png    
-    image: assets/images/splash.png    
-    # image_dark: assets/images/logo/logo-splash2.png  
+    image: assets/images/logo.png    
+    image_dark: assets/images/logo.png  
 
     # center-logo background color
-    icon_background_color: "#111111"
-    # icon_background_color_dark: "#eeeeee"
+    icon_background_color: '#F7F9FB'
+    icon_background_color_dark: '#031427'
 
     # branding:
     # The branding image dimensions must be 800x320 px.

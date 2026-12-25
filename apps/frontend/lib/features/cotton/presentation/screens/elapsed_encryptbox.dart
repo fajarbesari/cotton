@@ -1,7 +1,7 @@
 import 'package:cotton/features/cotton/providers/elapsed_vault_controller.dart';
-import 'package:cotton/core/static/spacing.dart';
-import 'package:cotton/core/static/text_themize.dart';
+import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/countdown.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -11,56 +11,58 @@ class ElapsedcottonScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(elapsedVaultControllerProvider);
+    final l10n = AppLocalizations.of(context);
+    final p = CottonPalette.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text('Elapsed Collection')),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: LayoutSpacing.horizontal,
-        ),
-        child: ListView.builder(
-          shrinkWrap: true,
-          itemCount: state.length,
-          itemBuilder: (context, index) => Card.filled(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: ElementSpacing.horizontal,
-                vertical: ElementSpacing.vertical,
-              ),
-              child: Column(
-                spacing: ElementSpacing.vertical,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'elapsed time',
-                    style: context.titleSmall?.copyWith(
-                      color: context.onSurface,
+      appBar: AppBar(title: Text(l10n?.scheduledNotesTitle ?? 'Scheduled notes')),
+      body: SafeArea(
+        child: state.isEmpty
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: CottonEmptyState(
+                    icon: Icons.schedule_rounded,
+                    title: l10n?.noScheduledNotes ?? 'No scheduled notes',
+                    message: l10n?.noScheduledNotesBody ?? 'Notes with an unlock schedule will appear here.',
+                  ),
+                ),
+              )
+            : ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: state.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (context, index) {
+                  final item = state[index];
+                  final schedule = item.scheduleAt;
+                  if (schedule == null) return const SizedBox.shrink();
+                  final ready = DateTime.now().isAfter(schedule.subtract(const Duration(minutes: 5)));
+                  return CottonCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CottonBadge(
+                          label: ready ? (l10n?.readyNowBadge ?? 'Ready to unlock') : (l10n?.scheduledBadge ?? 'Scheduled'),
+                          status: ready ? CottonBadgeStatus.warning : CottonBadgeStatus.pending,
+                          icon: ready ? Icons.lock_open_rounded : Icons.schedule_rounded,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(ready ? (l10n?.autoErasesIn ?? 'Expires in') : (l10n?.unlocksIn ?? 'Unlocks in'),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary)),
+                        const SizedBox(height: 4),
+                        Countdown(
+                          dateTime: schedule,
+                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                color: ready ? AppColors.error : p.primaryOnSurface,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ],
                     ),
-                  ),
-                  Row(
-                    spacing: ElementSpacing.horizontal,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Countdown(
-                        dateTime: state[index].scheduleAt!,
-                        style: context.titleLarge?.copyWith(
-                          color: context.tertiary,
-                        ),
-                      ),
-                      Text(
-                        'Hours',
-                        style: context.titleSmall?.copyWith(
-                          color: context.onSurface,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  );
+                },
               ),
-            ),
-          ),
-        ),
       ),
     );
   }

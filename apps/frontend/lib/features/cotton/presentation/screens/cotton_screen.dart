@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:cotton/features/cotton/providers/current_localization_controller.dart';
 import 'package:cotton/features/cotton/providers/current_nearest_encryptbox_controller.dart';
 import 'package:cotton/features/cotton/providers/nearest_encryptbox_notifier.dart';
 import 'package:cotton/features/cotton/providers/schedule_reminder_service_provider.dart';
@@ -9,11 +8,11 @@ import 'package:cotton/features/dashboard/presentation/widgets/card_latest.dart'
 import 'package:cotton/features/dashboard/presentation/widgets/near_on_elapsed_card.dart';
 import 'package:cotton/features/dashboard/presentation/widgets/near_waiting_card.dart';
 import 'package:cotton/features/dashboard/presentation/widgets/greeting_profile.dart';
+import 'package:cotton/l10n/app_localization.dart';
 import '../../../authentication/providers/current_user_controller.dart';
-import '../../../../core/static/spacing.dart';
 import '../../../dashboard/presentation/widgets/card_dashboard.dart';
 import '../../../dashboard/presentation/widgets/pin_banner.dart';
-
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -22,48 +21,58 @@ class cottonScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pin = ref.watch(currentUserControllerProvider).value?.pin;
+    final user = ref.watch(currentUserControllerProvider).value;
+    final dashboard = ref.watch(dashboardControllerProvider);
+    final hasPin = user?.pin != null;
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: LayoutSpacing.marginVertical,
             children: [
-              SizedBox(height: LayoutSpacing.spacer),
-              if (pin == null) ...[PinMaterialBanner()],
-              cottonContent(),
+              const GreetingProfile(),
+              const SizedBox(height: 16),
+              if (!hasPin) ...[
+                const PinMaterialBanner(),
+                const SizedBox(height: 16),
+              ],
+              const NearestContainer(),
+              if (dashboard.error != null) ...[
+                CottonInlineAlert(
+                  type: CottonInlineAlertType.error,
+                  title: l10n.dashboardLoadErrorTitle,
+                  message: dashboard.error!,
+                  action: CottonButton(
+                    label: l10n.retry,
+                    variant: CottonButtonVariant.secondary,
+                    height: 40,
+                    onPressed: () => ref.read(dashboardControllerProvider.notifier).initialize(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              CottonSectionHeader(title: l10n.vaultOverview),
+              const SizedBox(height: 12),
+              const DashboardGrid(),
+              const SizedBox(height: 24),
+              CottonSectionHeader(title: l10n.recentActivity),
+              const SizedBox(height: 12),
+              const LatestCard(),
+              if (dashboard.hasLoaded && (dashboard.amount ?? 0) == 0) ...[
+                const SizedBox(height: 24),
+                CottonEmptyState(
+                  icon: Icons.shield_outlined,
+                  title: l10n.vaultEmptyTitle,
+                  message: l10n.vaultEmptyMessage,
+                ),
+              ],
+              const SizedBox(height: 88),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class cottonContent extends HookConsumerWidget {
-  const cottonContent({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(dashboardControllerProvider);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: ElementSpacing.horizontal,
-        vertical: ElementSpacing.vertical,
-      ),
-      child: Column(
-        spacing: ElementSpacing.vertical,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GreetingProfile(),
-          NearestContainer(),
-          state.last != null ? LatestCard() : SizedBox.shrink(),
-          DashboardGrid(),
-        ],
       ),
     );
   }
@@ -77,8 +86,8 @@ class NearestContainer extends HookConsumerWidget {
     final state = ref.watch(nearestEncryptBoxProvider);
     final near = ref.watch(currentNearestEncryptBoxControllerProvider);
     final reminderService = ref.watch(scheduleReminderServiceProvider);
+    final l10n = AppLocalizations.of(context)!;
 
-    // In-app reminder fallback while app is open.
     reminderService.scheduleFor(
       near.encryptBox,
       context,
@@ -100,7 +109,7 @@ class NearestContainer extends HookConsumerWidget {
 
           if (data == NearestFlow.ready && prev?.value != NearestFlow.ready) {
             ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-              const SnackBar(content: Text('A scheduled note is ready to decrypt (5 minutes left).')),
+              SnackBar(content: Text(l10n.scheduledReadySnack)),
             );
           }
 
@@ -108,7 +117,7 @@ class NearestContainer extends HookConsumerWidget {
             final encryptBox = near.encryptBox;
             if (encryptBox != null) {
               ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                const SnackBar(content: Text('A scheduled note expired and was permanently erased.')),
+                SnackBar(content: Text(l10n.scheduledErasedSnack)),
               );
               unawaited(
                 ref
@@ -129,32 +138,39 @@ class NearestContainer extends HookConsumerWidget {
     });
 
     return state.when(
-      data: (data) => switch (data) {
-        NearestFlow.nothing => const SizedBox.shrink(),
-        NearestFlow.waiting => const NearestWaitingCard(),
-        NearestFlow.ready => const NearestElapsedCard(),
-        NearestFlow.expired => const SizedBox.shrink(),
+      data: (data) {
+        final Widget? card = switch (data) {
+          NearestFlow.nothing => null,
+          NearestFlow.waiting => const NearestWaitingCard(),
+          NearestFlow.ready => const NearestElapsedCard(),
+          NearestFlow.expired => null,
+        };
+        if (card == null) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CottonSectionHeader(title: l10n.needsAttention),
+            const SizedBox(height: 12),
+            card,
+            const SizedBox(height: 24),
+          ],
+        );
       },
-      error: (e, s) => Center(child: Text(e.toString())),
+      error: (e, s) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: CottonInlineAlert(
+          type: CottonInlineAlertType.error,
+          title: l10n.nearestLoadErrorTitle,
+          message: l10n.nearestLoadErrorMessage,
+          action: CottonButton(
+            label: l10n.retry,
+            variant: CottonButtonVariant.secondary,
+            height: 40,
+            onPressed: () => ref.read(currentNearestEncryptBoxControllerProvider.notifier).refresh(),
+          ),
+        ),
+      ),
       loading: () => const SizedBox.shrink(),
-    );
-  }
-}
-
-class LocalizationView extends ConsumerWidget {
-  const LocalizationView({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.watch(
-      currentLocalizationControllerProvider.notifier,
-    );
-    return DropdownButton<Locale>(
-      items: controller.supportedLocale
-          .map((e) => DropdownMenuItem(value: e, child: Text(e.languageCode)))
-          .toList(),
-      onChanged: (value) =>
-          value != null ? controller.changeLocale(value) : null,
     );
   }
 }

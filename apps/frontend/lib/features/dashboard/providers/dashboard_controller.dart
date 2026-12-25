@@ -18,6 +18,9 @@ abstract class DashboardState with _$DashboardState {
     int? waiting,
     int? importance,
     EncryptBox? last,
+    @Default(false) bool isLoading,
+    String? error,
+    @Default(false) bool hasLoaded,
   }) = _DashboardState;
 }
 
@@ -50,6 +53,7 @@ class DashboardController extends _$DashboardController {
     if (userId == null) return;
 
     _loading = true;
+    state = state.copyWith(isLoading: true, error: null);
     try {
       final amount = await _dashboard.total(userId);
       final waiting = await _dashboard.waiting(userId);
@@ -63,15 +67,22 @@ class DashboardController extends _$DashboardController {
         destroyed: deleted,
         importance: importance,
         last: latest,
+        isLoading: false,
+        hasLoaded: true,
+        error: null,
       );
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: 'Could not load vault overview');
     } finally {
       _loading = false;
     }
   }
 
   String get dayTime {
-    final dayTime = _dateAndTime.time;
-    if (dayTime.contains('AM')) return 'Selamat Pagi ☀️';
-    return 'Selamat Malam 🌙';
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    if (hour < 21) return 'Good evening';
+    return 'Good night';
   }
 }

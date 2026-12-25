@@ -43,6 +43,9 @@ dependencies:
 
   material_ui: any
   cupertino_ui: any
+  cotton_ui:
+    path: packages/cotton_ui
+  http: ^1.7.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -55,4 +58,5 @@ flutter:
     - assets/lang/language.json
     - assets/avatars/
     - assets/images/splash.png
+    - assets/images/logo.png
   generate: true

@@ -1,9 +1,8 @@
-import 'package:cotton/core/static/border_radius.dart';
-import 'package:cotton/core/utils/extensions_date_time.dart';
+﻿import 'package:cotton/core/utils/extensions_date_time.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/decryption_controller.dart';
-import '../../../../core/static/spacing.dart';
-import '../../../../core/static/text_themize.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -13,259 +12,133 @@ class DecryptionScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(decryptionControllerProvider);
+    final l10n = AppLocalizations.of(context);
+    final p = CottonPalette.of(context);
 
     void onBack() {
       ref.invalidate(decryptionControllerProvider);
       context.pop();
     }
 
+    final note = state.decryptedCotton;
+    final box = state.encryptBox;
+
     return Scaffold(
-      appBar: AppBar(leading: BackButton(onPressed: onBack)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: ElementSpacing.horizontal,
-            vertical: ElementSpacing.vertical,
-          ),
-          child: state.isLoading == true
-              ? _card(CircularProgressIndicator())
-              : _card(cottonView()),
-        ),
+      appBar: AppBar(
+        leading: BackButton(onPressed: onBack),
+        title: Text(l10n?.decryptedNoteTitle ?? 'Unlocked note'),
+      ),
+      body: SafeArea(
+        child: state.isLoading == true
+            ? const Center(child: CircularProgressIndicator())
+            : note == null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: CottonInlineAlert(
+                        type: CottonInlineAlertType.error,
+                        title: l10n?.couldNotUnlockNote ?? "Couldn't unlock this note.",
+                        message: 'Please go back and try again.',
+                        action: CottonButton(
+                          label: l10n?.closeAction ?? 'Close',
+                          variant: CottonButtonVariant.secondary,
+                          onPressed: onBack,
+                        ),
+                      ),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CottonInlineAlert(
+                          type: CottonInlineAlertType.success,
+                          message: l10n?.decryptedNoteBanner ?? 'This note was unlocked locally on your device.',
+                        ),
+                        const SizedBox(height: 16),
+                        CottonSectionHeader(title: l10n?.noteContent ?? 'Note content'),
+                        const SizedBox(height: 12),
+                        CottonCard(
+                          padding: const EdgeInsets.all(16),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 140),
+                            child: SelectableText(
+                              note.body,
+                              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                    color: p.textPrimary,
+                                    height: 1.5,
+                                  ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        CottonSectionHeader(title: l10n?.details ?? 'Details'),
+                        const SizedBox(height: 12),
+                        CottonCard(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            children: [
+                              _MetaRow(
+                                icon: Icons.calendar_today_rounded,
+                                label: l10n?.encryptedOnLabel ?? 'Encrypted on',
+                                value: note.createdAt?.formattedDateMonth ?? '-',
+                              ),
+                              const SizedBox(height: 12),
+                              _MetaRow(
+                                icon: Icons.star_outline_rounded,
+                                label: l10n?.priorityLabel ?? 'Priority',
+                                value: note.importanceLevel.levelIndicate.toString(),
+                              ),
+                              const SizedBox(height: 12),
+                              _MetaRow(
+                                icon: Icons.shield_outlined,
+                                label: l10n?.algorithmLabel ?? 'Algorithm',
+                                value: box?.algorithm ?? '-',
+                              ),
+                              const SizedBox(height: 12),
+                              _MetaRow(
+                                icon: Icons.tag_rounded,
+                                label: l10n?.noteIdShort ?? 'Note ID',
+                                value: box?.codecrypt.toString() ?? '-',
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        CottonButton(
+                          label: l10n?.closeAction ?? 'Close',
+                          variant: CottonButtonVariant.secondary,
+                          expand: true,
+                          onPressed: onBack,
+                        ),
+                      ],
+                    ),
+                  ),
       ),
     );
   }
-
-  Widget _card(Widget child) => IntrinsicHeight(
-    child: Card.filled(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: ElementSpacing.horizontal,
-          vertical: ElementSpacing.vertical,
-        ),
-        child: child,
-      ),
-    ),
-  );
 }
 
-class cottonView extends ConsumerWidget {
-  const cottonView({super.key});
+class _MetaRow extends StatelessWidget {
+  const _MetaRow({required this.icon, required this.label, required this.value});
+  final IconData icon;
+  final String label;
+  final String value;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: LayoutSpacing.vertical,
+  Widget build(BuildContext context) {
+    final p = CottonPalette.of(context);
+    return Row(
       children: [
-        // ScheduleAt(),
-        cottonUuid(),
-        Expanded(child: Center(child: cottonBody())),
-        SizedBox(
-          width: 400,
-          child: Row(
-            spacing: ElementSpacing.horizontal,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              cottonCreateAt(),
-              Flexible(child: CodeCrypt()),
-              Flexible(child: cottonImportanceLevel()),
-            ],
-          ),
+        Icon(icon, size: 18, color: p.primaryOnSurface),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.textSecondary)),
         ),
+        Text(value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w600)),
       ],
     );
   }
 }
 
-class CodeCrypt extends ConsumerWidget {
-  const CodeCrypt({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(decryptionControllerProvider);
-
-    return Card.filled(
-      color: context.secondaryBackground,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: ElementSpacing.horizontal,
-          vertical: ElementSpacing.vertical,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.code, color: context.onSecondaryBackground),
-            Center(
-              child: Text(
-                state.encryptBox?.codecrypt.toString() ?? '',
-                style: context.titleLarge?.copyWith(
-                  color: context.onSurface,
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class cottonUuid extends ConsumerWidget {
-  const cottonUuid({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(decryptionControllerProvider);
-    return Text(
-      state.cotton?.id.toFormattedString() ?? '',
-      style: context.titleSmall?.copyWith(color: context.onSurface),
-    );
-  }
-}
-
-class cottonBody extends ConsumerWidget {
-  const cottonBody({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(decryptionControllerProvider);
-    return SizedBox(
-      height: 140,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: ElementSpacing.horizontal,
-          vertical: ElementSpacing.vertical,
-        ),
-        decoration: BoxDecoration(
-          color: context.primaryBackground,
-          borderRadius: BorderRadius.circular(BorderRadiusX.inner),
-        ),
-        child: Center(
-          child: Text(
-            state.cotton?.body ?? '',
-            style: context.body?.copyWith(
-              color: context.onSurface,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class cottonImportanceLevel extends ConsumerWidget {
-  const cottonImportanceLevel({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(decryptionControllerProvider);
-
-    return Card.filled(
-      color: context.tertiaryBackground,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: ElementSpacing.horizontal,
-          vertical: ElementSpacing.vertical,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.stairs, color: context.onTertiaryBackground),
-            Center(
-              child: Text(
-                state.cotton?.importanceLevel.levelIndicate.toString() ?? '',
-                style: context.titleLarge?.copyWith(
-                  color: context.onSurface,
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class cottonCreateAt extends ConsumerWidget {
-  const cottonCreateAt({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(decryptionControllerProvider);
-    return Column(
-      spacing: ElementSpacing.spacer,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'encryption at',
-          style: context.titleSmall?.copyWith(
-            color: context.secondary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        Row(
-          spacing: ElementSpacing.horizontal,
-          children: [
-            Icon(Icons.date_range, color: context.secondary),
-            Text(
-              state.cotton?.createdAt?.formattedDateMonth ?? "",
-              style: context.label?.copyWith(color: context.onSurface),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-// class ScheduleAt extends ConsumerWidget {
-//   const ScheduleAt({super.key});
-
-//   @override
-//   Widget build(BuildContext context, WidgetRef ref) {
-//     final state = ref.watch(decryptionControllerProvider);
-//     return Column(
-//       spacing: ElementSpacing.spacer,
-//       crossAxisAlignment: CrossAxisAlignment.start,
-//       children: [
-//         Text(
-//           'schedule at',
-//           style: context.titleSmall?.copyWith(
-//             color: context.primary,
-//             fontWeight: FontWeight.bold,
-//           ),
-//         ),
-//         Row(
-//           spacing: ElementSpacing.horizontal,
-//           children: [
-//             Icon(Icons.timelapse, color: context.primary),
-//             Column(
-//               crossAxisAlignment: CrossAxisAlignment.start,
-//               children: [
-//                 Text(
-//                   state.cotton?.scheduleAt?.formattedDateMonth ?? '',
-//                   maxLines: 2,
-//                   style: context.label?.copyWith(color: context.onSurface),
-//                 ),
-//                 Text(
-//                   state.cotton?.scheduleAt?.formattedTime ?? '',
-//                   maxLines: 2,
-//                   style: context.label?.copyWith(color: context.onSurface),
-//                 ),
-//               ],
-//             ),
-//           ],
-//         ),
-//       ],
-//     );
-//   }
-// }

@@ -1,7 +1,6 @@
 import 'package:cotton/features/authentication/providers/current_user_controller.dart';
-import 'package:cotton/core/static/border_radius.dart';
-import 'package:cotton/core/static/spacing.dart';
-import 'package:cotton/core/static/text_themize.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -10,136 +9,39 @@ class UserProfile extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: ElementSpacing.horizontal,
-        vertical: ElementSpacing.vertical,
-      ),
-      decoration: BoxDecoration(
-        color: context.primaryBackground,
-        borderRadius: BorderRadius.circular(BorderRadiusX.outter),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: LayoutSpacing.vertical,
-        children: [
-          Row(
-            spacing: ElementSpacing.horizontal,
+    final state = ref.watch(currentUserControllerProvider);
+    final l10n = AppLocalizations.of(context);
+    final p = CottonPalette.of(context);
+    final name = [state.value?.firstname, state.value?.lastname].whereType<String>().where((e) => e.trim().isNotEmpty).join(' ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CottonSectionHeader(title: l10n?.accountSection ?? 'Account'),
+        const SizedBox(height: 12),
+        CottonCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
             children: [
-              Icon(Icons.people),
-              Text(
-                'Yours',
-                style: context.titleLarge?.copyWith(
-                  color: context.onPrimaryBackground,
-                ),
-              ),
+              _row(context, l10n?.username ?? 'Username', state.value?.login.username ?? '-'),
+              const SizedBox(height: 12),
+              Divider(color: p.borderSubtle, height: 1),
+              const SizedBox(height: 12),
+              _row(context, l10n?.nameLabel ?? 'Name', name.isEmpty ? (l10n?.notSet ?? 'Not set') : name),
             ],
           ),
-          Column(
-            children: [
-              UsernameProfile(),
-              FirstnameProfile(),
-              LastnameProfile(),
-            ],
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
-}
 
-class UsernameProfile extends ConsumerWidget {
-  const UsernameProfile({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(currentUserControllerProvider);
-
-    return Card.filled(
-      color: context.secondary,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: ElementSpacing.horizontal,
-          vertical: ElementSpacing.vertical,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Username',
-              style: context.titleSmall?.copyWith(color: context.onSecondary),
-            ),
-            Text(
-              state.value?.login.username ?? '',
-              style: context.titleSmall?.copyWith(color: context.onSecondary),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class FirstnameProfile extends ConsumerWidget {
-  const FirstnameProfile({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(currentUserControllerProvider);
-
-    return Card.filled(
-      color: context.secondary,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: ElementSpacing.horizontal,
-          vertical: ElementSpacing.vertical,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'First name',
-              style: context.titleSmall?.copyWith(color: context.onSecondary),
-            ),
-            Text(
-              state.value?.firstname ?? '',
-              style: context.titleSmall?.copyWith(color: context.onSecondary),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class LastnameProfile extends ConsumerWidget {
-  const LastnameProfile({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(currentUserControllerProvider);
-
-    return Card.filled(
-      color: context.secondary,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: ElementSpacing.horizontal,
-          vertical: ElementSpacing.vertical,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Last name',
-              style: context.titleSmall?.copyWith(color: context.onSecondary),
-            ),
-            Text(
-              state.value?.lastname ?? 'unfilled',
-              style: context.titleSmall?.copyWith(color: context.onSecondary),
-            ),
-          ],
-        ),
-      ),
+  Widget _row(BuildContext context, String label, String value) {
+    final p = CottonPalette.of(context);
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.textSecondary))),
+        Text(value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w600)),
+      ],
     );
   }
 }

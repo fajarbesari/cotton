@@ -19,13 +19,13 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get welcome => 'Bienvenue sur cotton';
+  String get welcome => 'Bienvenue sur Cotton';
 
   @override
-  String get spontanious => 'une note avec un chiffrement';
+  String get spontanious => 'Vos notes, chiffr?es et priv?es.';
 
   @override
-  String get signin => 'Se connecter avec un nom d\'utilisateur';
+  String get signin => 'Connectez-vous ? votre coffre';
 
   @override
   String get username => 'Nom d\'utilisateur';
@@ -34,82 +34,85 @@ class AppLocalizationsFr extends AppLocalizations {
   String get password => 'Mot de passe';
 
   @override
-  String get loginbutton => 'Connexion';
+  String get loginbutton => 'Se connecter';
 
   @override
-  String get createaccount => 'Commencer le chiffrement';
+  String get createaccount => 'Cr?er un compte';
 
   @override
-  String get policy => 'Politique de confidentialité 2026';
+  String get policy => 'Politique de confidentialit? 2026';
 
   @override
-  String get applicationName => 'cotton';
+  String get applicationName => 'Cotton';
 
   @override
-  String get applicationVersion => '0.1';
+  String get applicationVersion => '1.0.0';
 
   @override
-  String get applicationLegalese => 'licence-mt-territoire';
+  String get applicationLegalese => '? 2026 Cotton. Tous droits r?serv?s.';
 
   @override
   String get errorPasswordValidation =>
-      'Le mot de passe doit contenir au moins 8 caractères';
+      'Le mot de passe doit contenir au moins 8 caract?res.';
 
   @override
-  String get authenticationsuccessful => 'Authentification réussie';
+  String get authenticationsuccessful => 'Connexion r?ussie.';
 
   @override
-  String get authenticationExceptionMessage => 'Échec de l\'authentification';
+  String get authenticationExceptionMessage =>
+      '?chec de la connexion. V?rifiez votre nom d\'utilisateur et votre mot de passe.';
 
   @override
-  String get register => 'S\'inscrire avec un nom d\'utilisateur';
+  String get register => 'Cr?ez votre compte';
 
   @override
-  String get registerheadline => 'commencez à créer une note chiffrée';
+  String get registerheadline => 'Commencez ? prot?ger vos notes';
 
   @override
-  String get registertitle => 'que personne ne peut voir !';
+  String get registertitle =>
+      'Gardez des notes priv?es que vous seul pouvez d?verrouiller.';
 
   @override
-  String get registerbutton => 'S\'inscrire';
+  String get registerbutton => 'Cr?er un compte';
 
   @override
   String get emptyUsernameValidation =>
-      'Le nom d\'utilisateur ne doit pas être vide';
+      'Le nom d\'utilisateur ne peut pas ?tre vide.';
 
   @override
   String get charUsernameValidation =>
-      'Le nom d\'utilisateur doit comporter au moins 5 caractères';
+      'Le nom d\'utilisateur doit contenir au moins 5 caract?res.';
 
   @override
-  String get emptyPasswordValidation => 'Le mot de passe ne peut pas être vide';
+  String get emptyPasswordValidation =>
+      'Le mot de passe ne peut pas ?tre vide.';
 
   @override
   String get charPasswordValidation =>
-      'Le mot de passe doit comporter au moins 8 caractères';
+      'Le mot de passe doit contenir au moins 8 caract?res.';
 
   @override
-  String get registerNow =>
-      'Vous n\'avez pas encore de compte ? Inscrivez-vous dès maintenant';
+  String get registerNow => 'Pas de compte ? Inscrivez-vous';
 
   @override
-  String get registersuccessful => 'Inscription réussie';
+  String get registersuccessful => 'Compte cr?? avec succ?s.';
 
   @override
-  String get registerfailed => 'Impossible de s\'inscrire, veuillez réessayer';
+  String get registerfailed =>
+      'Impossible de cr?er le compte. Veuillez r?essayer.';
 
   @override
-  String get setuppindecryption => 'Configurer le déchiffrement par code PIN !';
+  String get setuppindecryption => 'Configurez votre code PIN de d?chiffrement';
 
   @override
-  String get createpinbutton => 'Créer';
+  String get createpinbutton => 'Cr?er le PIN';
 
   @override
-  String get pincreatesuccessful => 'PIN créé avec succès';
+  String get pincreatesuccessful => 'PIN cr?? avec succ?s.';
 
   @override
   String get pincreatedfailed =>
-      'Échec de la création du PIN, reconnectez-vous !';
+      'Impossible de cr?er le PIN. Veuillez vous reconnecter.';
 
   @override
   String greetingday(DateTime date) {
@@ -133,52 +136,52 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get dashboard => 'tableau de bord';
+  String get dashboard => 'Tableau de bord';
 
   @override
-  String get totalDashboardTitle => 'total';
+  String get totalDashboardTitle => 'Total';
 
   @override
-  String get totalDashboardLabel =>
-      'nombre de cottons créés depuis la création du compte';
+  String get totalDashboardLabel => 'Notes chiffr?es cr??es dans ce compte';
 
   @override
-  String get waitingDashboardTitle => 'en attente';
+  String get waitingDashboardTitle => 'Planifi?es';
 
   @override
-  String get waitingDashboardLabel => 'pour ouverture après le temps écoulé';
+  String get waitingDashboardLabel =>
+      'Notes en attente de d?verrouillage ? l\'heure pr?vue';
 
   @override
-  String get deletedDashboardTitle => 'supprimé';
+  String get deletedDashboardTitle => 'Supprim?es';
 
   @override
-  String get deletedDashboardLabel => 'cotton récupérable après suppression';
+  String get deletedDashboardLabel => 'Notes que vous pouvez encore restaurer';
 
   @override
-  String get importanceDashboardTitle => 'importance';
+  String get importanceDashboardTitle => 'Importantes';
 
   @override
-  String get importanceDashboardLabel => 'le cotton de plus haute priorité';
+  String get importanceDashboardLabel => 'Vos notes les plus prioritaires';
 
   @override
   String get createpininformation =>
-      'nécessaire pour le déchiffrement afin d\'assurer une approche de restriction durable';
+      'Votre PIN est requis pour d?chiffrer les notes et prot?ger l\'acc?s ? votre coffre.';
 
   @override
-  String get erroremptypinvalidation => 'le code PIN ne peut pas être vide';
+  String get erroremptypinvalidation => 'Le PIN ne peut pas ?tre vide.';
 
   @override
   String get errorcharspinvalidation =>
-      'le code PIN doit comporter au moins 7 caractères';
+      'Le PIN doit contenir au moins 7 caract?res.';
 
   @override
-  String get encryption => 'chiffrement';
+  String get encryption => 'Chiffrement';
 
   @override
-  String get createcotton => 'créer';
+  String get createcotton => 'Cr?er';
 
   @override
-  String get decryptionschedulenonactive => 'Planification du déchiffrement';
+  String get decryptionschedulenonactive => 'Planification du d?chiffrement';
 
   @override
   String decryptionscheduleactive(
@@ -203,33 +206,34 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get importancelevel => 'niveau d\'importance';
+  String get importancelevel => 'Niveau de priorit?';
 
   @override
-  String get encrytionbutton => 'chiffrement';
+  String get encrytionbutton => 'Chiffrer la note';
 
   @override
-  String get encryptionsuccessful => 'Chiffrement réussi';
+  String get encryptionsuccessful => 'Note chiffr?e avec succ?s.';
 
   @override
-  String get encryptionfailed => 'Échec du chiffrement, reconnectez-vous !';
+  String get encryptionfailed =>
+      'Impossible de chiffrer la note. Veuillez vous reconnecter.';
 
   @override
   String get encryptioncollectionitemdeleteconfirmationtitle =>
-      'Êtes-vous sûr de vouloir supprimer ?';
+      'Supprimer cette note ?';
 
   @override
-  String get encryptioncollectionitemdeletionaccepted => 'oui';
+  String get encryptioncollectionitemdeletionaccepted => 'Supprimer';
 
   @override
-  String get emptycollection => 'aucun chiffrement n\'a été effectué';
+  String get emptycollection => 'Aucune note chiffr?e pour l\'instant.';
 
   @override
-  String get encryptioncollectionitemdeletiondeclined => 'non';
+  String get encryptioncollectionitemdeletiondeclined => 'Annuler';
 
   @override
   String get encryptioncollectionitemlatestdecryptiontitle =>
-      'dernier déchiffrement à';
+      'Dernier d?chiffrement';
 
   @override
   String encryptioncollectionitemlatestdecryptiondatestamp(
@@ -251,7 +255,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get recycleitemdeletedtitle => 'supprimé le';
+  String get recycleitemdeletedtitle => 'Supprim?e le';
 
   @override
   String recycledeleteddatestamp(
@@ -273,34 +277,34 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get recycledestroytooltip => 'détruire';
+  String get recycledestroytooltip => 'Supprimer d?finitivement';
 
   @override
-  String get recyclerestoretooltip => 'restaurer';
+  String get recyclerestoretooltip => 'Restaurer';
 
   @override
-  String get emptyrecycle => 'aucun chiffrement n\'a été recyclé';
+  String get emptyrecycle => 'La corbeille est vide.';
 
   @override
-  String get profile => 'profil';
+  String get profile => 'Profil';
 
   @override
-  String get yours => 'vos informations';
+  String get yours => 'Vos informations';
 
   @override
-  String get usernameprofile => 'nom d\'utilisateur';
+  String get usernameprofile => 'Nom d\'utilisateur';
 
   @override
-  String get firstnameprofile => 'prénom';
+  String get firstnameprofile => 'Pr?nom';
 
   @override
-  String get lastnameprofile => 'nom de famille';
+  String get lastnameprofile => 'Nom';
 
   @override
-  String get preferences => 'préférences';
+  String get preferences => 'Pr?f?rences';
 
   @override
-  String get algorithmpreferenceslabel => 'algorithme';
+  String get algorithmpreferenceslabel => 'Algorithme';
 
   @override
   String algoritmpreferences(String algorithm) {
@@ -308,7 +312,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get secretkeypreferenceslabel => 'clé secrète';
+  String get secretkeypreferenceslabel => 'Cl? secr?te';
 
   @override
   String secretkeypreferences(String secretkey) {
@@ -316,7 +320,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get thememodepreferenceslabel => 'mode thème';
+  String get thememodepreferenceslabel => 'Th?me';
 
   @override
   String thememodepreferences(String thememode) {
@@ -324,35 +328,35 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get modifyprofilepopmenu => 'modifier le profil';
+  String get modifyprofilepopmenu => 'Modifier le profil';
 
   @override
-  String get changeencryptorpopmenu => 'changer l\'algorithme de chiffrement';
+  String get changeencryptorpopmenu => 'Modifier les param?tres de chiffrement';
 
   @override
-  String get aboutpopmenu => 'à propos';
+  String get aboutpopmenu => '? propos';
 
   @override
-  String get logoutpopmenu => 'déconnexion';
+  String get logoutpopmenu => 'Se d?connecter';
 
   @override
-  String get modifyprofiletitle => 'modifier le profil';
+  String get modifyprofiletitle => 'Modifier le profil';
 
   @override
-  String get newusername => 'nouveau nom d\'utilisateur';
+  String get newusername => 'Nouveau nom d\'utilisateur';
 
   @override
-  String get newfirstname => 'nouveau prénom';
+  String get newfirstname => 'Nouveau pr?nom';
 
   @override
-  String get newlastname => 'nouveau nom de famille';
+  String get newlastname => 'Nouveau nom';
 
   @override
   String get modifyusernameinformation =>
-      'il n\'y a pas d\'exception pour modifier le nom d\'utilisateur sauf en cas d\'erreurs compréhensibles';
+      'Ne changez votre nom d\'utilisateur que si n?cessaire. Vous l\'utiliserez pour vous connecter.';
 
   @override
-  String get modifyencryptortitle => 'modifier l\'algorithme de chiffrement';
+  String get modifyencryptortitle => 'Param?tres de chiffrement';
 
   @override
   String modifyencryptoralgorithmselected(String algorithm) {
@@ -366,23 +370,22 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get modifysecreykeyinformation =>
-      'pour maximiser la sécurité, pensez à générer une nouvelle clé secrète !';
+      'Pour une s?curit? renforc?e, g?n?rez une nouvelle cl? secr?te.';
 
   @override
-  String get logoutconfirmation =>
-      'Êtes-vous sûr de vouloir vous déconnecter ?';
+  String get logoutconfirmation => 'Se d?connecter de Cotton ?';
 
   @override
-  String get logoutconfirmationaccepted => 'oui';
+  String get logoutconfirmationaccepted => 'Se d?connecter';
 
   @override
-  String get logoutconfirmationdeclined => 'non';
+  String get logoutconfirmationdeclined => 'Annuler';
 
   @override
-  String get nearestdecryption => 'prochain déchiffrement';
+  String get nearestdecryption => 'Prochain d?verrouillage';
 
   @override
-  String get nearestdecryptionhoursremaining => 'heures restantes';
+  String get nearestdecryptionhoursremaining => 'Temps restant';
 
   @override
   String nearesthourscountdown(String time) {
@@ -409,7 +412,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get latestdecyption => 'dernier déchiffrement';
+  String get latestdecyption => 'Dernier d?chiffrement';
 
   @override
   String latestdecryptiondatestamp(
@@ -441,5 +444,624 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String latestdecryptioncodecrypt(String code) {
     return 'codecrypt $code';
+  }
+
+  @override
+  String get vaultOverview => 'Aper?u du coffre';
+
+  @override
+  String get recentActivity => 'Activit? r?cente';
+
+  @override
+  String get needsAttention => 'N?cessite votre attention';
+
+  @override
+  String get greetingMorning => 'Bonjour';
+
+  @override
+  String get greetingAfternoon => 'Bon apr?s-midi';
+
+  @override
+  String get greetingEvening => 'Bonsoir';
+
+  @override
+  String get greetingNight => 'Bonne nuit';
+
+  @override
+  String greetingMorningName(String name) {
+    return 'Bonjour, $name';
+  }
+
+  @override
+  String greetingAfternoonName(String name) {
+    return 'Bon apr?s-midi, $name';
+  }
+
+  @override
+  String greetingEveningName(String name) {
+    return 'Bonsoir, $name';
+  }
+
+  @override
+  String greetingNightName(String name) {
+    return 'Bonne nuit, $name';
+  }
+
+  @override
+  String get vaultReadySubtitle => 'Votre coffre est pr?t.';
+
+  @override
+  String get vaultSetupSubtitle => 'Configurez votre code PIN pour commencer.';
+
+  @override
+  String get protectVaultTitle => 'Prot?gez votre coffre';
+
+  @override
+  String get protectVaultMessage =>
+      'Cr?ez un code PIN de d?chiffrement avant d\'ouvrir des notes chiffr?es. Vos notes restent verrouill?es jusque-l?.';
+
+  @override
+  String get vaultProtectedTitle => 'Coffre prot?g?';
+
+  @override
+  String get vaultProtectedMessage =>
+      'Votre code PIN de d?chiffrement est d?fini. Les notes chiffr?es ne peuvent ?tre ouvertes qu\'avec celui-ci.';
+
+  @override
+  String get statTotalNotes => 'Total des notes';
+
+  @override
+  String get statTotalNotesDesc => 'Notes chiffr?es dans votre coffre';
+
+  @override
+  String get statScheduled => 'Planifi?es';
+
+  @override
+  String get statScheduledDesc => 'En attente de l\'heure de d?verrouillage';
+
+  @override
+  String get statRecycleBin => 'Dans la corbeille';
+
+  @override
+  String get statRecycleBinDesc => 'Notes supprim?es que vous pouvez restaurer';
+
+  @override
+  String get statImportant => 'Importantes';
+
+  @override
+  String get statImportantDesc => 'Marqu?es comme priorit? ?lev?e';
+
+  @override
+  String get lastUnlocked => 'Dernier d?verrouillage';
+
+  @override
+  String get unlockedBadge => 'D?verrouill?e';
+
+  @override
+  String get noActivityYet => 'Aucune activit? pour l\'instant';
+
+  @override
+  String get noActivityYetDesc =>
+      'Lorsque vous d?chiffrez une note, le dernier d?verrouillage appara?tra ici.';
+
+  @override
+  String noteIdLabel(String id) {
+    return 'ID de note $id';
+  }
+
+  @override
+  String get vaultEmptyTitle => 'Votre coffre est vide';
+
+  @override
+  String get vaultEmptyMessage =>
+      'Cr?ez votre premi?re note chiffr?e. Elle sera prot?g?e et lisible uniquement avec votre code PIN.';
+
+  @override
+  String get dashboardLoadErrorTitle =>
+      'Impossible de charger l\'aper?u du coffre';
+
+  @override
+  String get retry => 'R?essayer';
+
+  @override
+  String get nextUnlock => 'Prochain d?verrouillage';
+
+  @override
+  String get unlocksIn => 'D?verrouillage dans';
+
+  @override
+  String unlockWindowOpens(String date, String time) {
+    return 'La fen?tre de d?verrouillage s\'ouvre le $date ? $time.';
+  }
+
+  @override
+  String unlockWindowOpened(String date, String time) {
+    return 'La fen?tre de d?verrouillage s\'est ouverte le $date ? $time.';
+  }
+
+  @override
+  String get fiveMinuteWarning =>
+      'Vous aurez 5 minutes pour d?chiffrer avant que la note ne soit d?finitivement effac?e.';
+
+  @override
+  String get decryptBeforeErased => 'D?chiffrez avant l\'effacement';
+
+  @override
+  String get autoErasesIn => 'Effacement automatique dans';
+
+  @override
+  String get decryptNow => 'D?chiffrer maintenant';
+
+  @override
+  String get scheduledBadge => 'Planifi?e';
+
+  @override
+  String get readyNowBadge => 'Pr?te maintenant';
+
+  @override
+  String get readyNowBody =>
+      'Cette note est disponible maintenant. ? la fin du minuteur, elle sera d?finitivement effac?e.';
+
+  @override
+  String get scheduledReadySnack =>
+      'Une note planifi?e est pr?te. Vous avez 5 minutes pour la d?chiffrer.';
+
+  @override
+  String get scheduledErasedSnack =>
+      'Note planifi?e effac?e. La fen?tre de d?verrouillage est termin?e.';
+
+  @override
+  String get nearestLoadErrorTitle => 'Impossible de charger la note planifi?e';
+
+  @override
+  String get nearestLoadErrorMessage => 'V?rifiez puis r?essayez.';
+
+  @override
+  String get navHome => 'Accueil';
+
+  @override
+  String get navVault => 'Coffre';
+
+  @override
+  String get navProfile => 'Profil';
+
+  @override
+  String get loginWelcomeBack => 'Bon retour';
+
+  @override
+  String get loginSubtitle =>
+      'D?verrouillez votre coffre chiffr? sur cet appareil.';
+
+  @override
+  String get loginUsernameHint => 'Entrez votre nom d\'utilisateur';
+
+  @override
+  String get loginPasswordHint => 'Entrez votre mot de passe';
+
+  @override
+  String get loginErrorInvalid =>
+      'Le nom d\'utilisateur ou le mot de passe ne correspond pas.';
+
+  @override
+  String get loginErrorGeneric =>
+      'Impossible de se connecter pour le moment. R?essayez.';
+
+  @override
+  String get registerLocalTitle => 'Cr?er un compte local';
+
+  @override
+  String get registerLocalSubtitle =>
+      'Ce compte aide ? prot?ger votre coffre sur cet appareil.';
+
+  @override
+  String get registerUsernameHint => 'Choisissez un nom d\'utilisateur';
+
+  @override
+  String get registerUsernameHelper => 'Au moins 3 caract?res.';
+
+  @override
+  String get registerPasswordHint => 'Cr?ez un mot de passe';
+
+  @override
+  String get registerPasswordHelper =>
+      'Au moins 8 caract?res. Utilisez quelque chose dont vous vous souviendrez.';
+
+  @override
+  String get registerErrorExists => 'Ce nom d\'utilisateur est d?j? pris.';
+
+  @override
+  String get registerErrorGeneric =>
+      'Impossible de cr?er le compte. R?essayez.';
+
+  @override
+  String get createPinTitle => 'Cr?er un code PIN';
+
+  @override
+  String get createPinHeadline => 'Prot?gez votre coffre';
+
+  @override
+  String get createPinBody =>
+      'Cr?ez un code PIN ? 7 chiffres pour d?verrouiller les notes chiffr?es sur cet appareil.';
+
+  @override
+  String get createPinLabel => 'Code PIN ? 7 chiffres';
+
+  @override
+  String get createPinHelper =>
+      'Choisissez un code PIN dont vous vous souviendrez.';
+
+  @override
+  String get createPinWarning =>
+      'Ce code PIN est utilis? uniquement sur cet appareil. Gardez-le en s?curit?.';
+
+  @override
+  String get savePin => 'Enregistrer le code PIN';
+
+  @override
+  String get pinSaved => 'Code PIN enregistr?.';
+
+  @override
+  String get pinSaveError =>
+      'Impossible d\'enregistrer le code PIN. R?essayez.';
+
+  @override
+  String get enterPinTitle => 'Entrer le code PIN';
+
+  @override
+  String get enterPinBody =>
+      'Entrez votre code PIN ? 7 chiffres pour d?verrouiller cette note chiffr?e.';
+
+  @override
+  String get noPinTitle => 'Aucun code PIN';
+
+  @override
+  String get noPinBody =>
+      'Cr?ez d\'abord un code PIN pour prot?ger et d?verrouiller vos notes.';
+
+  @override
+  String get wrongPin => 'Code PIN incorrect. R?essayez.';
+
+  @override
+  String get cancel => 'Annuler';
+
+  @override
+  String get close => 'Fermer';
+
+  @override
+  String get trustLocalEncrypted => 'Chiffr? et stock? sur cet appareil.';
+
+  @override
+  String get vaultTitle => 'Coffre';
+
+  @override
+  String get newNote => 'Nouvelle note';
+
+  @override
+  String get recycleBin => 'Corbeille';
+
+  @override
+  String get noteEncrypted => 'Note chiffr?e';
+
+  @override
+  String get noteIdShort => 'ID de note';
+
+  @override
+  String get lastUnlockedLabel => 'Dernier d?verrouillage';
+
+  @override
+  String get neverUnlocked => 'Jamais d?verrouill?e';
+
+  @override
+  String get algorithmLabel => 'Algorithme';
+
+  @override
+  String get priorityLabel => 'Priorit?';
+
+  @override
+  String get moveToRecycleTitle => 'D?placer vers la corbeille ?';
+
+  @override
+  String get moveToRecycleBody =>
+      'Cette note sera d?plac?e vers la corbeille. Vous pourrez la restaurer plus tard.';
+
+  @override
+  String get move => 'D?placer';
+
+  @override
+  String get noteMovedToRecycle => 'Note d?plac?e vers la corbeille.';
+
+  @override
+  String get decryptedNoteTitle => 'Note d?verrouill?e';
+
+  @override
+  String get decryptedNoteBanner =>
+      'Cette note a ?t? d?verrouill?e localement sur votre appareil.';
+
+  @override
+  String get noteContent => 'Contenu de la note';
+
+  @override
+  String get encryptedOnLabel => 'Chiffr?e le';
+
+  @override
+  String get closeAction => 'Fermer';
+
+  @override
+  String get unlockingNote => 'D?verrouillage...';
+
+  @override
+  String get couldNotUnlockNote =>
+      'Impossible de d?verrouiller cette note. R?essayez.';
+
+  @override
+  String get details => 'D?tails';
+
+  @override
+  String get createEncryptedNoteTitle => 'Cr?er une note chiffr?e';
+
+  @override
+  String get createNoteTrust =>
+      'Votre note sera chiffr?e et stock?e uniquement sur cet appareil.';
+
+  @override
+  String get secretNoteLabel => 'Note secr?te';
+
+  @override
+  String get secretNoteHint => '?crivez la note que vous souhaitez prot?ger...';
+
+  @override
+  String get secretNoteHelper => '1000 caract?res maximum.';
+
+  @override
+  String get noteEmptyError => 'La note ne peut pas ?tre vide.';
+
+  @override
+  String get scheduleSection => 'Planification du d?verrouillage (facultatif)';
+
+  @override
+  String get noSchedule => 'Sans planification';
+
+  @override
+  String get setUnlockSchedule => 'D?finir une planification';
+
+  @override
+  String get scheduleHelper =>
+      'Si planifi?e, cette note ne peut ?tre d?verrouill?e que pendant la fen?tre d?finie.';
+
+  @override
+  String get pickTime => 'Choisir l\'heure';
+
+  @override
+  String get removeSchedule => 'Supprimer la planification';
+
+  @override
+  String get scheduleFutureError => 'Choisissez une date future.';
+
+  @override
+  String get unlockWindowInfo =>
+      'Fen?tre de d?verrouillage : 5 derni?res minutes avant l\'expiration.';
+
+  @override
+  String get reminderToggle => 'Me rappeler';
+
+  @override
+  String get reminderHelper =>
+      'Rappel local sur cet appareil. Si les notifications OS ne sont pas autoris?es, les rappels apparaissent quand l\'application est ouverte.';
+
+  @override
+  String get prioritySection => 'Priorit?';
+
+  @override
+  String get priorityLow => 'Faible';
+
+  @override
+  String get priorityNormal => 'Normale';
+
+  @override
+  String get priorityHigh => '?lev?e';
+
+  @override
+  String get priorityCritical => 'Critique';
+
+  @override
+  String get encryptAndSave => 'Chiffrer et enregistrer';
+
+  @override
+  String get encrypting => 'Chiffrement...';
+
+  @override
+  String get noteEncryptedSuccess => 'Note chiffr?e avec succ?s.';
+
+  @override
+  String get noteEncryptFailed => 'Impossible de chiffrer la note. R?essayez.';
+
+  @override
+  String get sessionNotActive => 'Session inactive. Veuillez vous reconnecter.';
+
+  @override
+  String get scheduleSoonTitle => 'Planification tr?s proche';
+
+  @override
+  String get scheduleSoonBody =>
+      'Cette planification est dans moins de 5 minutes. La note peut devenir pr?te bient?t et expirer rapidement. Continuer ?';
+
+  @override
+  String get continueAction => 'Continuer';
+
+  @override
+  String get recycleBinTitle => 'Corbeille';
+
+  @override
+  String get recycleInfo =>
+      'Les notes ici restent sur cet appareil jusqu\'? suppression d?finitive.';
+
+  @override
+  String get recycleEmptyTitle => 'La corbeille est vide';
+
+  @override
+  String get recycleEmptyBody =>
+      'Les notes d?plac?es ici peuvent ?tre restaur?es ou supprim?es d?finitivement.';
+
+  @override
+  String get deletedOn => 'Supprim?e le';
+
+  @override
+  String get restore => 'Restaurer';
+
+  @override
+  String get deleteForever => 'Supprimer d?finitivement';
+
+  @override
+  String get restoreSuccess => 'Note restaur?e.';
+
+  @override
+  String get deleteForeverTitle => 'Supprimer d?finitivement cette note ?';
+
+  @override
+  String get deleteForeverBody =>
+      'Cette action est irr?versible. La note sera supprim?e de cet appareil.';
+
+  @override
+  String get deletedForeverSuccess => 'Note supprim?e d?finitivement.';
+
+  @override
+  String get profileTitle => 'Profil';
+
+  @override
+  String get accountSection => 'Compte';
+
+  @override
+  String get securitySection => 'S?curit?';
+
+  @override
+  String get appSection => 'Application';
+
+  @override
+  String get nameLabel => 'Nom';
+
+  @override
+  String get notSet => 'Non d?fini';
+
+  @override
+  String get pinStatusLabel => 'Code PIN du coffre';
+
+  @override
+  String get pinActive => 'Actif';
+
+  @override
+  String get pinNotSet => 'Non d?fini';
+
+  @override
+  String get themeLabel => 'Th?me';
+
+  @override
+  String get themeLight => 'Clair';
+
+  @override
+  String get themeDark => 'Sombre';
+
+  @override
+  String get aboutCotton => '? propos de Cotton';
+
+  @override
+  String get signOut => 'Se d?connecter';
+
+  @override
+  String get editProfile => 'Modifier le profil';
+
+  @override
+  String get saveChanges => 'Enregistrer';
+
+  @override
+  String get profileUpdated => 'Profil mis ? jour.';
+
+  @override
+  String get profileUpdateFailed => 'Impossible de mettre ? jour le profil.';
+
+  @override
+  String get firstNameLabel => 'Pr?nom';
+
+  @override
+  String get lastNameLabel => 'Nom de famille';
+
+  @override
+  String get optional => 'Facultatif';
+
+  @override
+  String get usernameHelper => 'Utilisez un nom que vous reconna?trez.';
+
+  @override
+  String get nameValidation =>
+      'Le nom ne peut contenir que des lettres et des espaces.';
+
+  @override
+  String get usernameMinValidation =>
+      'Le nom d\'utilisateur doit contenir au moins 3 caract?res.';
+
+  @override
+  String get encryptionSettingsTitle => 'Param?tres de chiffrement';
+
+  @override
+  String get sensitiveSettings => 'Param?tres sensibles';
+
+  @override
+  String get sensitiveKeyWarning =>
+      'Votre cl? de chiffrement est stock?e localement sur cet appareil. La modifier peut rendre les anciennes notes illisibles.';
+
+  @override
+  String get algorithmHelper =>
+      'Algorithme utilis? pour chiffrer les nouvelles notes.';
+
+  @override
+  String get encryptionKeyLabel => 'Cl? de chiffrement';
+
+  @override
+  String get keyHiddenSafety => 'Masqu?e pour votre s?curit?';
+
+  @override
+  String get reveal => 'Afficher';
+
+  @override
+  String get hide => 'Masquer';
+
+  @override
+  String get generateNewKey => 'G?n?rer une nouvelle cl?';
+
+  @override
+  String get generateKeyTitle => 'G?n?rer une nouvelle cl? de chiffrement ?';
+
+  @override
+  String get generateKeyBody =>
+      'Une nouvelle cl? sera stock?e sur cet appareil. Assurez-vous de comprendre l\'impact avant de continuer.';
+
+  @override
+  String get newKeyGenerated => 'Nouvelle cl? de chiffrement g?n?r?e.';
+
+  @override
+  String get keyGenerateFailed => 'Impossible de g?n?rer la cl?.';
+
+  @override
+  String get scheduledNotesTitle => 'Notes planifi?es';
+
+  @override
+  String get noScheduledNotes => 'Aucune note planifi?e';
+
+  @override
+  String get noScheduledNotesBody =>
+      'Les notes avec une planification appara?tront ici.';
+
+  @override
+  String get logoutTitle => 'Se d?connecter de Cotton ?';
+
+  @override
+  String get logoutBody =>
+      'Vous pourrez vous reconnecter ? tout moment. Vos notes chiffr?es restent sur cet appareil.';
+
+  @override
+  String get lockedBadge => 'Verrouill?e';
+
+  @override
+  String profileSemantics(String name) {
+    return 'Profil : $name';
   }
 }

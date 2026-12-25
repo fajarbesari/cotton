@@ -1,5 +1,5 @@
 {
-  "id" : "en",
+  "id": "en",
   "@@locale": "en",
   "numberargument": "{num}",
   "@numberargument": {
@@ -19,15 +19,15 @@
       }
     }
   },
-  "welcome": "Welcome to cotton",
+  "welcome": "Welcome to Cotton",
   "@welcome": {
     "description": "headline login text"
   },
-  "spontanious": "a note with an encryption",
+  "spontanious": "Your notes, encrypted and private.",
   "@spontanious": {
     "description": "label login text"
   },
-  "signin": "Sign in with Username",
+  "signin": "Sign in to your vault",
   "@signin": {
     "description": "title login form"
   },
@@ -39,11 +39,11 @@
   "@password": {
     "description": "label password field"
   },
-  "loginbutton": "Login",
+  "loginbutton": "Sign in",
   "@loginbutton": {
     "description": "label login button"
   },
-  "createaccount": "Get going crypting",
+  "createaccount": "Create an account",
   "@createaccount": {
     "description": "label navigate text button register"
   },
@@ -51,87 +51,91 @@
   "@policy": {
     "description": "label navigate privacy policy"
   },
-  "applicationName": "cotton",
+  "applicationName": "Cotton",
   "@applicationName": {
     "description": "label application name"
   },
-  "applicationVersion": "0.1",
+  "applicationVersion": "1.0.0",
   "@applicationVersion": {
     "description": "label application version"
   },
-  "applicationLegalese": "mt-teritory-license",
+  "applicationLegalese": "? 2026 Cotton. All rights reserved.",
   "@applicationLegalese": {
     "description": "label legale and lisence"
   },
-  "errorPasswordValidation": "Password must contains equals or more than 8 characters",
+  "errorPasswordValidation": "Password must be at least 8 characters.",
   "@errorPasswordValidation": {
     "description": "label error password validation"
   },
-  "authenticationsuccessful": "Authentication succesfull",
+  "authenticationsuccessful": "Signed in successfully.",
   "@authenticationsuccessful": {
     "description": "label authentication successful"
   },
-  "authenticationExceptionMessage": "Authentication failed",
+  "authenticationExceptionMessage": "Sign-in failed. Check your username and password.",
   "@authenticationExceptionMessage": {
     "description": "label authentication failed"
   },
-  "register": "Register with Username",
+  "register": "Create your account",
   "@register": {
     "description": "title register form"
   },
-  "registerheadline" : "begin to create an encryption note",
-  "@registerheadline": {"description": "headline text for register"},
-  "registertitle" : "which anyone couldn't see !",
-  "@registertitle": {"description": "title text for register title"},
-  "registerbutton": "Register",
+  "registerheadline": "Start protecting your notes",
+  "@registerheadline": {
+    "description": "headline text for register"
+  },
+  "registertitle": "Keep private notes only you can unlock.",
+  "@registertitle": {
+    "description": "title text for register title"
+  },
+  "registerbutton": "Create account",
   "@registerbutton": {
     "description": "label text register button"
   },
-  "emptyUsernameValidation": "Username cannot be left blank",
+  "emptyUsernameValidation": "Username can't be empty.",
   "@emptyUsernameValidation": {
     "description": "label empty username validatin"
   },
-  "charUsernameValidation": "Username must be at least 5 characters long",
+  "charUsernameValidation": "Username must be at least 5 characters.",
   "@charUsernameValidation": {
     "description": "label 5 chars username validation"
   },
-  "emptyPasswordValidation": "Password cannot be left blank",
+  "emptyPasswordValidation": "Password can't be empty.",
   "@emptyPasswordValidation": {
     "description": "label empty password validation"
   },
-  "charPasswordValidation": "Password must be at least 8 characters long",
+  "charPasswordValidation": "Password must be at least 8 characters.",
   "@charPasswordValidation": {
     "description": "label 8 chars password validation"
   },
-  "registerNow": "Don't have an account? Sign up now",
+  "registerNow": "Don't have an account? Sign up",
   "@registerNow": {
     "description": "label text navigate button register"
   },
-  "registersuccessful": "register successful",
+  "registersuccessful": "Account created successfully.",
   "@registersuccessful": {
     "description": "label text for register successful"
   },
-  "registerfailed": "Unable to register, Please try again",
+  "registerfailed": "Couldn't create your account. Please try again.",
   "@registerfailed": {
     "description": "label register failed"
   },
-  "setuppindecryption": "set up pin decryption !",
+  "setuppindecryption": "Set up your decryption PIN",
   "@setuppindecryption": {
     "description": "title pin set up decryption"
   },
-  "createpinbutton": "create",
+  "createpinbutton": "Create PIN",
   "@createpinbutton": {
     "description": "label button navigate create pin"
   },
-  "pincreatesuccessful": "pin successful created",
+  "pincreatesuccessful": "PIN created successfully.",
   "@pincreatesuccessful": {
     "description": "label text when pin created successfuly"
   },
-  "pincreatedfailed": "pin creation failed, required relogged in !",
+  "pincreatedfailed": "Couldn't create PIN. Please sign in again.",
   "@pincreatedfailed": {
     "description": "label text when the creation of pin get fails"
   },
-  "greetingday": "good {date}",
+  "greetingday": "Good {date}",
   "@greetingday": {
     "description": "greeting with day sessions",
     "placeholders": {
@@ -161,67 +165,67 @@
       }
     }
   },
-  "dashboard": "dashboard",
+  "dashboard": "Dashboard",
   "@dashboard": {
     "description": "label text dashboard"
   },
-  "totalDashboardTitle": "total",
+  "totalDashboardTitle": "Total",
   "@totalDashboardTitle": {
     "description": "title dashboard for total amount cotton created"
   },
-  "totalDashboardLabel": "cotton amount since the account was created",
+  "totalDashboardLabel": "Encrypted notes created in this account",
   "@totalDashboardLabel": {
     "description": "label text for total amount"
   },
-  "waitingDashboardTitle": "waiting",
+  "waitingDashboardTitle": "Scheduled",
   "@waitingDashboardTitle": {
     "description": "title dashboard for total amount of schedule cotton created"
   },
-  "waitingDashboardLabel": "for opened on the elapsed time",
+  "waitingDashboardLabel": "Notes waiting to unlock at the scheduled time",
   "@waitingDashboardLabel": {
     "description": "label text for schdule cotton created"
   },
-  "deletedDashboardTitle": "deleted",
+  "deletedDashboardTitle": "Deleted",
   "@deletedDashboardTitle": {
     "description": "title dashboard for total amount of deleted cotton"
   },
-  "deletedDashboardLabel": "recovable cotton after deletation",
+  "deletedDashboardLabel": "Notes you can still restore",
   "@deletedDashboardLabel": {
     "description": "label text for deleted cotton created"
   },
-  "importanceDashboardTitle": "importance",
+  "importanceDashboardTitle": "Important",
   "@importanceDashboardTitle": {
     "description": "title dashboard for total amount of important cotton"
   },
-  "importanceDashboardLabel": "the cotton highest aware-priority",
+  "importanceDashboardLabel": "Your highest-priority notes",
   "@importanceDashboardLabel": {
     "description": "label text for important cotton created"
   },
-  "createpininformation": "in required for decryption to achive sustainable restriction approach",
+  "createpininformation": "Your PIN is required to decrypt notes and protect access to your vault.",
   "@createpininformation": {
     "description": "label text to inform when create pin decryption"
   },
-  "erroremptypinvalidation": "pin could not be empty",
+  "erroremptypinvalidation": "PIN can't be empty.",
   "@erroremptypinvalidation": {
     "description": "label text error empty pin validation"
   },
-  "errorcharspinvalidation": "pin must be at least 7 characters and more",
+  "errorcharspinvalidation": "PIN must be at least 7 characters.",
   "@errorcharspinvalidation": {
     "description": "label text error chars pin validation"
   },
-  "encryption": "encryption",
+  "encryption": "Encryption",
   "@encryption": {
     "description": "label text encryption"
   },
-  "createcotton": "create",
+  "createcotton": "Create",
   "@createcotton": {
     "description": "label text navigate create cotton"
   },
-  "decryptionschedulenonactive": "Decryption Schedule",
+  "decryptionschedulenonactive": "Decryption schedule",
   "@decryptionschedulenonactive": {
     "description": "label text when decryption schedule omited"
   },
-  "decryptionscheduleactive": "Decryption Schedule at {week}, {day} {month} {year} {hms}",
+  "decryptionscheduleactive": "Scheduled for {week}, {day} {month} {year} at {hms}",
   "@decryptionscheduleactive": {
     "description": "label text when decryption schedule emited",
     "placeholders": {
@@ -247,39 +251,39 @@
       }
     }
   },
-  "importancelevel": "importance level",
+  "importancelevel": "Priority level",
   "@importancelevel": {
     "description": "label for importance level on create cotton"
   },
-  "encrytionbutton": "encryption",
+  "encrytionbutton": "Encrypt note",
   "@encrytionbutton": {
     "description": "label for create encryption button"
   },
-  "encryptionsuccessful": "encryption successful",
+  "encryptionsuccessful": "Note encrypted successfully.",
   "@encryptionsuccessful": {
     "description": "label text when create encryption successful"
   },
-  "encryptionfailed": "encryption failed, required relogged in !",
+  "encryptionfailed": "Couldn't encrypt note. Please sign in again.",
   "@encryptionfailed": {
     "description": "label text when create encrption get fails"
   },
-  "encryptioncollectionitemdeleteconfirmationtitle": "are you sure want to delete ?",
+  "encryptioncollectionitemdeleteconfirmationtitle": "Delete this note?",
   "@encryptioncollectionitemdeleteconfirmationtitle": {
     "description": "title text for deletion collection item confirmation"
   },
-  "encryptioncollectionitemdeletionaccepted": "yes",
+  "encryptioncollectionitemdeletionaccepted": "Delete",
   "@encryptioncollectionitemdeletionaccepted": {
     "description": "label text for the collection item accepted deletation"
   },
-  "emptycollection": "there are no encryption have been made",
-  "encryptioncollectionitemdeletiondeclined": "no",
+  "emptycollection": "No encrypted notes yet.",
+  "encryptioncollectionitemdeletiondeclined": "Cancel",
   "@encryptioncollectionitemdeletiondeclined": {
     "description": "label text for the collection item declined deletation"
   },
   "@emptycollection": {
     "description": "label when collection on empty state"
   },
-  "encryptioncollectionitemlatestdecryptiontitle": "latest decryption at",
+  "encryptioncollectionitemlatestdecryptiontitle": "Last decrypted",
   "@encryptioncollectionitemlatestdecryptiontitle": {
     "description": "title text for encryption collection item"
   },
@@ -305,7 +309,7 @@
       }
     }
   },
-  "recycleitemdeletedtitle": "deleted at",
+  "recycleitemdeletedtitle": "Deleted on",
   "@recycleitemdeletedtitle": {
     "description": "label text for the deleted item in recycle"
   },
@@ -331,41 +335,43 @@
       }
     }
   },
-  "recycledestroytooltip": "destroy",
+  "recycledestroytooltip": "Delete permanently",
   "@recycledestroytooltip": {
     "description": "label text for tooltip destroy in recycle items"
   },
-  "recyclerestoretooltip" : "restore",
-  "@recyclerestoretooltip": {"description": "label text for tooltip restore in recycle items"},
-  "emptyrecycle": "there are no encryption have been recycled",
+  "recyclerestoretooltip": "Restore",
+  "@recyclerestoretooltip": {
+    "description": "label text for tooltip restore in recycle items"
+  },
+  "emptyrecycle": "Recycle bin is empty.",
   "@emptyrecycle": {
     "description": "label when recycled collection on empty state"
   },
-  "profile": "profile",
+  "profile": "Profile",
   "@profile": {
     "description": "label text for profile"
   },
-  "yours": "yours",
+  "yours": "Your details",
   "@yours": {
     "description": "title text for profile form"
   },
-  "usernameprofile": "username",
+  "usernameprofile": "Username",
   "@usernameprofile": {
     "description": "label text for username on profile form"
   },
-  "firstnameprofile": "first name",
+  "firstnameprofile": "First name",
   "@firstnameprofile": {
     "description": "label text for firstname on profile form"
   },
-  "lastnameprofile": "last name",
+  "lastnameprofile": "Last name",
   "@lastnameprofile": {
     "description": "label text for lastname on profile form"
   },
-  "preferences": "preferences",
+  "preferences": "Preferences",
   "@preferences": {
     "description": "title text for preferences form"
   },
-  "algorithmpreferenceslabel": "algorithm",
+  "algorithmpreferenceslabel": "Algorithm",
   "@algorithmpreferenceslabel": {
     "description": "label text for algorithm on preferences form"
   },
@@ -379,7 +385,7 @@
       }
     }
   },
-  "secretkeypreferenceslabel": "secret key",
+  "secretkeypreferenceslabel": "Secret key",
   "@secretkeypreferenceslabel": {
     "description": "label text for secret key on preferences form"
   },
@@ -393,7 +399,7 @@
       }
     }
   },
-  "thememodepreferenceslabel": "theme mode",
+  "thememodepreferenceslabel": "Theme",
   "@thememodepreferenceslabel": {
     "description": "label text for theme mode on preferences form"
   },
@@ -407,43 +413,43 @@
       }
     }
   },
-  "modifyprofilepopmenu": "modify profile",
+  "modifyprofilepopmenu": "Edit profile",
   "@modifyprofilepopmenu": {
     "description": "label text for modify profile on pop menu"
   },
-  "changeencryptorpopmenu": "change encryptor",
+  "changeencryptorpopmenu": "Change encryption settings",
   "@changeencryptorpopmenu": {
     "description": "label text for change encryptor on pop menu"
   },
-  "aboutpopmenu": "about",
+  "aboutpopmenu": "About",
   "@aboutpopmenu": {
     "description": "label text for about on pop menu"
   },
-  "logoutpopmenu": "logout",
+  "logoutpopmenu": "Sign out",
   "@logoutpopmenu": {
     "description": "label text for logout on pop menu"
   },
-  "modifyprofiletitle": "modify profile",
+  "modifyprofiletitle": "Edit profile",
   "@modifyprofiletitle": {
     "description": "title text for modify profile"
   },
-  "newusername": "new username",
+  "newusername": "New username",
   "@newusername": {
     "description": "label text for new username field"
   },
-  "newfirstname": "new first name",
+  "newfirstname": "New first name",
   "@newfirstname": {
     "description": "label text for new first name field"
   },
-  "newlastname": "new last name",
+  "newlastname": "New last name",
   "@newlastname": {
     "description": "label text for last name field"
   },
-  "modifyusernameinformation": "there is no exceptional innovocation to modify username unless evert events ahead could be understanable mistake",
+  "modifyusernameinformation": "Only change your username if you really need to. You'll use it to sign in.",
   "@modifyusernameinformation": {
     "description": "label text for modify username information"
   },
-  "modifyencryptortitle": "modify encryptor",
+  "modifyencryptortitle": "Encryption settings",
   "@modifyencryptortitle": {
     "description": "title text for modify encryptor"
   },
@@ -467,27 +473,27 @@
       }
     }
   },
-  "modifysecreykeyinformation": "for maximize the security, considering to generate new secret key !",
+  "modifysecreykeyinformation": "For stronger security, generate a new secret key.",
   "@modifysecreykeyinformation": {
     "description": "label text for generate secret key information"
   },
-  "logoutconfirmation": "are you sure to logged out ?",
+  "logoutconfirmation": "Sign out of Cotton?",
   "@logoutconfirmation": {
     "description": "label text for log out confirmation"
   },
-  "logoutconfirmationaccepted": "yes",
+  "logoutconfirmationaccepted": "Sign out",
   "@logoutconfirmationaccepted": {
     "description": "label text for log out accepted confirmation"
   },
-  "logoutconfirmationdeclined": "no",
+  "logoutconfirmationdeclined": "Cancel",
   "@logoutconfirmationdeclined": {
     "description": "label text for log out declined confirmation"
   },
-  "nearestdecryption": "nearest decryption",
+  "nearestdecryption": "Next unlock",
   "@nearestdecryption": {
     "description": "title text for nearest decryption"
   },
-  "nearestdecryptionhoursremaining": "hours remaining",
+  "nearestdecryptionhoursremaining": "Time remaining",
   "@nearestdecryptionhoursremaining": {
     "description": "label text for nearest decryption"
   },
@@ -501,7 +507,7 @@
       }
     }
   },
-  "nearestdecryptionsheduleat": "on {week}, {d} {MMM} {yyy}",
+  "nearestdecryptionsheduleat": "Unlocks on {week}, {d} {MMM} {yyy}",
   "@nearestdecryptionsheduleat": {
     "placeholders": {
       "week": {
@@ -522,7 +528,7 @@
       }
     }
   },
-  "latestdecyption": "latest decryption",
+  "latestdecyption": "Last decryption",
   "@latestdecyption": {
     "description": "title text for latest decryption"
   },
@@ -558,7 +564,7 @@
       }
     }
   },
-  "latestdecryptioncodecrypt": "codecrypt {code}",
+  "latestdecryptioncodecrypt": "Code: {code}",
   "@latestdecryptioncodecrypt": {
     "description": "label text for latest decryption codecrypt",
     "placeholders": {
@@ -567,5 +573,109 @@
         "example": "356"
       }
     }
-  }
+  },
+  "vaultOverview": "Vault overview",
+  "recentActivity": "Recent activity",
+  "needsAttention": "Needs attention",
+  "greetingMorning": "Good morning",
+  "greetingAfternoon": "Good afternoon",
+  "greetingEvening": "Good evening",
+  "greetingNight": "Good night",
+  "greetingMorningName": "Good morning, {name}",
+  "@greetingMorningName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "greetingAfternoonName": "Good afternoon, {name}",
+  "@greetingAfternoonName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "greetingEveningName": "Good evening, {name}",
+  "@greetingEveningName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "greetingNightName": "Good night, {name}",
+  "@greetingNightName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultReadySubtitle": "Your vault is ready.",
+  "vaultSetupSubtitle": "Set up your vault PIN to get started.",
+  "protectVaultTitle": "Protect your vault",
+  "protectVaultMessage": "Create a decryption PIN before opening encrypted notes. Your notes stay locked until you do.",
+  "vaultProtectedTitle": "Vault protected",
+  "vaultProtectedMessage": "Your decryption PIN is set. Encrypted notes can only be opened with it.",
+  "statTotalNotes": "Total notes",
+  "statTotalNotesDesc": "Encrypted notes in your vault",
+  "statScheduled": "Scheduled",
+  "statScheduledDesc": "Waiting for unlock time",
+  "statRecycleBin": "In recycle bin",
+  "statRecycleBinDesc": "Deleted notes you can restore",
+  "statImportant": "Important",
+  "statImportantDesc": "Marked as high priority",
+  "lastUnlocked": "Last unlocked",
+  "unlockedBadge": "Unlocked",
+  "noActivityYet": "No activity yet",
+  "noActivityYetDesc": "When you decrypt a note, the last unlock will appear here.",
+  "noteIdLabel": "Note ID {id}",
+  "@noteIdLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "vaultEmptyTitle": "Your vault is empty",
+  "vaultEmptyMessage": "Create your first encrypted note. It will be protected and only readable with your PIN.",
+  "dashboardLoadErrorTitle": "Could not load vault overview",
+  "retry": "Retry",
+  "nextUnlock": "Next unlock",
+  "unlocksIn": "Unlocks in",
+  "unlockWindowOpens": "Unlock window opens {date} at {time}.",
+  "@unlockWindowOpens": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "unlockWindowOpened": "Unlock window opened {date} at {time}.",
+  "@unlockWindowOpened": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fiveMinuteWarning": "You?ll have 5 minutes to decrypt before the note is permanently erased.",
+  "decryptBeforeErased": "Decrypt before it?s erased",
+  "autoErasesIn": "Auto-erases in",
+  "decryptNow": "Decrypt now",
+  "scheduledBadge": "Scheduled",
+  "readyNowBadge": "Ready now",
+  "readyNowBody": "This note is available to decrypt now. When the timer ends, it will be permanently erased.",
+  "scheduledReadySnack": "A scheduled note is ready. You have 5 minutes to decrypt it.",
+  "scheduledErasedSnack": "Scheduled note erased. The unlock window ended.",
+  "nearestLoadErrorTitle": "Can't load scheduled note",
+  "nearestLoadErrorMessage": "Check and try again."
 }

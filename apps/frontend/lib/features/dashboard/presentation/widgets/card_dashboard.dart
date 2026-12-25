@@ -1,7 +1,6 @@
+import 'package:cotton/core/components/card_dashboard.dart';
 import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
-
-import '../../../../core/static/text_themize.dart';
-import '../../../../core/components/card_dashboard.dart';
+import 'package:cotton/l10n/app_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -11,41 +10,46 @@ class DashboardGrid extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(dashboardControllerProvider);
+    final l10n = AppLocalizations.of(context)!;
+    final loading = state.isLoading && !state.hasLoaded;
 
-    final color = context.surfaceContainerHighest;
+    String v(int? n) => (n ?? 0).toString();
 
     return GridView.count(
-      physics: NeverScrollableScrollPhysics(),
+      physics: const NeverScrollableScrollPhysics(),
       shrinkWrap: true,
       crossAxisCount: 2,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      childAspectRatio: 1.0,
       children: [
         CardDashboard(
-          dashboard: state.amount.toString(),
-          icon: Icons.note,
-          label: 'total',
-          description: 'Since the account was created',
-          color: color,
+          dashboard: v(state.amount),
+          icon: Icons.shield_outlined,
+          label: l10n.statTotalNotes,
+          description: l10n.statTotalNotesDesc,
+          isLoading: loading,
         ),
         CardDashboard(
-          dashboard: state.waiting.toString(),
-          icon: Icons.lock_clock,
-          label: 'waiting',
-          description: 'To be opened by the specified deadline',
-          color: color,
+          dashboard: v(state.waiting),
+          icon: Icons.schedule_rounded,
+          label: l10n.statScheduled,
+          description: l10n.statScheduledDesc,
+          isLoading: loading,
         ),
         CardDashboard(
-          dashboard: state.destroyed.toString(),
-          icon: Icons.delete,
-          label: 'deleted',
-          description: 'Calculate the cost of removing the cotton',
-          color: color,
+          dashboard: v(state.destroyed),
+          icon: Icons.delete_outline_rounded,
+          label: l10n.statRecycleBin,
+          description: l10n.statRecycleBinDesc,
+          isLoading: loading,
         ),
         CardDashboard(
-          dashboard: state.importance.toString(),
-          icon: Icons.stairs,
-          label: 'importance',
-          description: 'The amount of creation is given the highest priority',
-          color: color,
+          dashboard: v(state.importance),
+          icon: Icons.star_outline_rounded,
+          label: l10n.statImportant,
+          description: l10n.statImportantDesc,
+          isLoading: loading,
         ),
       ],
     );

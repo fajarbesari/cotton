@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
 import 'package:cotton/features/cotton/providers/current_nearest_encryptbox_controller.dart';
 import 'package:cotton/features/cotton/providers/encryptbox_collection_controller.dart';
@@ -20,7 +20,7 @@ part 'decryption_controller.freezed.dart';
 abstract class DecryptionState with _$DecryptionState {
   const factory DecryptionState({
     EncryptBox? encryptBox,
-    cotton? cotton,
+    cotton? decryptedCotton,
     Pin? pin,
     bool? isPinValid,
     bool? isLoading,
@@ -65,7 +65,7 @@ class DecryptionController extends _$DecryptionController {
       encryptBox.id!,
       encryptBox.copyWith(latestDecryptionAt: DateTime.now()),
     );
-    final cotton = await _decryption.decryptById(latestDecryption.id!);
+    final decrypted = await _decryption.decryptById(latestDecryption.id!);
 
     // Scheduled notes are hard-erased once decrypted (and also at expiry).
     if (latestDecryption.scheduleAt != null && latestDecryption.id != null) {
@@ -77,7 +77,7 @@ class DecryptionController extends _$DecryptionController {
 
     state = state.copyWith(
       encryptBox: latestDecryption,
-      cotton: cotton,
+      decryptedCotton: decrypted,
       isLoading: false,
     );
 
@@ -89,7 +89,7 @@ class DecryptionController extends _$DecryptionController {
 
   Future<void> updatedCompleted(bool completed) async {
     final encryptBox = state.encryptBox;
-    final currentcotton = state.cotton;
+    final currentcotton = state.decryptedCotton;
 
     if (currentcotton == null) return;
     if (encryptBox == null) return;
@@ -102,8 +102,10 @@ class DecryptionController extends _$DecryptionController {
     );
 
     state = state.copyWith(
-      cotton: updatedcotton,
+      decryptedCotton: updatedcotton,
       encryptBox: updatedEncryptBox,
     );
   }
 }
+
+

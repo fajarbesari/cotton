@@ -10,8 +10,8 @@ import 'package:flutter_localizations/flutter_localizations.dart' as fl;
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'features/profile/providers/current_theme_controller.dart';
 import 'core/locator_service.dart';
-import 'core/utils/cotton_theme.dart';
 import 'core/usesCase/theme_model.dart';
+import 'package:cotton_ui/cotton_ui.dart' as cotton_ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -71,11 +71,10 @@ class _MainApp extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    cottonTheme theme = cottonTheme();
-
     Brightness brightness = PlatformDispatcher.instance.platformBrightness;
 
     final themeMode = ref.watch(currentThemeControllerProvider);
+    final locale = ref.watch(currentLocalizationControllerProvider);
 
     final route = ref.watch(routerProvider);
 
@@ -93,13 +92,14 @@ class _MainApp extends HookConsumerWidget {
       return null;
     }, const []);
 
+    final bool useLight =
+        brightness == Brightness.light && themeMode == cottonThemeMode.light;
+
     return MaterialApp.router(
       routerConfig: route,
-      theme:
-          brightness == Brightness.light && themeMode == cottonThemeMode.light
-          ? theme.light()
-          : theme.dark(),
-      darkTheme: theme.dark(),
+      theme: useLight ? cotton_ui.CottonTheme.light : cotton_ui.CottonTheme.dark,
+      darkTheme: cotton_ui.CottonTheme.dark,
+      locale: locale,
       localizationsDelegates: const [
         ...AppLocalizations.localizationsDelegates,
         GlobalMaterialLocalizations.delegate,

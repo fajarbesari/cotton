@@ -1,10 +1,8 @@
-
 import 'package:cotton/core/providers/text_editing_provider.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:go_router/go_router.dart';
-
 import '../../../authentication/providers/current_user_controller.dart';
-import '../../../../core/static/spacing.dart';
-import '../../../../core/static/text_themize.dart';
 import '../../../../core/utils/extensions_build_context.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -15,67 +13,57 @@ class ModifyProfileScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final notifier = ref.read(currentUserControllerProvider.notifier);
-    final username = ref.watch(
-      textEditingControllerProvider(label: notifier.usernameId),
-    );
-    final firstname = ref.watch(
-      textEditingControllerProvider(label: notifier.firstnameId),
-    );
-    final lastname = ref.watch(
-      textEditingControllerProvider(label: notifier.lastnameId),
-    );
+    final username = ref.watch(textEditingControllerProvider(label: notifier.usernameId));
+    final firstname = ref.watch(textEditingControllerProvider(label: notifier.firstnameId));
+    final lastname = ref.watch(textEditingControllerProvider(label: notifier.lastnameId));
     useListenable(username);
     useListenable(firstname);
     useListenable(lastname);
 
-    final isValid =
-        notifier.usernameValidator(username.text) == null &&
-        notifier.usernameValidator(firstname.text) == null &&
-        notifier.usernameValidator(lastname.text) == null;
+    String? nameValidator(String? value) {
+      final v = (value ?? '').trim();
+      if (v.isEmpty) return null;
+      final ok = RegExp(r"^[a-zA-Z\s'-]+$").hasMatch(v);
+      return ok ? null : (l10n?.nameValidation ?? 'Name can only contain letters and spaces.');
+    }
 
-    void onModify() async {
+    final isValid = notifier.usernameValidator(username.text) == null &&
+        nameValidator(firstname.text) == null &&
+        nameValidator(lastname.text) == null;
+
+    Future<void> onModify() async {
       try {
         await notifier.modifyUsername(username.text);
-        await notifier.modifyName(
-          firstname: firstname.text,
-          lastname: lastname.text,
-        );
+        await notifier.modifyName(firstname: firstname.text, lastname: lastname.text);
         if (context.mounted) {
-          context.showSnackBar('Profile updated');
+          context.showSnackBar(l10n?.profileUpdated ?? 'Profile updated.');
           context.pop();
         }
-      } catch (e) {
+      } catch (_) {
         if (context.mounted) {
-          context.showSnackBar('Failed to update profile');
+          context.showSnackBar(l10n?.profileUpdateFailed ?? "Couldn't update profile. Try again.");
         }
       }
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Modify Profile',
-          style: context.titleLarge?.copyWith(color: context.onSurface),
-        ),
-        actions: [
-          IconButton(
-            onPressed: isValid ? onModify : null,
-            icon: const Icon(Icons.check),
-          ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+      appBar: AppBar(title: Text(l10n?.editProfile ?? 'Edit profile')),
+      body: SafeArea(
         child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
           child: Column(
-            spacing: LayoutSpacing.marginVertical,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(height: LayoutSpacing.spacer),
-              ModifyForm(
-                username: username,
-                firstname: firstname,
-                lastname: lastname,
+              const SizedBox(height: 8),
+              _ModifyForm(username: username, firstname: firstname, lastname: lastname, nameValidator: nameValidator),
+              const SizedBox(height: 24),
+              CottonButton(
+                label: l10n?.saveChanges ?? 'Save changes',
+                icon: Icons.check_rounded,
+                expand: true,
+                onPressed: isValid ? () { onModify(); } : null,
               ),
             ],
           ),
@@ -85,20 +73,16 @@ class ModifyProfileScreen extends HookConsumerWidget {
   }
 }
 
-class ModifyForm extends HookConsumerWidget {
-  const ModifyForm({
-    super.key,
-    required this.username,
-    required this.firstname,
-    required this.lastname,
-  });
-
+class _ModifyForm extends HookConsumerWidget {
+  const _ModifyForm({required this.username, required this.firstname, required this.lastname, required this.nameValidator});
   final TextEditingController username;
   final TextEditingController firstname;
   final TextEditingController lastname;
+  final String? Function(String?) nameValidator;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final state = ref.watch(currentUserControllerProvider);
     final notifier = ref.read(currentUserControllerProvider.notifier);
 
@@ -109,61 +93,34 @@ class ModifyForm extends HookConsumerWidget {
       firstname.text = user.firstname ?? '';
       lastname.text = user.lastname ?? '';
       return null;
-    }, [
-      state.value?.login.username,
-      state.value?.firstname,
-      state.value?.lastname,
-    ]);
+    }, [state.value?.login.username, state.value?.firstname, state.value?.lastname]);
 
     return Column(
-      spacing: ElementSpacing.vertical,
       children: [
-        TextFormField(
-          style: context.label?.copyWith(color: context.onSurface),
+        CottonTextField(
           controller: username,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(),
-            label: Text('New username'),
-          ),
+          label: l10n?.username ?? 'Username',
+          hintText: l10n?.username ?? 'Username',
+          helperText: l10n?.usernameHelper ?? "Use a name you'll recognize.",
+          prefixIcon: Icons.person_outline_rounded,
+          textInputAction: TextInputAction.next,
           validator: (value) => notifier.usernameValidator(value),
-          errorBuilder: (context, errorText) => Text(errorText),
-          autovalidateMode: AutovalidateMode.onUserInteraction,
         ),
-        Row(
-          spacing: ElementSpacing.vertical,
-          children: [
-            Icon(Icons.account_box, color: context.grey),
-            Flexible(
-              child: Text(
-                'There is no exceptional innovocation to modify username unless every events in the future could be understand as the acceptable mistake',
-                maxLines: 3,
-                style: context.label?.copyWith(color: context.grey),
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: ElementSpacing.spacer),
-        TextFormField(
+        const SizedBox(height: 16),
+        CottonTextField(
           controller: firstname,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(),
-            label: Text('New firstname'),
-          ),
-          validator: (value) => notifier.usernameValidator(value),
-          errorBuilder: (context, errorText) => Text(errorText),
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          style: context.label?.copyWith(color: context.onSurface),
+          label: l10n?.firstNameLabel ?? 'First name',
+          hintText: l10n?.optional ?? 'Optional',
+          textInputAction: TextInputAction.next,
+          validator: nameValidator,
         ),
-        TextFormField(
+        const SizedBox(height: 16),
+        CottonTextField(
           controller: lastname,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(),
-            label: Text('New lastname'),
-          ),
-          validator: (value) => notifier.usernameValidator(value),
-          errorBuilder: (context, errorText) => Text(errorText),
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          style: context.label?.copyWith(color: context.onSurface),
+          label: l10n?.lastNameLabel ?? 'Last name',
+          hintText: l10n?.optional ?? 'Optional',
+          textInputAction: TextInputAction.done,
+          validator: nameValidator,
         ),
       ],
     );

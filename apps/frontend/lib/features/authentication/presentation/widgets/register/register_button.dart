@@ -2,10 +2,9 @@ import 'package:cotton/core/controllers/current_language_controller.dart';
 import 'package:cotton/features/authentication/providers/auth_controller.dart';
 import 'package:cotton/features/authentication/providers/register_controller.dart';
 import 'package:cotton/features/authentication/domain/entities/login.dart';
-import 'package:cotton/core/static/elevated_button.dart';
-import 'package:cotton/core/static/spacing.dart';
-import 'package:cotton/core/static/text_themize.dart';
 import 'package:cotton/core/providers/text_editing_provider.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -15,7 +14,7 @@ class RegisterButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(currentLanguageControllerProvider);
-
+    final l10n = AppLocalizations.of(context);
     final authState = ref.watch(authStateControllerProvider);
 
     final username = ref.watch(
@@ -25,7 +24,8 @@ class RegisterButton extends ConsumerWidget {
       textEditingControllerProvider(label: lang?.password ?? ''),
     );
 
-    void onRegister() async {
+    Future<void> onRegister() async {
+      ref.read(authStateControllerProvider.notifier).clearError();
       final registerNotifier = ref.read(registerControllerProvider.notifier);
       final usernameError = registerNotifier.usernameValidator(username.text);
       final passwordError = registerNotifier.passwordValidator(password.text);
@@ -39,32 +39,12 @@ class RegisterButton extends ConsumerWidget {
       await ref.read(authStateControllerProvider.notifier).register(login);
     }
 
-    return Center(
-      child: SizedBox(
-        height: ElevatedButtonProperties.heightLarge,
-        child: ElevatedButton(
-          onPressed: authState.isLoading == true ? null : onRegister,
-          child: authState.isLoading
-              ? CircularProgressIndicator()
-              : Row(
-                  spacing: ElementSpacing.horizontal,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.app_registration,
-                      size: ElevatedButtonProperties.iconLarge,
-                    ),
-                    Text(
-                      lang?.registerbutton ?? '',
-                      style: context.titleLarge?.copyWith(
-                        color: context.primary,
-                        fontWeight: ElevatedButtonProperties.fontWeightLarge,
-                      ),
-                    ),
-                  ],
-                ),
-        ),
-      ),
+    return CottonButton(
+      label: l10n?.registerbutton ?? 'Create account',
+      icon: Icons.person_add_alt_1_rounded,
+      expand: true,
+      isLoading: authState.isLoading,
+      onPressed: authState.isLoading ? null : () { onRegister(); },
     );
   }
 }

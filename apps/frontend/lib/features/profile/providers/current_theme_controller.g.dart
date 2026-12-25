@@ -42,7 +42,7 @@ final class CurrentThemeControllerProvider
 }
 
 String _$currentThemeControllerHash() =>
-    r'2491d4803404c7df72da0dad0b1f3b2ede6380f0';
+    r'b2d2ec50ac6c140c3727e0f22de0834f6a53e9de';
 
 abstract class _$CurrentThemeController extends $Notifier<cottonThemeMode> {
   cottonThemeMode build();

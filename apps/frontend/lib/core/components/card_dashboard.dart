@@ -1,7 +1,4 @@
-import 'package:cotton/core/static/border_radius.dart';
-
-import '../static/spacing.dart';
-import '../static/text_themize.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class CardDashboard extends StatelessWidget {
@@ -11,7 +8,8 @@ class CardDashboard extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.description,
-    required this.color,
+    this.color,
+    this.isLoading = false,
   });
 
   final String dashboard;
@@ -19,69 +17,64 @@ class CardDashboard extends StatelessWidget {
   final String label;
   final String description;
   final Color? color;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      child: Card(
-        color: color,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: ElementSpacing.horizontal,
-            vertical: ElementSpacing.vertical,
+    final p = CottonPalette.of(context);
+    final valueStyle = Theme.of(context).textTheme.headlineMedium?.copyWith(
+          color: p.textPrimary,
+          fontWeight: FontWeight.w700,
+        );
+    final labelStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: p.textPrimary,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        );
+    final descStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: p.textSecondary,
+        );
+
+    return CottonCard(
+      backgroundColor: color ?? p.surfaceDim,
+      borderColor: p.borderSubtle,
+      showBorder: true,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: p.primaryOnSurface, size: 20),
+            ),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            // spacing: ElementSpacing.vertical,
-            children: [
-              Flexible(child: _dashboardIcon(context)),
-              Expanded(flex: 2, child: Center(child: _dashboardValue(context))),
-              Flexible(child: _description(context)),
-            ],
+          const SizedBox(height: 12),
+          if (isLoading)
+            const CottonSkeleton(height: 32, width: 56)
+          else
+            Text(dashboard, style: valueStyle),
+          const SizedBox(height: 4),
+          Text(
+            label.toUpperCase(),
+            style: labelStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-        ),
+          const SizedBox(height: 6),
+          Text(
+            description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: descStyle,
+          ),
+        ],
       ),
     );
   }
-
-  Widget _dashboardIcon(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(
-      horizontal: ElementSpacing.horizontal,
-      vertical: ElementSpacing.vertical,
-    ),
-    decoration: BoxDecoration(
-      color: context.primaryBackground,
-      borderRadius: BorderRadius.circular(BorderRadiusX.inner),
-    ),
-    child: Icon(icon, color: context.onPrimaryBackground),
-  );
-
-  Widget _dashboardValue(BuildContext context) => Column(
-    mainAxisAlignment: MainAxisAlignment.center,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Center(
-        child: Text(
-          dashboard,
-          style: context.headlineLarge?.copyWith(color: context.primary),
-        ),
-      ),
-      Flexible(
-        child: Text(
-          label.toUpperCase(),
-          style: context.body?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: context.onSurface,
-          ),
-        ),
-      ),
-    ],
-  );
-
-  Widget _description(BuildContext context) => Text(
-    description,
-    maxLines: 3,
-    style: context.label?.copyWith(color: context.onSurface),
-  );
 }

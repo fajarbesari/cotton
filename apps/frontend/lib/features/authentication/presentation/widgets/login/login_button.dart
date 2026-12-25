@@ -1,10 +1,9 @@
 import 'package:cotton/core/controllers/current_language_controller.dart';
 import 'package:cotton/features/authentication/providers/auth_controller.dart';
 import 'package:cotton/features/authentication/domain/entities/login.dart';
-import 'package:cotton/core/static/elevated_button.dart';
-import 'package:cotton/core/static/spacing.dart';
-import 'package:cotton/core/static/text_themize.dart';
 import 'package:cotton/core/providers/text_editing_provider.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -14,6 +13,7 @@ class LoginButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(currentLanguageControllerProvider);
+    final l10n = AppLocalizations.of(context);
 
     final username = ref.watch(
       textEditingControllerProvider(label: lang?.username ?? ''),
@@ -24,41 +24,31 @@ class LoginButton extends ConsumerWidget {
 
     final state = ref.watch(authStateControllerProvider);
 
-    void onLogin() async {
-      final loginModel = Login(
-        username: username.text.trim(),
-        password: password.text,
-      );
-
-      username.clear();
-      password.clear();
-
+    Future<void> onLogin() async {
+      final name = username.text.trim();
+      final pass = password.text;
+      if (name.isEmpty || pass.isEmpty) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text(l10n?.loginErrorInvalid ?? "Username or password doesn't match.")),
+        );
+        return;
+      }
+      ref.read(authStateControllerProvider.notifier).clearError();
+      final loginModel = Login(username: name, password: pass);
       await ref.read(authStateControllerProvider.notifier).login(loginModel);
+      final err = ref.read(authStateControllerProvider).error;
+      if (err == null) {
+        username.clear();
+        password.clear();
+      }
     }
 
-    return Center(
-      child: SizedBox(
-        height: ElevatedButtonProperties.heightLarge,
-        child: ElevatedButton(
-          onPressed: state.isLoading == true ? null : onLogin,
-          child: state.isLoading == true
-              ? CircularProgressIndicator()
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: ElementSpacing.horizontal,
-                  children: [
-                    Icon(Icons.login, size: ElevatedButtonProperties.iconLarge),
-                    Text(
-                      lang?.loginbutton ?? '',
-                      style: context.titleLarge?.copyWith(
-                        color: context.primary,
-                        fontWeight: ElevatedButtonProperties.fontWeightLarge,
-                      ),
-                    ),
-                  ],
-                ),
-        ),
-      ),
+    return CottonButton(
+      label: l10n?.loginbutton ?? 'Sign in',
+      icon: Icons.login_rounded,
+      expand: true,
+      isLoading: state.isLoading == true,
+      onPressed: state.isLoading == true ? null : () { onLogin(); },
     );
   }
 }

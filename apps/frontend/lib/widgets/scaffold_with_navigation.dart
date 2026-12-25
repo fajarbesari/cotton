@@ -4,10 +4,12 @@ import 'package:cotton/features/profile/presentation/screens/modify_profile_scre
 import 'package:cotton/features/profile/presentation/screens/profile_screen.dart';
 import 'package:cotton/features/profile/presentation/widgets/about_lisence_dialog.dart';
 import 'package:cotton/features/profile/presentation/widgets/logout_dialog.dart';
+import 'package:cotton/l10n/app_localization.dart';
 
 import '../features/cotton/presentation/screens/create_encrypt_screen.dart';
 import '../features/cotton/presentation/screens/cotton_screen.dart';
 import '../features/cotton/presentation/screens/encryptbox_collection_screen.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -20,18 +22,29 @@ class ScaffoldWithNavigation extends StatelessWidget {
   final StatefulNavigationShell statefulNavigationShell;
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
+      extendBody: true,
       body: statefulNavigationShell,
-      bottomNavigationBar: BottomNavigationBar(
+      bottomNavigationBar: CottonBottomNavBar(
         onTap: (value) => statefulNavigationShell.goBranch(value),
         currentIndex: statefulNavigationShell.currentIndex,
         items: [
-          for (final nav in navbar)
-            BottomNavigationBarItem(
-              icon: nav.icon,
-              activeIcon: nav.activatedIcon,
-              label: nav.label,
-            ),
+          CottonNavItem(
+            icon: Icons.home_outlined,
+            activeIcon: Icons.home_rounded,
+            label: l10n?.navHome ?? 'Home',
+          ),
+          CottonNavItem(
+            icon: Icons.shield_outlined,
+            activeIcon: Icons.shield_rounded,
+            label: l10n?.navVault ?? 'Vault',
+          ),
+          CottonNavItem(
+            icon: Icons.person_outline_rounded,
+            activeIcon: Icons.person_rounded,
+            label: l10n?.navProfile ?? 'Profile',
+          ),
         ],
       ),
     );
@@ -42,17 +55,16 @@ final List<NavigationBottomBar> navbar = [
   NavigationBottomBar(
     path: '/cotton',
     child: cottonScreen(),
-    label: 'Dashboard',
-    icon: Icon(Icons.note_outlined),
-    activatedIcon: Icon(Icons.note),
+    label: 'Home',
+    icon: Icons.home_outlined,
+    activatedIcon: Icons.home_rounded,
   ),
   NavigationBottomBar(
     path: '/encryption',
     child: EncryptionBoxCollectionScreen(),
-    // child: CreatecottonScreen(),
-    label: 'Encryption',
-    icon: Icon(Icons.enhanced_encryption_outlined),
-    activatedIcon: Icon(Icons.enhanced_encryption),
+    label: 'Vault',
+    icon: Icons.shield_outlined,
+    activatedIcon: Icons.shield_rounded,
     routes: [
       GoRoute(path: '/create', builder: (_, _) => CreatecottonScreen()),
     ],
@@ -61,8 +73,8 @@ final List<NavigationBottomBar> navbar = [
     path: '/profile',
     child: ProfileScreen(),
     label: 'Profile',
-    icon: Icon(Icons.person_2_outlined),
-    activatedIcon: Icon(Icons.person_2),
+    icon: Icons.person_outline_rounded,
+    activatedIcon: Icons.person_rounded,
     routes: [
       GoRoute(
         path: '/aboutAndLisence',
@@ -85,8 +97,8 @@ class NavigationBottomBar {
   final String path;
   final Widget child;
   final String label;
-  final Icon icon;
-  final Icon activatedIcon;
+  final IconData icon;
+  final IconData activatedIcon;
   final List<GoRoute>? routes;
 
   NavigationBottomBar({

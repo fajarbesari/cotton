@@ -1,36 +1,59 @@
-import 'package:cotton/core/static/text_themize.dart';
 import 'package:cotton/core/utils/extensions_list.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class SecretKeyView extends ConsumerWidget {
+class SecretKeyView extends HookConsumerWidget {
   const SecretKeyView({super.key, required this.secretKey});
 
   final SecretKey? secretKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return secretKey != null
-        ? FutureBuilder(
-            future: secretKey?.extractBytes(),
-            builder: (_, s) => switch (s.connectionState) {
-              ConnectionState.none => SizedBox.shrink(),
-              ConnectionState.waiting => Text(
-                'generating secret key',
-                style: context.body?.copyWith(color: context.onSurface),
+    final l10n = AppLocalizations.of(context);
+    final revealed = useState(false);
+    final p = CottonPalette.of(context);
+
+    if (secretKey == null) {
+      return Text(
+        l10n?.keyHiddenSafety ?? 'Hidden for safety',
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
+      );
+    }
+
+    return FutureBuilder(
+      future: secretKey?.extractBytes(),
+      builder: (_, s) {
+        if (s.connectionState != ConnectionState.done) {
+          return Text('...', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary));
+        }
+        final value = s.requireData.formattedBase64Encode;
+        final masked = '????????????????';
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              revealed.value ? value : masked,
+              maxLines: revealed.value ? 3 : 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: p.textPrimary),
+            ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: CottonButton(
+                label: revealed.value ? (l10n?.hide ?? 'Hide') : (l10n?.reveal ?? 'Reveal'),
+                variant: CottonButtonVariant.text,
+                height: 32,
+                onPressed: () => revealed.value = !revealed.value,
               ),
-              ConnectionState.active => SizedBox.shrink(),
-              ConnectionState.done => Text(
-                s.requireData.formattedBase64Encode,
-                maxLines: 3,
-                style: context.label?.copyWith(color: context.onSurface),
-              ),
-            },
-          )
-        : Text(
-            'secret key has not been generated',
-            style: context.body?.copyWith(color: context.onSurface),
-          );
+            ),
+          ],
+        );
+      },
+    );
   }
 }

@@ -34,7 +34,7 @@ final class CurrentUserControllerProvider
 }
 
 String _$currentUserControllerHash() =>
-    r'6e23408bff3718122df31d4a37e736afcb7732b8';
+    r'f53c12766aa71346514a2775d4e84ba357e76bef';
 
 abstract class _$CurrentUserController extends $AsyncNotifier<User?> {
   FutureOr<User?> build();

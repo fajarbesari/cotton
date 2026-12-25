@@ -41,12 +41,10 @@ class DashboardModel {
   }
 
   Future<EncryptBox?> latest(int userId) async {
-    try {
-      final encryptBoxes = await _encryptBoxRepository.get(userId);
-
-      return encryptBoxes.lastWhere((e) => e.latestDecryptionAt != null);
-    } catch (e) {
-      return null;
+    final encryptBoxes = await _encryptBoxRepository.get(userId);
+    for (final box in encryptBoxes.reversed) {
+      if (box.latestDecryptionAt != null) return box;
     }
+    return null;
   }
 }

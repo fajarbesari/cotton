@@ -1,183 +1,111 @@
+import 'dart:async';
 import 'package:cotton/core/utils/extensions_date_time.dart';
 import 'package:cotton/features/cotton/presentation/widgets/encryptbox_collection/pin_dialog.dart';
 import 'package:cotton/features/cotton/providers/current_nearest_encryptbox_controller.dart';
 import 'package:cotton/features/cotton/providers/decryption_controller.dart';
-import 'package:cotton/core/static/border_radius.dart';
-import 'package:cotton/core/static/spacing.dart';
-import 'package:cotton/core/static/text_themize.dart';
+import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/countdown.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class NearestElapsedCard extends ConsumerWidget {
+class NearestElapsedCard extends HookConsumerWidget {
   const NearestElapsedCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(currentNearestEncryptBoxControllerProvider);
+    final notifier = ref.watch(decryptionControllerProvider.notifier);
+    final validated = useState<bool?>(null);
+    final p = CottonPalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
-    void onTap() async {
-      final encryptBox = state.encryptBox;
-      if (encryptBox == null) return;
-
-      final validated = await showDialog<bool>(
+    Future<void> onDecryption() async {
+      final box = state.encryptBox;
+      if (box == null) return;
+      validated.value = await showDialog<bool>(
         context: context,
         builder: (context) => const PinDialogDecryption(),
       );
 
-      if (validated == true && context.mounted) {
-        ref.read(decryptionControllerProvider.notifier).decryption(encryptBox);
+      if (validated.value == true && context.mounted) {
+        notifier.decryption(box);
         context.push('/decryption');
       }
     }
 
-    return Card.outlined(
-      color: context.error,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(BorderRadiusX.outter),
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsetsGeometry.symmetric(
-            horizontal: ElementSpacing.horizontal,
-            vertical: ElementSpacing.vertical,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final schedule = state.encryptBox?.scheduleAt;
+    if (schedule == null) return const SizedBox.shrink();
+
+    return CottonCard(
+      padding: const EdgeInsets.all(16),
+      showBorder: true,
+      borderColor: AppColors.error.withValues(alpha: 0.45),
+      backgroundColor: AppColors.error.withValues(alpha: 0.08),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              const NearTitle(),
-              Row(
-                children: [
-                  const Expanded(flex: 3, child: NearRemain()),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: ElementSpacing.horizontal,
-                        vertical: ElementSpacing.vertical,
-                      ),
-                      child: const NearCodecrypt(),
-                    ),
-                  ),
-                ],
+              CottonBadge(
+                label: l10n.readyNowBadge,
+                status: CottonBadgeStatus.error,
+                icon: Icons.lock_open_rounded,
               ),
-              const SizedBox(height: ElementSpacing.vertical),
+              const Spacer(),
               Text(
-                'Ready to decrypt now. It will be erased when time is up.',
-                style: context.label?.copyWith(color: context.onError),
+                l10n.noteIdLabel('${state.encryptBox?.codecrypt ?? ''}'),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: p.textSecondary),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class NearTitle extends ConsumerWidget {
-  const NearTitle({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Text(
-      'Nearest Decryption',
-      style: context.titleSmall?.copyWith(
-        color: context.onError,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-  }
-}
-
-class NearRemain extends ConsumerWidget {
-  const NearRemain({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(currentNearestEncryptBoxControllerProvider);
-    final scheduleAt = state.scheduleAt;
-
-    if (scheduleAt == null) {
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: ElementSpacing.vertical,
-      children: [
-        Row(
-          spacing: ElementSpacing.horizontal,
-          children: [
-            Icon(Icons.access_time, size: 50, color: context.onError),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Countdown(
-                  dateTime: scheduleAt,
-                  style: context.titleLarge?.copyWith(
-                    color: context.onError,
-                    fontWeight: FontWeight.bold,
-                  ),
+          const SizedBox(height: 12),
+          Text(
+            l10n.decryptBeforeErased,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: p.textPrimary,
+                  fontWeight: FontWeight.w700,
                 ),
-                Text(
-                  'Before auto-erase',
-                  style: context.titleLarge?.copyWith(
-                    color: context.onError,
-                    fontWeight: FontWeight.bold,
-                  ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.autoErasesIn,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
+          ),
+          const SizedBox(height: 6),
+          Countdown(
+            dateTime: schedule,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w700,
                 ),
-              ],
-            ),
-          ],
-        ),
-        Row(
-          spacing: ElementSpacing.horizontal,
-          children: [
-            Icon(Icons.calendar_month, color: context.onError),
-            Flexible(
-              child: Text(
-                'on ${scheduleAt.formattedDateMonth}',
-                style: context.label?.copyWith(color: context.onError),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            l10n.readyNowBody,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(Icons.calendar_today_rounded, size: 16, color: p.textSecondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.unlockWindowOpened(schedule.formattedDateMonth, schedule.formattedTime),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
+                ),
               ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class NearCodecrypt extends ConsumerWidget {
-  const NearCodecrypt({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(currentNearestEncryptBoxControllerProvider);
-
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: ElementSpacing.horizontal,
-        vertical: ElementSpacing.vertical,
-      ),
-      decoration: BoxDecoration(
-        color: context.errorBackground,
-        borderRadius: BorderRadius.circular(BorderRadiusX.inner),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.code, color: context.onErrorBackground),
-          Center(
-            child: Text(
-              state.encryptBox?.codecrypt.toString() ?? '',
-              style: context.titleLarge?.copyWith(
-                color: context.onErrorBackground,
-                fontWeight: FontWeight.bold,
-              ),
-              textAlign: TextAlign.center,
-            ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          CottonButton(
+            label: l10n.decryptNow,
+            icon: Icons.lock_open_rounded,
+            expand: true,
+            onPressed: onDecryption,
           ),
         ],
       ),

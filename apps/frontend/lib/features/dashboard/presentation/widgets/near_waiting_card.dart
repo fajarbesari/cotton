@@ -1,10 +1,8 @@
 import 'package:cotton/core/utils/extensions_date_time.dart';
-import 'package:cotton/features/cotton/domain/models/nearest_encryptbox_model.dart';
 import 'package:cotton/features/cotton/providers/current_nearest_encryptbox_controller.dart';
-import 'package:cotton/core/static/border_radius.dart';
+import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/countdown.dart';
-import '../../../../core/static/spacing.dart';
-import '../../../../core/static/text_themize.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -13,149 +11,71 @@ class NearestWaitingCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Card.outlined(
-      color: context.surfaceContainerLowest,
-      child: Padding(
-        padding: EdgeInsetsGeometry.symmetric(
-          horizontal: ElementSpacing.horizontal,
-          vertical: ElementSpacing.vertical,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            NearTitle(),
-            Row(
-              children: [
-                Expanded(flex: 3, child: NearRemain()),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: ElementSpacing.horizontal,
-                      vertical: ElementSpacing.vertical,
-                    ),
-                    child: NearCodecrypt(),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class NearTitle extends ConsumerWidget {
-  const NearTitle({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Text(
-      'Nearest Decryption',
-      style: context.titleSmall?.copyWith(
-        color: context.primary,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-  }
-}
-
-class NearRemain extends ConsumerWidget {
-  const NearRemain({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(currentNearestEncryptBoxControllerProvider);
+    final p = CottonPalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final schedule = state.encryptBox?.scheduleAt;
+    if (schedule == null) return const SizedBox.shrink();
 
-    if (state.encryptBox == null || state.encryptBox?.scheduleAt == null) {
-      return Center(child: Text('error'));
-    }
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: ElementSpacing.vertical,
-      children: [
-        Row(
-          spacing: ElementSpacing.horizontal,
-          children: [
-            Icon(Icons.access_time, size: 50, color: context.secondary),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Countdown(
-                  dateTime: state.encryptBox!.scheduleAt!.subtract(
-                    NearestEncryptBoxModel.readyWindow,
-                  ),
-                  style: context.titleLarge?.copyWith(
-                    color: context.onSurface,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-
-                Text(
-                  'Until decrypt window',
-                  style: context.titleLarge?.copyWith(
-                    color: context.onSurface,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        Row(
-          spacing: ElementSpacing.horizontal,
-          children: [
-            Icon(Icons.calendar_month, color: context.secondary),
-            Flexible(
-              child: Text(
-                'on ${state.encryptBox?.scheduleAt?.formattedDateMonth ?? ''}',
-                style: context.label?.copyWith(color: context.onSurface),
-              ),
-            ),
-          ],
-        ),
-        Text(
-          'Decrypt opens 5 minutes before schedule. Note is erased at schedule time.',
-          style: context.label?.copyWith(color: context.grey),
-        ),
-      ],
-    );
-  }
-}
-
-class NearCodecrypt extends ConsumerWidget {
-  const NearCodecrypt({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(currentNearestEncryptBoxControllerProvider);
-
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: ElementSpacing.horizontal,
-        vertical: ElementSpacing.vertical,
-      ),
-      decoration: BoxDecoration(
-        color: context.tertiaryBackground,
-        borderRadius: BorderRadius.circular(BorderRadiusX.inner),
-      ),
+    return CottonCard(
+      padding: const EdgeInsets.all(16),
+      showBorder: true,
+      borderColor: p.borderSubtle,
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.code, color: context.onTertiaryBackground),
-          Center(
-            child: Text(
-              state.encryptBox?.codecrypt.toString() ?? '',
-              style: context.titleLarge?.copyWith(
-                color: context.onSurface,
-                fontWeight: FontWeight.bold,
+          Row(
+            children: [
+              CottonBadge(
+                label: l10n.scheduledBadge,
+                status: CottonBadgeStatus.pending,
+                icon: Icons.schedule_rounded,
               ),
-              textAlign: TextAlign.center,
-            ),
+              const Spacer(),
+              Text(
+                l10n.noteIdLabel('${state.encryptBox?.codecrypt ?? ''}'),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: p.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            l10n.nextUnlock,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: p.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.unlocksIn,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
+          ),
+          const SizedBox(height: 6),
+          Countdown(
+            dateTime: schedule,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: p.primaryOnSurface,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(Icons.calendar_today_rounded, size: 16, color: p.textSecondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.unlockWindowOpens(schedule.formattedDateMonth, schedule.formattedTime),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l10n.fiveMinuteWarning,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
           ),
         ],
       ),

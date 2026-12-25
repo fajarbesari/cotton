@@ -1,5 +1,5 @@
-import 'package:cotton/core/controllers/current_language_controller.dart';
-import 'package:cotton/core/static/text_themize.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -9,16 +9,18 @@ class RegisterNavigatorButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lang = ref.watch(currentLanguageControllerProvider);
-
+    final l10n = AppLocalizations.of(context);
     void navigateRegister() => context.push('/register');
 
     return TextButton(
       onPressed: navigateRegister,
       child: Text(
-        lang?.registerNow ?? '',
+        l10n?.registerNow ?? "Don't have an account? Sign up",
         textAlign: TextAlign.center,
-        style: context.label?.copyWith(color: context.secondary),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: CottonPalette.of(context).primaryOnSurface,
+              fontWeight: FontWeight.w600,
+            ),
       ),
     );
   }

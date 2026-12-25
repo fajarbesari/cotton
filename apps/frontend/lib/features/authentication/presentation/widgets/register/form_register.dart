@@ -1,9 +1,8 @@
 import 'package:cotton/core/controllers/current_language_controller.dart';
 import 'package:cotton/core/providers/text_editing_provider.dart';
-import 'package:cotton/core/utils/extensions_string.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import '../../../providers/register_controller.dart';
-import '../../../../../core/static/spacing.dart';
-import '../../../../../core/static/text_themize.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -13,9 +12,8 @@ class FormRegister extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(currentLanguageControllerProvider);
-
+    final l10n = AppLocalizations.of(context);
     final notifier = ref.read(registerControllerProvider.notifier);
-    final state = ref.watch(registerControllerProvider);
 
     final username = ref.watch(
       textEditingControllerProvider(label: lang?.username ?? ''),
@@ -25,51 +23,28 @@ class FormRegister extends HookConsumerWidget {
     );
 
     return Column(
-      spacing: ElementSpacing.vertical,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          lang?.register.capitalizeWords() ?? '',
-          style: context.titleLarge?.copyWith(color: context.onSurface),
-        ),
-        TextFormField(
-          style: context.label?.copyWith(color: context.onSurface),
+        CottonTextField(
           controller: username,
+          label: l10n?.username ?? 'Username',
+          hintText: l10n?.registerUsernameHint ?? 'Choose a username',
+          helperText: l10n?.registerUsernameHelper ?? 'At least 3 characters.',
+          prefixIcon: Icons.person_outline_rounded,
+          textInputAction: TextInputAction.next,
           validator: (value) => notifier.usernameValidator(value),
-          errorBuilder: (context, errorText) => Text(
-            errorText,
-            style: context.label?.copyWith(color: context.error),
-          ),
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          decoration: InputDecoration(
-            iconColor: context.secondary,
-            label: Text(lang?.username ?? ''),
-            border: OutlineInputBorder(),
-            prefixIcon: Icon(Icons.people_alt, color: context.secondary),
-          ),
         ),
-        TextFormField(
-          style: context.label?.copyWith(color: context.onSurface),
+        const SizedBox(height: 16),
+        CottonTextField(
           controller: password,
+          label: l10n?.password ?? 'Password',
+          hintText: l10n?.registerPasswordHint ?? 'Create a password',
+          helperText: l10n?.registerPasswordHelper ?? 'At least 8 characters. Use something you can remember.',
+          prefixIcon: Icons.lock_outline_rounded,
+          obscureText: true,
+          enablePasswordToggle: true,
+          textInputAction: TextInputAction.done,
           validator: (value) => notifier.passwordValidator(value),
-          errorBuilder: (context, errorText) => Text(
-            errorText,
-            style: context.label?.copyWith(color: context.error),
-          ),
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          obscureText: state.isObsecure,
-          decoration: InputDecoration(
-            iconColor: context.secondary,
-            label: Text(lang?.password ?? ''),
-            border: OutlineInputBorder(),
-            prefixIcon: Icon(Icons.password, color: context.secondary),
-            suffixIcon: IconButton(
-              icon: state.isObsecure
-                  ? Icon(Icons.visibility_off, color: context.secondary)
-                  : Icon(Icons.visibility, color: context.secondary),
-              onPressed: notifier.obsecureToggle,
-            ),
-          ),
         ),
       ],
     );

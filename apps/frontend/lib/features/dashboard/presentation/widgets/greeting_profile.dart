@@ -1,9 +1,8 @@
-import 'package:cotton/features/profile/providers/current_profile_image.dart';
-import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
+﻿import 'package:cotton/features/profile/providers/current_profile_image.dart';
+import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/clock.dart';
 import '../../../authentication/providers/current_user_controller.dart';
-import '../../../../core/static/spacing.dart';
-import '../../../../core/static/text_themize.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -13,56 +12,90 @@ class GreetingProfile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserControllerProvider);
-    final notifier = ref.watch(dashboardControllerProvider.notifier);
+    final hasPin = user.value?.pin != null;
+    final username = user.value?.login.username;
+    final p = CottonPalette.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
-    return SizedBox(
-      width: double.infinity,
-      child: Card.filled(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: ElementSpacing.horizontal,
-            vertical: ElementSpacing.vertical,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  children: [
-                    Text(
-                      notifier.dayTime,
-                      style: context.label?.copyWith(color: context.onSurface),
-                    ),
-                    Clock(
-                      style: context.titleLarge?.copyWith(
-                        color: context.primary,
+    final greeting = _greeting(l10n, username);
+    final subtitle = hasPin ? l10n.vaultReadySubtitle : l10n.vaultSetupSubtitle;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  greeting,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        color: p.textPrimary,
+                        fontWeight: FontWeight.w700,
                       ),
-                    ),
-                  ],
                 ),
-              ),
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: ElementSpacing.horizontal,
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: p.textSecondary,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                Row(
                   children: [
-                    CircleAvatarProfile(),
+                    Icon(
+                      hasPin ? Icons.verified_user_outlined : Icons.shield_outlined,
+                      size: 14,
+                      color: hasPin ? AppColors.success : p.textSecondary,
+                    ),
+                    const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        '${user.value?.login.username}',
-                        style: context.titleLarge?.copyWith(
-                          color: context.onSurface,
-                        ),
+                        hasPin ? l10n.vaultProtectedTitle : l10n.protectVaultTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              color: hasPin ? AppColors.success : p.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
                       ),
+                    ),
+                    const SizedBox(width: 10),
+                    Clock(
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: p.textSecondary,
+                          ),
                     ),
                   ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 12),
+          const CircleAvatarProfile(),
+        ],
       ),
     );
+  }
+
+  String _greeting(AppLocalizations l10n, String? username) {
+    final hour = DateTime.now().hour;
+    final hasName = username != null && username.isNotEmpty;
+    if (hour >= 5 && hour < 12) {
+      return hasName ? l10n.greetingMorningName(username) : l10n.greetingMorning;
+    } else if (hour >= 12 && hour < 17) {
+      return hasName ? l10n.greetingAfternoonName(username) : l10n.greetingAfternoon;
+    } else if (hour >= 17 && hour < 21) {
+      return hasName ? l10n.greetingEveningName(username) : l10n.greetingEvening;
+    }
+    return hasName ? l10n.greetingNightName(username) : l10n.greetingNight;
   }
 }
 
@@ -72,7 +105,19 @@ class CircleAvatarProfile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(currentProfileImageProvider);
-
-    return CircleAvatar(radius: 30, backgroundImage: state);
+    final user = ref.watch(currentUserControllerProvider).value;
+    final username = user?.login.username ?? '';
+    final l10n = AppLocalizations.of(context);
+    final initials = username.isNotEmpty ? username.substring(0, 1).toUpperCase() : null;
+    return Semantics(
+      label: username.isNotEmpty ? (l10n?.profileSemantics(username) ?? 'Profile: $username') : (l10n?.navProfile ?? 'Profile'),
+      child: CottonAvatar(
+        image: state,
+        initials: initials,
+        size: 44,
+        icon: Icons.person_rounded,
+      ),
+    );
   }
 }
+

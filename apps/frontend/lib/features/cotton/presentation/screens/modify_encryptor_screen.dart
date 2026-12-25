@@ -1,62 +1,46 @@
 import 'package:cotton/features/cotton/providers/current_cipher_controller.dart';
-import 'package:cotton/services/encryptor_service.dart';
-import 'package:cotton/core/static/border_radius.dart';
-import 'package:cotton/core/static/spacing.dart';
-import 'package:cotton/core/static/text_themize.dart';
-import 'package:cotton/core/components/circular_progress.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 import 'package:cotton/widgets/secret_key_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:see_more/see_more.dart';
 
 class ModifyEncryptorScreen extends ConsumerWidget {
   const ModifyEncryptorScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Modify Encryptor',
-          style: context.titleLarge?.copyWith(color: context.onSurface),
-        ),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: LayoutSpacing.horizontal,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: LayoutSpacing.marginVertical,
-          children: [
-            SizedBox(height: LayoutSpacing.spacer),
-            EncryptorRadio(),
-            // EncryptorDetail(),
-            GenerateScreetKey(),
-          ],
+      appBar: AppBar(title: Text(l10n?.encryptionSettingsTitle ?? 'Encryption settings')),
+      body: const SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _SecurityWarning(),
+              SizedBox(height: 16),
+              EncryptorRadio(),
+              SizedBox(height: 16),
+              GenerateScreetKey(),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class EncryptorDetail extends ConsumerWidget {
-  const EncryptorDetail({super.key});
-
+class _SecurityWarning extends ConsumerWidget {
+  const _SecurityWarning();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Card.filled(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: ElementSpacing.horizontal,
-          vertical: ElementSpacing.vertical,
-        ),
-        child: SeeMoreWidget(
-          '''AES-GCM (Galois/Counter Mode) is an operating mode that combines encryption and authentication into a single process. GCM falls within the category of Authenticated Encryption with Associated Data (AEAD), which are schemes capable of ensuring confidentiality whilst detecting alterations to the ciphertext. (Sitorus, A.M, ITB 2025)''',
-          textAlign: TextAlign.left,
-          textStyle: context.label?.copyWith(color: context.onSurface),
-        ),
-      ),
+    final l10n = AppLocalizations.of(context);
+    return CottonInlineAlert(
+      type: CottonInlineAlertType.warning,
+      title: l10n?.sensitiveSettings ?? 'Sensitive settings',
+      message: l10n?.sensitiveKeyWarning ?? 'Your encryption key is stored locally on this device. Changing it may make older notes unreadable.',
     );
   }
 }
@@ -66,37 +50,38 @@ class EncryptorRadio extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = CottonPalette.of(context);
     final state = ref.watch(currentCipherControllerProvider);
-
     final notifier = ref.read(currentCipherControllerProvider.notifier);
 
-    final width = MediaQuery.of(context).size.width;
-
-    return PopupMenuButton<String>(
-      color: context.primaryBackground,
-      offset: Offset(width, 0),
-      borderRadius: BorderRadius.all(Radius.circular(BorderRadiusX.outter)),
-      initialValue: state.cipher?.name,
-      onSelected: (value) => notifier.changeCipher(value),
-      itemBuilder: (context) => notifier.ciphers
-          .map((e) => PopupMenuItem(value: e, child: Text(e)))
-          .toList(),
-      child: Card(
-        color: context.primaryBackground,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: ElementSpacing.horizontal,
-              vertical: ElementSpacing.vertical,
-            ),
-            child: Text(
-              state.cipher?.name ?? '',
-              style: context.label?.copyWith(
-                color: context.onPrimaryBackground,
-              ),
-            ),
+    return CottonCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n?.algorithmLabel ?? 'Algorithm', style: Theme.of(context).textTheme.titleSmall?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(l10n?.algorithmHelper ?? 'The algorithm used to encrypt new notes.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary)),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: notifier.ciphers.map((e) {
+              final selected = e == (state.cipher as dynamic)?.name;
+              return ChoiceChip(
+                label: Text(e),
+                selected: selected,
+                onSelected: (_) => notifier.changeCipher(e),
+                selectedColor: AppColors.primary.withValues(alpha: 0.16),
+                labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(color: selected ? p.primaryOnSurface : p.textSecondary, fontWeight: FontWeight.w600),
+                side: BorderSide(color: selected ? p.primaryOnSurface : p.borderSubtle),
+                backgroundColor: p.surfaceDim,
+                showCheckmark: false,
+              );
+            }).toList(),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -107,55 +92,53 @@ class GenerateScreetKey extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final p = CottonPalette.of(context);
     final state = ref.watch(currentCipherControllerProvider);
     final notifier = ref.read(currentCipherControllerProvider.notifier);
 
-    void onGenerate() async => await notifier.generateSecretKey();
+    Future<void> onGenerate() async {
+      final confirm = await showCottonDialog<bool>(
+        context: context,
+        builder: (ctx) => CottonDialog(
+          icon: Icons.key_rounded,
+          isDanger: true,
+          title: l10n?.generateKeyTitle ?? 'Generate a new encryption key?',
+          message: l10n?.generateKeyBody ?? 'A new key will be stored on this device. Make sure you understand the impact before continuing.',
+          secondaryLabel: l10n?.cancel ?? 'Cancel',
+          primaryLabel: l10n?.generateNewKey ?? 'Generate new key',
+          onSecondary: () => Navigator.pop(ctx, false),
+          onPrimary: () => Navigator.pop(ctx, true),
+        ),
+      );
+      if (confirm != true) return;
+      await notifier.generateSecretKey();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n?.newKeyGenerated ?? 'New encryption key generated.')));
+      }
+    }
 
-    return _container(
-      context,
-      Row(
+    return CottonCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: ElementSpacing.horizontal,
-                vertical: ElementSpacing.vertical,
-              ),
-              decoration: BoxDecoration(
-                border: Border.all(color: context.onSurface!),
-              ),
-              child: SecretKeyView(secretKey: state.secretKey),
-            ),
-          ),
-          IconButton(
-            onPressed: onGenerate,
-            icon: state.isLoading == true
-                ? CircularProgress()
-                : Icon(Icons.refresh),
+          Text(l10n?.encryptionKeyLabel ?? 'Encryption key', style: Theme.of(context).textTheme.titleSmall?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text("Your encryption key is stored locally on this device. Don't share it.",
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary)),
+          const SizedBox(height: 12),
+          SecretKeyView(secretKey: state.secretKey),
+          const SizedBox(height: 12),
+          CottonButton(
+            label: l10n?.generateNewKey ?? 'Generate new key',
+            variant: CottonButtonVariant.secondary,
+            icon: Icons.refresh_rounded,
+            isLoading: state.isLoading == true,
+            onPressed: state.isLoading == true ? null : () { onGenerate(); },
           ),
         ],
       ),
     );
   }
-
-  Widget _container(BuildContext context, Widget child) => Column(
-    spacing: ElementSpacing.vertical,
-    children: [
-      Row(
-        spacing: ElementSpacing.horizontal,
-        children: [
-          Icon(Icons.security, color: context.grey),
-          Flexible(
-            child: Text(
-              'For maximize the security, considering to generate new secret key !',
-              maxLines: 2,
-              style: context.label?.copyWith(color: context.grey),
-            ),
-          ),
-        ],
-      ),
-      child,
-    ],
-  );
 }

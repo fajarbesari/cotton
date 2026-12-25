@@ -1,54 +1,33 @@
 import 'dart:async';
-
 import 'package:cotton/features/cotton/presentation/screens/modify_encryptor_screen.dart';
 import 'package:cotton/features/profile/presentation/screens/modify_profile_screen.dart';
 import 'package:cotton/features/profile/presentation/widgets/about_lisence_dialog.dart';
 import 'package:cotton/features/profile/presentation/widgets/logout_dialog.dart';
+import 'package:cotton/l10n/app_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-enum SettingPopMenuRouteType { navigator, dialog }
+enum SettingPopMenuItem { modifyProfile, changeEncryptor, about, logout }
 
-enum SettingPopMenuItem {
-  modifyProfile(
-    'Modify Profile',
-    SettingPopMenuRouteType.navigator,
-    '/profile/modifyProfile',
-    ModifyProfileScreen(),
-  ),
-  changeEncryptor(
-    'Change Encryptor',
-    SettingPopMenuRouteType.navigator,
-    '/profile/modifyEncryptor',
-    ModifyEncryptorScreen(),
-  ),
-  about(
-    'About',
-    SettingPopMenuRouteType.dialog,
-    '/profile/aboutAndLisence',
-    AboutAndLisenceDialog(),
-  ),
-  logout(
-    'Logout',
-    SettingPopMenuRouteType.dialog,
-    '/profile/logout',
-    LogoutDialog(),
-  );
-
-  const SettingPopMenuItem(this.item, this.type, this.path, this.child);
-
-  final String item;
-  final SettingPopMenuRouteType type;
-  final String path;
-  final Widget child;
+extension _SettingPopMenuItemX on SettingPopMenuItem {
+  String label(AppLocalizations? l10n) => switch (this) {
+        SettingPopMenuItem.modifyProfile => l10n?.editProfile ?? 'Edit profile',
+        SettingPopMenuItem.changeEncryptor => l10n?.encryptionSettingsTitle ?? 'Encryption settings',
+        SettingPopMenuItem.about => l10n?.aboutCotton ?? 'About Cotton',
+        SettingPopMenuItem.logout => l10n?.signOut ?? 'Sign out',
+      };
 
   void onPressedItem(BuildContext context) {
-    switch (type) {
-      case SettingPopMenuRouteType.navigator:
-        unawaited(context.push(path));
-      case SettingPopMenuRouteType.dialog:
-        unawaited(showDialog(context: context, builder: (context) => child));
+    switch (this) {
+      case SettingPopMenuItem.modifyProfile:
+        unawaited(context.push('/profile/modifyProfile'));
+      case SettingPopMenuItem.changeEncryptor:
+        unawaited(context.push('/profile/modifyEncryptor'));
+      case SettingPopMenuItem.about:
+        unawaited(showDialog(context: context, builder: (context) => const AboutAndLisenceDialog()));
+      case SettingPopMenuItem.logout:
+        unawaited(showDialog(context: context, builder: (context) => const LogoutDialog()));
     }
   }
 }
@@ -58,15 +37,12 @@ class SettingActionButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return PopupMenuButton<String>(
+    final l10n = AppLocalizations.of(context);
+    return PopupMenuButton<SettingPopMenuItem>(
+      icon: const Icon(Icons.more_vert_rounded),
+      onSelected: (e) => e.onPressedItem(context),
       itemBuilder: (context) => SettingPopMenuItem.values
-          .map(
-            (e) => PopupMenuItem(
-              onTap: () => e.onPressedItem(context),
-              value: e.item,
-              child: Text(e.item),
-            ),
-          )
+          .map((e) => PopupMenuItem(value: e, child: Text(e.label(l10n))))
           .toList(),
     );
   }

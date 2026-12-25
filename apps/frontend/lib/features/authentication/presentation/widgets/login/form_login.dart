@@ -1,11 +1,8 @@
 import 'package:cotton/core/controllers/current_language_controller.dart';
-import 'package:cotton/core/utils/extensions_string.dart';
+import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton_ui/cotton_ui.dart';
 
-import '../../../providers/login_controller.dart';
-import '../../../../../core/static/spacing.dart';
-import '../../../../../core/static/text_themize.dart';
-import 'password_form_field.dart';
-import '../../../../../core/components/username_form_field.dart';
+import '../../../../../core/providers/text_editing_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -14,30 +11,35 @@ class FormLogin extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final notifier = ref.watch(loginControllerProvider.notifier);
-
     final lang = ref.watch(currentLanguageControllerProvider);
+    final l10n = AppLocalizations.of(context);
+    final usernameController = ref.watch(
+      textEditingControllerProvider(label: lang?.username ?? ''),
+    );
+    final passwordController = ref.watch(
+      textEditingControllerProvider(label: lang?.password ?? ''),
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: ElementSpacing.vertical,
       children: [
-        Text(
-          lang?.signin.capitalizeWords() ?? '',
-          style: context.titleLarge?.copyWith(color: context.onSurface),
+        CottonTextField(
+          controller: usernameController,
+          label: l10n?.username ?? 'Username',
+          hintText: l10n?.loginUsernameHint ?? 'Enter your username',
+          prefixIcon: Icons.person_outline_rounded,
+          textInputAction: TextInputAction.next,
         ),
-        TextFormFieldController(
-          label: lang?.username ?? '',
-          prefixIcon: Icons.people_alt,
-        ),
-        PasswordFormFieldLogin(
-          label: lang?.password ?? '',
-          prefixIcon: Icons.password,
-          suffixIcon: Icons.visibility_off,
-          suffixIconOnState: Icons.visibility,
-          onTapSuffix: () => notifier.obsecureToggle(),
+        const SizedBox(height: 16),
+        CottonTextField(
+          controller: passwordController,
+          label: l10n?.password ?? 'Password',
+          hintText: l10n?.loginPasswordHint ?? 'Enter your password',
+          prefixIcon: Icons.lock_outline_rounded,
+          obscureText: true,
+          enablePasswordToggle: true,
+          textInputAction: TextInputAction.done,
         ),
       ],
     );
