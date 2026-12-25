@@ -24,13 +24,28 @@ class SecretKeyView extends HookConsumerWidget {
       );
     }
 
-    return FutureBuilder(
+    return FutureBuilder<List<int>>(
       future: secretKey?.extractBytes(),
-      builder: (_, s) {
-        if (s.connectionState != ConnectionState.done) {
-          return Text('...', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary));
+      builder: (_, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return Text(
+            '...',
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: p.textSecondary),
+          );
         }
-        final value = s.requireData.formattedBase64Encode;
+        if (snapshot.hasError || !snapshot.hasData) {
+          return Text(
+            l10n?.keyHiddenSafety ?? 'Hidden for safety',
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: p.textSecondary),
+          );
+        }
+        final value = snapshot.data!.formattedBase64Encode;
         final masked = '????????????????';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,13 +54,18 @@ class SecretKeyView extends HookConsumerWidget {
               revealed.value ? value : masked,
               maxLines: revealed.value ? 3 : 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: p.textPrimary),
+              style: Theme.of(context)
+                  .textTheme
+                  .labelMedium
+                  ?.copyWith(color: p.textPrimary),
             ),
             const SizedBox(height: 6),
             Align(
               alignment: Alignment.centerLeft,
               child: CottonButton(
-                label: revealed.value ? (l10n?.hide ?? 'Hide') : (l10n?.reveal ?? 'Reveal'),
+                label: revealed.value
+                    ? (l10n?.hide ?? 'Hide')
+                    : (l10n?.reveal ?? 'Reveal'),
                 variant: CottonButtonVariant.text,
                 height: 32,
                 onPressed: () => revealed.value = !revealed.value,

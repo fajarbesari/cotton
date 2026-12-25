@@ -8,6 +8,7 @@ import 'package:cotton/features/profile/presentation/widgets/setting_action_butt
 import 'package:cotton/features/profile/presentation/widgets/theme_toggle.dart';
 import 'package:cotton/features/profile/presentation/widgets/username_profile.dart';
 import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/services/encryptor_service.dart';
 import 'package:cotton/widgets/page_body_container.dart';
 import 'package:cotton/widgets/secret_key_view.dart';
 import 'package:cotton_ui/cotton_ui.dart';
@@ -114,8 +115,9 @@ class EncryptorPreferences extends ConsumerWidget {
       child: Column(
         children: [
           _Row(
-              label: l10n?.algorithmLabel ?? 'Algorithm',
-              value: (encryptor.cipher as dynamic)?.name?.toString() ?? '-'),
+            label: l10n?.algorithmLabel ?? 'Algorithm',
+            value: encryptor.cipher?.name ?? '-',
+          ),
           const SizedBox(height: 12),
           Divider(color: p.borderSubtle, height: 1),
           const SizedBox(height: 12),
