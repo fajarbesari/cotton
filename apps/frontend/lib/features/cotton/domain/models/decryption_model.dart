@@ -6,14 +6,12 @@ import '../../../../core/utils/tokenize.dart';
 import '../../../../core/locator_service.dart';
 import '../entities/cotton.dart';
 import '../entities/encryptbox.dart';
-import '../../../authentication/domain/models/user_model.dart';
 
 class DecryptionModel {
   // final _lang = locator<LanguageModel>();
   final _secureStorage = locator<SecureStorage>();
   final _encryptBoxRepository = locator<EncryptBoxRepository>();
   final _cottonRepository = locator<cottonRepository>();
-  final _user = locator<UserModel>();
 
   // User get user => _user.user;
 
@@ -41,6 +39,10 @@ class DecryptionModel {
 
   Future<void> destroyById(int id) async {
     await _encryptBoxRepository.destroyById(id);
+  }
+
+  Future<EncryptBox?> tombstoneAndEnqueueDestroy(int id) async {
+    return _encryptBoxRepository.tombstoneAndEnqueueDestroy(id);
   }
 
   Future<bool> pinValidation(String? pin, User user) async {

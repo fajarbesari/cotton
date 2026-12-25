@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
@@ -10,9 +10,12 @@ import 'package:cotton_backend/src/db.dart';
 import 'package:cotton_backend/src/http.dart';
 import 'package:cotton_backend/src/middleware/cors.dart';
 import 'package:cotton_backend/src/middleware/rate_limit.dart';
+import 'package:cotton_backend/src/middleware/request_id.dart';
+import 'package:cotton_backend/src/middleware/security_headers.dart';
 import 'package:cotton_backend/src/routes/auth_routes.dart';
 import 'package:cotton_backend/src/routes/encryptbox_routes.dart';
 import 'package:cotton_backend/src/routes/health_routes.dart';
+import 'package:cotton_backend/src/routes/keys_routes.dart';
 import 'package:cotton_backend/src/routes/sync_routes.dart';
 
 Future<void> main(List<String> args) async {
@@ -26,10 +29,10 @@ Future<void> main(List<String> args) async {
   )..get('/', (Request request) => jsonResponse({
         'service': 'cotton-backend',
         'status': 'ok',
-        'docs': '/health, /api/auth/*, /api/encryptboxes, /v1/sync/*',
+        'docs': '/health, /ready, /api/auth/*, /api/encryptboxes, /v1/sync/*',
       }));
 
-  registerHealthRoutes(router);
+  registerHealthRoutes(router, db: db);
   registerAuthRoutes(router, db);
 
   // Protected API (requires Bearer access token).
@@ -40,6 +43,7 @@ Future<void> main(List<String> args) async {
   registerEncryptBoxRoutes(protected, db);
   registerAuthSessionRoutes(protected, db);
   registerSyncRoutes(protected, db);
+  registerKeyRoutes(protected, db);
   router.mount('/api/',
       Pipeline().addMiddleware(requireAuth(db)).addHandler(protected.call));
   // v1 sync alias (also protected).
@@ -51,9 +55,12 @@ Future<void> main(List<String> args) async {
       return await router.call(request);
     } on HijackException {
       rethrow;
+    } on PayloadTooLargeException {
+      return payloadTooLarge();
     } on FormatException catch (e) {
       return badRequest(e.message);
     } catch (e, stack) {
+      // Do not log request bodies/tokens/ciphertext; only the error + stack.
       stderr.writeln('Unhandled error: $e');
       stderr.writeln('$stack');
       return jsonResponse({'error': 'Internal server error'}, statusCode: 500);
@@ -61,14 +68,28 @@ Future<void> main(List<String> args) async {
   }
 
   final rateLimiter = RateLimiter(
-    maxRequests: config.rateLimitMaxRequests,
-    window: Duration(seconds: config.rateLimitWindowSeconds),
+    defaultPolicy: RateBucketPolicy(
+      maxRequests: config.defaultRateLimit.maxRequests,
+      window: config.defaultRateLimit.window,
+    ),
+    authPolicy: RateBucketPolicy(
+      maxRequests: config.authRateLimit.maxRequests,
+      window: config.authRateLimit.window,
+    ),
+    dataPolicy: RateBucketPolicy(
+      maxRequests: config.syncRateLimit.maxRequests,
+      window: config.syncRateLimit.window,
+    ),
+    trustProxy: config.trustProxy,
   );
 
   final pipeline = const Pipeline()
+      .addMiddleware(requestIdMiddleware())
+      .addMiddleware(securityHeadersMiddleware())
       .addMiddleware(logRequests())
+      .addMiddleware(corsMiddleware(allowedOrigins: config.corsOrigins))
+      .addMiddleware(bodyLimitMiddleware(maxBytes: config.bodyLimitBytes))
       .addMiddleware(rateLimiter.middleware())
-      .addMiddleware(corsMiddleware(origin: config.corsOrigin))
       .addHandler(handler);
 
   final server = await shelf_io.serve(

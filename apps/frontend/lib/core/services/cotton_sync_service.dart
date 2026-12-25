@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:cotton/core/api/cotton_api_client.dart';
 import 'package:cotton/core/locator_service.dart';
+import 'package:cotton/core/services/key_envelope_service.dart';
 import 'package:cotton/services/secure_storage.dart';
 import 'package:cotton/services/sqflite_service.dart';
 import 'package:flutter/foundation.dart';
@@ -35,17 +36,24 @@ class CottonSyncResult {
 /// - Only ciphertext + metadata are sent/accepted.
 /// - Remote IDs are deterministic UUIDv5 values derived from local int IDs.
 class CottonSyncService {
-  CottonSyncService(this._api, {SecureStorage? secureStorage})
-    : _secureStorage = secureStorage ?? locator<SecureStorage>();
+  CottonSyncService(this._api,
+      {SecureStorage? secureStorage, KeyEnvelopeService? keyEnvelope})
+    : _secureStorage = secureStorage ?? locator<SecureStorage>(),
+      _keyEnvelope = keyEnvelope ?? KeyEnvelopeService();
 
   final CottonApiClient _api;
   final SecureStorage _secureStorage;
+  final KeyEnvelopeService _keyEnvelope;
 
   static const _kAccessToken = 'cotton.backend.accessToken';
   static const _kRefreshToken = 'cotton.backend.refreshToken';
   static const _kSessionId = 'cotton.backend.sessionId';
   static const _kCursorSince = 'cotton.sync.cursorSince';
+  static const _kCursorSinceId = 'cotton.sync.cursorSinceId';
+  static const _kCursorOpaque = 'cotton.sync.cursor';
   static const _kLastPushAt = 'cotton.sync.lastPushAt';
+  static const _kAmkB64 = 'cotton.key.amk.b64';
+  static const _kAmkVersion = 'cotton.key.amk.version';
 
   static const _uuid = Uuid();
   // Namespace.url.value from uuid package (URL namespace UUID).
@@ -54,9 +62,12 @@ class CottonSyncService {
 
   Future<void>? _inFlight;
   Timer? _debounce;
+  UnlockedAmk? _cachedAmk;
 
-  String remoteIdForLocalId(int localId) =>
+  static String remoteIdForLocalEncryptBoxId(int localId) =>
       _uuid.v5(_remoteIdNamespace, '$_remoteIdPrefix$localId');
+
+  String remoteIdForLocalId(int localId) => remoteIdForLocalEncryptBoxId(localId);
 
   int? localIdForRemoteId(String remoteId) {
     // Current deterministic UUIDv5 mapping.
@@ -96,12 +107,18 @@ class CottonSyncService {
     final sessionId = _api.sessionId;
     if (access != null && access.isNotEmpty) {
       await _secureStorage.save(_kAccessToken, access);
+    } else {
+      await _secureStorage.delete(_kAccessToken);
     }
     if (refresh != null && refresh.isNotEmpty) {
       await _secureStorage.save(_kRefreshToken, refresh);
+    } else {
+      await _secureStorage.delete(_kRefreshToken);
     }
     if (sessionId != null && sessionId.isNotEmpty) {
       await _secureStorage.save(_kSessionId, sessionId);
+    } else {
+      await _secureStorage.delete(_kSessionId);
     }
   }
 
@@ -118,11 +135,12 @@ class CottonSyncService {
     _api.setToken((access != null && access.isNotEmpty) ? access : null);
     _api.setRefreshToken((refresh != null && refresh.isNotEmpty) ? refresh : null);
     _api.setSessionId((sessionId != null && sessionId.isNotEmpty) ? sessionId : null);
+    await _loadCachedAmk();
     return _api.hasSession;
   }
 
-  /// Best-effort backend sign-in. Tries login then register.
-  /// Never throws; local-first flow must continue even when backend is unavailable.
+  /// Best-effort backend sign-in. Tries login then (only when explicitly
+  /// "user not found") register. Never throws; local-first flow must continue.
   Future<bool> signInOrRegisterBackend({
     required String username,
     required String password,
@@ -130,24 +148,72 @@ class CottonSyncService {
     try {
       await _api.login(username: username, password: password);
       await persistSession();
+      unawaited(ensureKeyEnvelope(password: password));
       return true;
+    } on CottonApiException catch (e) {
+      if (_isUserNotFound(e)) {
+        // Fall through to register only for explicit "not found".
+      } else if (e.isAuthFailure) {
+        // Wrong password / unauthorized: do NOT register.
+        return false;
+      } else if (e.isServerError) {
+        // Transient server error: backoff/skip.
+        return false;
+      } else {
+        // Other 4xx: do not guess.
+        return false;
+      }
     } catch (_) {
-      // Try register then login path is handled by register returning tokens.
+      // Network/transient: skip.
+      return false;
     }
+
+    // Register path (only when login said "user not found").
     try {
       await _api.register(username: username, password: password);
       await persistSession();
+      unawaited(ensureKeyEnvelope(password: password));
       return true;
-    } catch (_) {
-      // If user exists but password differs / network down, ignore.
-      try {
-        await _api.login(username: username, password: password);
-        await persistSession();
-        return true;
-      } catch (_) {
-        return false;
+    } on CottonApiException catch (e) {
+      if (e.isConflict) {
+        // Race: user exists now -> login once.
+        try {
+          await _api.login(username: username, password: password);
+          await persistSession();
+          unawaited(ensureKeyEnvelope(password: password));
+          return true;
+        } catch (_) {
+          return false;
+        }
       }
+      // 4xx/5xx: skip.
+      return false;
+    } catch (_) {
+      return false;
     }
+  }
+
+  bool _isUserNotFound(CottonApiException e) {
+    // Never treat 401 as "not found" for registration fallback.
+    if (e.statusCode == 401 || e.statusCode == 403) return false;
+    if (e.statusCode == 404) return true;
+    final code = (e.errorCode ?? '').toLowerCase();
+    final msg = (e.errorText ?? '').toLowerCase();
+    const markers = <String>[
+      'user_not_found',
+      'user-not-found',
+      'account_not_found',
+      'account-not-found',
+      'no_user',
+      'not_found',
+    ];
+    if (markers.any((m) => code == m || code.contains(m))) return true;
+    if (msg.contains('user not found') ||
+        msg.contains('account not found') ||
+        msg.contains('no such user')) {
+      return true;
+    }
+    return false;
   }
 
   Future<void> signOutBackend() async {
@@ -158,6 +224,121 @@ class CottonSyncService {
     } finally {
       await clearSession();
     }
+  }
+
+  /// Best-effort: ensure we have an unlocked AMK for this account.
+  /// - Loads cached local AMK if present.
+  /// - If backend bundle exists: derive KEK from password and unwrap AMK.
+  /// - If no bundle exists: generate AMK, wrap with KEK, upload bundle.
+  ///
+  /// Never throws; never logs secrets. Safe to call when password is known.
+  Future<void> ensureKeyEnvelope({required String password}) async {
+    try {
+      if (password.isEmpty) return;
+      if (_api.token == null || _api.token!.isEmpty) {
+        final ok = await _api.refreshSession().catchError((_) => false);
+        if (ok == true) await persistSession();
+      }
+      if (_api.token == null || _api.token!.isEmpty) {
+        await _loadCachedAmk();
+        return;
+      }
+
+      // If we already have a cached AMK, keep it (no-op fast path).
+      final cached = _cachedAmk ?? await _loadCachedAmk();
+      if (cached != null) return;
+
+      final bundle = await _api.getKeyBundle();
+      if (bundle == null) {
+        await _createAndUploadBundle(password: password);
+        return;
+      }
+      await _unwrapAndCacheBundle(bundle: bundle, password: password);
+    } catch (e) {
+      // Best-effort; sync remains safe-skip when AMK unavailable.
+      debugPrint('[CottonSync] key envelope unavailable: ${e.runtimeType}');
+    }
+  }
+
+  Future<UnlockedAmk?> _loadCachedAmk() async {
+    if (_cachedAmk != null) return _cachedAmk;
+    try {
+      final b64 = await _secureStorage.read(_kAmkB64);
+      final vStr = await _secureStorage.read(_kAmkVersion);
+      final version = int.tryParse(vStr ?? '') ?? 1;
+      final amk = UnlockedAmk.fromB64(b64, version: version);
+      _cachedAmk = amk;
+      return amk;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _cacheAmk(UnlockedAmk amk) async {
+    _cachedAmk = amk;
+    try {
+      await _secureStorage.save(_kAmkB64, amk.toB64());
+      await _secureStorage.save(_kAmkVersion, '${amk.version}');
+    } catch (_) {
+      // In-memory still usable for this session.
+    }
+  }
+
+  Future<void> _createAndUploadBundle({required String password}) async {
+    final amk = _keyEnvelope.generateAmk();
+    final saltB64 = _keyEnvelope.generateSaltB64();
+    final kdfParams = _keyEnvelope.defaultKdfParams();
+    final kek = await _keyEnvelope.deriveKek(
+      password: password,
+      saltB64: saltB64,
+      kdfParams: kdfParams,
+    );
+    final wrapped = await _keyEnvelope.wrapAmk(amkBytes: amk, kek: kek);
+    await _api.putKeyBundle({
+      'version': 1,
+      'kdf_name': KeyEnvelopeService.kdfName,
+      'kdf_salt': saltB64,
+      'kdf_params': kdfParams,
+      'wrap_alg': KeyEnvelopeService.wrapAlg,
+      'amk_nonce': wrapped.nonceB64,
+      'amk_cipher_text': wrapped.cipherTextB64,
+      'amk_mac': wrapped.macB64,
+    });
+    await _cacheAmk(UnlockedAmk(amkBytes: amk, version: 1));
+  }
+
+  Future<void> _unwrapAndCacheBundle({
+    required Map<String, dynamic> bundle,
+    required String password,
+  }) async {
+    final kdfName = bundle['kdf_name'] as String?;
+    final wrapAlg = bundle['wrap_alg'] as String?;
+    final kdfSalt = bundle['kdf_salt'] as String?;
+    final kdfParamsRaw = bundle['kdf_params'];
+    final nonce = bundle['amk_nonce'] as String?;
+    final cipher = bundle['amk_cipher_text'] as String?;
+    final mac = bundle['amk_mac'] as String?;
+    final version = (bundle['version'] as num?)?.toInt() ?? 1;
+    if (kdfName != KeyEnvelopeService.kdfName ||
+        wrapAlg != KeyEnvelopeService.wrapAlg ||
+        kdfSalt == null ||
+        kdfParamsRaw is! Map ||
+        nonce == null ||
+        cipher == null ||
+        mac == null) {
+      return; // Unsupported/incomplete bundle; safe skip.
+    }
+    final kdfParams = Map<String, dynamic>.from(kdfParamsRaw);
+    final kek = await _keyEnvelope.deriveKek(
+      password: password,
+      saltB64: kdfSalt,
+      kdfParams: kdfParams,
+    );
+    final amk = await _keyEnvelope.unwrapAmk(
+      wrapped: WrappedBlob(nonceB64: nonce, cipherTextB64: cipher, macB64: mac),
+      kek: kek,
+    );
+    await _cacheAmk(UnlockedAmk(amkBytes: amk, version: version));
   }
 
   /// Best-effort sync using the app's local SQLite DB.
@@ -185,7 +366,12 @@ class CottonSyncService {
       } catch (_) {
         return const CottonSyncResult(skipped: true);
       }
-      if (!refreshed) return const CottonSyncResult(skipped: true);
+      if (!refreshed) {
+        if (!_api.hasSession) {
+          await clearSession();
+        }
+        return const CottonSyncResult(skipped: true);
+      }
       await persistSession();
     }
     return syncNowAuto();
@@ -212,16 +398,30 @@ class CottonSyncService {
       if (_api.token == null || _api.token!.isEmpty) {
         final refreshed = await _api.refreshSession();
         if (!refreshed) {
+          if (!_api.hasSession) {
+            await clearSession();
+          }
           return const CottonSyncResult(skipped: true, error: 'No backend session');
         }
         await persistSession();
       }
 
+      await _loadCachedAmk();
       final pulled = await _pullAndApply(db);
       final pushed = await _pushChanged(db);
       await persistSession();
-      return CottonSyncResult(pulled: pulled.pulled, pushed: pushed.pushed, conflicts: pushed.conflicts);
+      return CottonSyncResult(
+        pulled: pulled.pulled,
+        pushed: pushed.pushed,
+        conflicts: pushed.conflicts,
+      );
     } catch (e) {
+      // If refresh failed definitively inside API calls, keep storage consistent.
+      if (!_api.hasSession) {
+        try {
+          await clearSession();
+        } catch (_) {}
+      }
       debugPrint('[CottonSync] sync failed: $e');
       return CottonSyncResult(error: e.toString());
     } finally {
@@ -229,15 +429,22 @@ class CottonSyncService {
       _inFlight = null;
     }
   }
-
   Future<_PullStats> _pullAndApply(Database db) async {
     var since = await _secureStorage.read(_kCursorSince);
+    var sinceId = await _secureStorage.read(_kCursorSinceId);
+    var cursor = await _secureStorage.read(_kCursorOpaque);
+    // Legacy fallback: if we only have `since`, keep using it without sinceId.
     var pulled = 0;
     var guard = 0;
     while (true) {
       guard++;
       if (guard > 20) break; // safety cap
-      final data = await _api.pullSync(since: since, limit: 100);
+      final data = await _api.pullSync(
+        since: since,
+        sinceId: sinceId,
+        cursor: cursor,
+        limit: 100,
+      );
       final items = ((data['items'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
@@ -246,11 +453,34 @@ class CottonSyncService {
         final applied = await _applyRemoteItem(db, item);
         if (applied) pulled++;
       }
+
+      // Advance cursor only after the whole page was applied successfully.
       final nextSince = data['nextSince'];
+      final nextId = data['nextId'];
+      final nextCursor = data['nextCursor'];
+
       if (nextSince is String && nextSince.isNotEmpty) {
         since = nextSince;
         await _secureStorage.save(_kCursorSince, nextSince);
+      } else {
+        // No timestamp cursor returned; keep legacy key as-is.
       }
+      if (nextId is String && nextId.isNotEmpty) {
+        sinceId = nextId;
+        await _secureStorage.save(_kCursorSinceId, nextId);
+      } else if (nextSince is String && nextSince.isNotEmpty) {
+        // Server returned a since but no id (legacy server) - drop stale sinceId.
+        sinceId = null;
+        await _secureStorage.delete(_kCursorSinceId);
+      }
+      if (nextCursor is String && nextCursor.isNotEmpty) {
+        cursor = nextCursor;
+        await _secureStorage.save(_kCursorOpaque, nextCursor);
+      } else if (nextSince is String && nextSince.isNotEmpty) {
+        cursor = null;
+        await _secureStorage.delete(_kCursorOpaque);
+      }
+
       final hasMore = data['hasMore'] == true;
       if (!hasMore || items.isEmpty) break;
     }
@@ -259,41 +489,208 @@ class CottonSyncService {
 
   Future<_PushStats> _pushChanged(Database db) async {
     final rows = await db.query(SqfliteService.databasecottonTableName);
-    if (rows.isEmpty) return const _PushStats(0, 0);
+    final outboxRows = await db.query(
+      SqfliteService.databaseSyncOutboxTableName,
+      where: 'entity = ? AND op = ?',
+      whereArgs: const ['encryptbox', 'destroy'],
+    );
+
+    if (rows.isEmpty && outboxRows.isEmpty) return const _PushStats(0, 0);
 
     final lastPushAt = _parseDate(await _secureStorage.read(_kLastPushAt));
-    final pending = <Map<String, dynamic>>[];
+    final pendingByRemoteId = <String, Map<String, dynamic>>{};
+    final outboxByRemoteId = <String, Map<String, dynamic>>{};
+
+    for (final o in outboxRows) {
+      final remoteId = o['remote_id'];
+      if (remoteId is! String || remoteId.isEmpty) continue;
+      outboxByRemoteId[remoteId] = Map<String, dynamic>.from(o);
+    }
+
+    // 1) Changed local rows (ciphertext-only). Never includes secretKey.
     for (final row in rows) {
       final updatedAt = _parseDate(row['updatedAt']);
-      final shouldPush = lastPushAt == null || updatedAt == null || updatedAt.toUtc().isAfter(lastPushAt.toUtc());
+      final shouldPush = lastPushAt == null ||
+          updatedAt == null ||
+          updatedAt.toUtc().isAfter(lastPushAt.toUtc());
       if (!shouldPush) continue;
-      pending.add(_toCipherPayload(row));
+      final payload = await _toCipherPayloadWithEnvelope(row);
+      final remoteId = payload['id'] as String;
+      pendingByRemoteId[remoteId] = payload;
     }
-    if (pending.isEmpty) return const _PushStats(0, 0);
+
+    // 2) Durable outbox tombstones. Merge/dedupe by remoteId preferring newest updatedAt.
+    for (final entry in outboxByRemoteId.entries) {
+      final remoteId = entry.key;
+      final outbox = entry.value;
+      final payload = _decodeOutboxPayload(outbox['payload_json']);
+      if (payload == null) continue;
+      _assertCiphertextOnly(payload);
+
+      final existing = pendingByRemoteId[remoteId];
+      if (existing == null) {
+        // If local row was restored (not deleted) after outbox was created but
+        // outbox wasn't canceled (defensive), skip stale tombstone.
+        final localRow = await _findLocalRowByRemoteId(db, remoteId);
+        if (localRow != null && localRow['deletedAt'] == null) {
+          await _deleteDestroyOutbox(db, remoteId);
+          continue;
+        }
+        pendingByRemoteId[remoteId] = payload;
+        continue;
+      }
+
+      final existingUpdatedAt = _parseDate(existing['updatedAt']);
+      final outboxUpdatedAt = _parseDate(payload['updatedAt']);
+      final bool outboxWins;
+      if (outboxUpdatedAt == null) {
+        outboxWins = false;
+      } else if (existingUpdatedAt == null) {
+        outboxWins = true;
+      } else if (outboxUpdatedAt.toUtc().isAfter(existingUpdatedAt.toUtc())) {
+        outboxWins = true;
+      } else if (outboxUpdatedAt.toUtc().isAtSameMomentAs(existingUpdatedAt.toUtc())) {
+        // Tie: prefer tombstone so a destroy is not dropped.
+        outboxWins = payload['deletedAt'] != null;
+      } else {
+        outboxWins = false;
+      }
+      if (outboxWins) {
+        pendingByRemoteId[remoteId] = payload;
+      }
+    }
+
+    if (pendingByRemoteId.isEmpty) {
+      // Opportunistic cleanup: if an outbox remains but row is restored, cancel it.
+      await _cleanupStaleDestroyOutbox(db, outboxByRemoteId);
+      return const _PushStats(0, 0);
+    }
+
+    final pending = pendingByRemoteId.values.toList();
 
     var pushed = 0;
     var conflicts = 0;
+    final acceptedIds = <String>{};
+    final conflictIds = <String>{};
+
     // Batch in chunks of 100.
     for (var i = 0; i < pending.length; i += 100) {
       final chunk = pending.sublist(i, i + 100 > pending.length ? pending.length : i + 100);
       final res = await _api.pushSync(chunk);
-      final accepted = ((res['accepted'] as List?) ?? const []).whereType<Map>().length;
-      pushed += accepted;
+      final acceptedItems = ((res['accepted'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
       final conflictItems = ((res['conflicts'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+
+      for (final a in acceptedItems) {
+        final id = a['id'];
+        if (id is String) acceptedIds.add(id);
+      }
+      // If server omits IDs but reports full-chunk acceptance, trust count only
+      // when there are no conflicts and counts match exactly.
+      if (acceptedIds.isEmpty &&
+          acceptedItems.length == chunk.length &&
+          conflictItems.isEmpty) {
+        for (final p in chunk) {
+          final id = p['id'];
+          if (id is String) acceptedIds.add(id);
+        }
+      }
+
+      pushed += acceptedItems.length;
       conflicts += conflictItems.length;
       for (final conflict in conflictItems) {
+        final cid = conflict['id'];
+        if (cid is String) conflictIds.add(cid);
         final server = conflict['server'];
         if (server is Map) {
-          await _applyRemoteItem(db, Map<String, dynamic>.from(server), serverAuthoritative: true);
+          final serverMap = Map<String, dynamic>.from(server);
+          await _applyRemoteItem(
+            db,
+            serverMap,
+            serverAuthoritative: true,
+          );
+          if (cid is String) {
+            final serverDeletedAt = serverMap['deletedAt'];
+            if (serverDeletedAt != null && serverDeletedAt.toString().isNotEmpty) {
+              // Server conflict record is a tombstone: safe to clear outbox + purge.
+              await _clearDestroyOutboxAndPurge(db, remoteId: cid);
+            } else {
+              // Server won with a non-tombstone; drop stale destroy outbox.
+              await _deleteDestroyOutbox(db, cid);
+            }
+          }
         }
       }
     }
 
-    await _secureStorage.save(_kLastPushAt, DateTime.now().toUtc().toIso8601String());
+    // Clear outbox + purge local rows only for accepted destroy outbox entries.
+    for (final remoteId in acceptedIds) {
+      if (conflictIds.contains(remoteId)) continue;
+      if (outboxByRemoteId.containsKey(remoteId)) {
+        await _clearDestroyOutboxAndPurge(db, remoteId: remoteId);
+      }
+    }
+
+    // Advance watermark only based on accepted results, and never past failed/unaccepted items.
+    final watermark = _computePushWatermark(
+      pending: pending,
+      acceptedIds: acceptedIds,
+      conflictIds: conflictIds,
+    );
+    if (watermark != null) {
+      await _secureStorage.save(_kLastPushAt, watermark.toUtc().toIso8601String());
+    }
+
+    // Bump attempt/error metadata for outbox entries that were not accepted.
+    await _markOutboxAttempts(db, outboxByRemoteId, acceptedIds: acceptedIds, conflictIds: conflictIds);
+
     return _PushStats(pushed, conflicts);
+  }
+
+  static DateTime? _computePushWatermark({
+    required List<Map<String, dynamic>> pending,
+    required Set<String> acceptedIds,
+    required Set<String> conflictIds,
+  }) {
+    if (acceptedIds.isEmpty) return null;
+
+    DateTime? maxAcceptedAt;
+    DateTime? minUnacceptedAt;
+
+    for (final item in pending) {
+      final id = item['id'];
+      final updatedAt = _parseDate(item['updatedAt']);
+      final bool isAccepted = id is String && acceptedIds.contains(id) && !conflictIds.contains(id);
+      if (isAccepted) {
+        if (updatedAt != null && (maxAcceptedAt == null || updatedAt.isAfter(maxAcceptedAt))) {
+          maxAcceptedAt = updatedAt;
+        }
+        continue;
+      }
+
+      // Unaccepted/failed/conflicted/unknown item: do not advance past it.
+      minUnacceptedAt = _minDate(
+        minUnacceptedAt,
+        updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      );
+    }
+
+    if (maxAcceptedAt == null) return null;
+    if (minUnacceptedAt != null && !maxAcceptedAt.isBefore(minUnacceptedAt)) {
+      // Would advance past (or to) an unaccepted item; keep watermark unchanged.
+      return null;
+    }
+    return maxAcceptedAt;
+  }
+
+  static DateTime? _minDate(DateTime? a, DateTime b) {
+    if (a == null || b.isBefore(a)) return b;
+    return a;
   }
 
   Future<bool> _applyRemoteItem(
@@ -307,8 +704,8 @@ class CottonSyncService {
 
     final localId = await _resolveLocalId(db, remoteId);
     if (localId == null) {
-      // No local secret key material available; cannot create decryptable row.
-      return false;
+      // No local row. Try to materialize from envelope+AMK (E2E key envelope).
+      return await _materializeRemoteItem(db, remoteId, item);
     }
 
     final existingRows = await db.query(
@@ -317,7 +714,10 @@ class CottonSyncService {
       whereArgs: [localId],
       limit: 1,
     );
-    if (existingRows.isEmpty) return false;
+    if (existingRows.isEmpty) {
+      // Mapping existed but row was purged; try re-materialize from envelope.
+      return await _materializeRemoteItem(db, remoteId, item);
+    }
     final existing = existingRows.first;
 
     final remoteUpdatedAt = _parseDate(item['updatedAt']);
@@ -349,14 +749,211 @@ class CottonSyncService {
       where: 'id = ?',
       whereArgs: [localId],
     );
+
+    // Pull-applied tombstones should clear matching destroy outbox and purge
+    // the local tombstoned row (safe: server is authoritative for this tombstone).
+    final remoteDeletedAt = item['deletedAt'];
+    if (remoteDeletedAt != null && remoteDeletedAt.toString().isNotEmpty) {
+      await _clearDestroyOutboxAndPurge(db, remoteId: remoteId);
+    } else {
+      // Remote restore/update (not a tombstone) cancels any stale destroy outbox.
+      await _deleteDestroyOutbox(db, remoteId);
+    }
+
     return true;
   }
+
+  Future<bool> _materializeRemoteItem(
+    Database db,
+    String remoteId,
+    Map<String, dynamic> item,
+  ) async {
+    // Only materialize when we have an AMK and a valid envelope.
+    final amk = _cachedAmk ?? await _loadCachedAmk();
+    if (amk == null) return false;
+
+    final dekWrapNonce = item['dekWrapNonce'];
+    final dekWrapCipherText = item['dekWrapCipherText'];
+    final dekWrapMac = item['dekWrapMac'];
+    if (dekWrapNonce is! String || dekWrapCipherText is! String || dekWrapMac is! String) {
+      return false; // No envelope; safe skip.
+    }
+    if (dekWrapNonce.isEmpty || dekWrapCipherText.isEmpty || dekWrapMac.isEmpty) {
+      return false;
+    }
+
+    // Do not materialize tombstones.
+    final deletedAt = item['deletedAt'];
+    if (deletedAt != null && deletedAt.toString().isNotEmpty) {
+      return false;
+    }
+
+    final List<int> dekBytes;
+    try {
+      dekBytes = await _keyEnvelope.unwrapDek(
+        wrapped: WrappedBlob(
+          nonceB64: dekWrapNonce,
+          cipherTextB64: dekWrapCipherText,
+          macB64: dekWrapMac,
+        ),
+        amkBytes: amk.amkBytes,
+      );
+    } catch (_) {
+      // Wrong key / corrupted envelope: safe skip.
+      return false;
+    }
+
+    final userId = await _localUserIdFallback(db);
+    if (userId == null) return false;
+
+    final remoteUpdatedAt = _parseDate(item['updatedAt']) ?? DateTime.now().toUtc();
+    final row = <String, dynamic>{
+      'algorithm': item['algorithm'],
+      'userId': userId,
+      'codecrypt': item['codecrypt'],
+      'cipherText': jsonEncode(_asBytes(item['cipherText'], fallback: '[]')),
+      'nonce': jsonEncode(_asBytes(item['nonce'], fallback: '[]')),
+      'mac': jsonEncode(_asBytes(item['mac'], fallback: '[]')),
+      'secretKey': jsonEncode(dekBytes),
+      'latestDecryptionAt': item['latestDecryptionAt'],
+      'scheduleAt': item['scheduleAt'],
+      'deletedAt': item['deletedAt'],
+      'reminderEnabled': (item['reminderEnabled'] == true) ? 1 : 0,
+      'updatedAt': remoteUpdatedAt.toUtc().toIso8601String(),
+    };
+
+    try {
+      final localId = await db.insert(SqfliteService.databasecottonTableName, row);
+      await _saveMapping(db, remoteId: remoteId, localId: localId);
+      return true;
+    } catch (e) {
+      debugPrint('[CottonSync] materialize failed: ${e.runtimeType}');
+      return false;
+    }
+  }
+
+  Future<int?> _localUserIdFallback(Database db) async {
+    try {
+      final rows = await db.query(SqfliteService.databaseUserTableName, columns: ['id'], limit: 1);
+      if (rows.isEmpty) return null;
+      final id = rows.first['id'];
+      return id is int ? id : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> _findLocalRowByRemoteId(Database db, String remoteId) async {
+    final localId = await _resolveLocalId(db, remoteId);
+    if (localId == null) return null;
+    final rows = await db.query(
+      SqfliteService.databasecottonTableName,
+      where: 'id = ?',
+      whereArgs: [localId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return rows.first;
+  }
+
+  Map<String, dynamic>? _decodeOutboxPayload(dynamic payloadJson) {
+    if (payloadJson is! String || payloadJson.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(payloadJson);
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _deleteDestroyOutbox(Database db, String remoteId) async {
+    await db.delete(
+      SqfliteService.databaseSyncOutboxTableName,
+      where: 'entity = ? AND op = ? AND remote_id = ?',
+      whereArgs: ['encryptbox', 'destroy', remoteId],
+    );
+  }
+
+  Future<void> _clearDestroyOutboxAndPurge(Database db, {required String remoteId}) async {
+    final localId = await _resolveLocalId(db, remoteId);
+    await db.transaction((txn) async {
+      await txn.delete(
+        SqfliteService.databaseSyncOutboxTableName,
+        where: 'entity = ? AND op = ? AND remote_id = ?',
+        whereArgs: ['encryptbox', 'destroy', remoteId],
+      );
+      if (localId == null) return;
+      // Purge only if the local row is a tombstone (or already deleted-marked).
+      final rows = await txn.query(
+        SqfliteService.databasecottonTableName,
+        columns: ['id', 'deletedAt'],
+        where: 'id = ?',
+        whereArgs: [localId],
+        limit: 1,
+      );
+      if (rows.isEmpty) return;
+      final deletedAt = rows.first['deletedAt'];
+      if (deletedAt == null || (deletedAt is String && deletedAt.isEmpty)) {
+        // Local row was restored; do not purge.
+        return;
+      }
+      await txn.delete(
+        SqfliteService.databasecottonTableName,
+        where: 'id = ?',
+        whereArgs: [localId],
+      );
+    });
+  }
+
+  Future<void> _cleanupStaleDestroyOutbox(
+    Database db,
+    Map<String, Map<String, dynamic>> outboxByRemoteId,
+  ) async {
+    for (final remoteId in outboxByRemoteId.keys) {
+      final row = await _findLocalRowByRemoteId(db, remoteId);
+      if (row == null) {
+        await _deleteDestroyOutbox(db, remoteId);
+        continue;
+      }
+      final deletedAt = row['deletedAt'];
+      if (deletedAt == null || (deletedAt is String && deletedAt.isEmpty)) {
+        // Restored locally; stale destroy outbox.
+        await _deleteDestroyOutbox(db, remoteId);
+      }
+    }
+  }
+
+  Future<void> _markOutboxAttempts(
+    Database db,
+    Map<String, Map<String, dynamic>> outboxByRemoteId, {
+    required Set<String> acceptedIds,
+    required Set<String> conflictIds,
+  }) async {
+    if (outboxByRemoteId.isEmpty) return;
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    for (final remoteId in outboxByRemoteId.keys) {
+      if (acceptedIds.contains(remoteId) && !conflictIds.contains(remoteId)) {
+        continue; // already cleared
+      }
+      // Increment attempt count / record error marker.
+      await db.rawUpdate(
+        'UPDATE ${SqfliteService.databaseSyncOutboxTableName} '
+        'SET attempt_count = attempt_count + 1, last_error = ?, last_attempt_at = ? '
+        'WHERE entity = ? AND op = ? AND remote_id = ?',
+        ['push_not_accepted', nowIso, 'encryptbox', 'destroy', remoteId],
+      );
+    }
+  }
+
 
   Future<int?> _resolveLocalId(Database db, String remoteId) async {
     final legacy = localIdForRemoteId(remoteId);
     if (legacy != null) return legacy;
 
-    // Deterministic mapping: find local row whose computed remoteId matches.
+    // 1) Persistent mapping table (survives across devices/materializations).
+    final mapped = await _lookupMappedLocalId(db, remoteId);
+    if (mapped != null) return mapped;
+
+    // 2) Deterministic mapping: find local row whose computed remoteId matches.
     // This avoids storing an extra mapping table while keeping IDs stable.
     final rows = await db.query(SqfliteService.databasecottonTableName, columns: ['id']);
     for (final row in rows) {
@@ -367,6 +964,59 @@ class CottonSyncService {
     return null;
   }
 
+  Future<int?> _lookupMappedLocalId(Database db, String remoteId) async {
+    try {
+      final rows = await db.query(
+        SqfliteService.databaseSyncRemoteMapTableName,
+        columns: ['local_id'],
+        where: 'remote_id = ? AND entity = ?',
+        whereArgs: [remoteId, 'encryptbox'],
+        limit: 1,
+      );
+      if (rows.isEmpty) return null;
+      final v = rows.first['local_id'];
+      return v is int ? v : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveMapping(Database db, {required String remoteId, required int localId}) async {
+    try {
+      await db.insert(
+        SqfliteService.databaseSyncRemoteMapTableName,
+        {
+          'remote_id': remoteId,
+          'local_id': localId,
+          'entity': 'encryptbox',
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (_) {
+      // Best-effort; deterministic scan can still resolve local-origin rows.
+    }
+  }
+
+  Future<Map<String, dynamic>> _toCipherPayloadWithEnvelope(Map<String, dynamic> row) async {
+    final payload = _toCipherPayload(row);
+    final amk = _cachedAmk ?? await _loadCachedAmk();
+    if (amk == null) return payload;
+    try {
+      final secretRaw = row['secretKey'];
+      final dekBytes = _decodeBytes(secretRaw);
+      final wrapped = await _keyEnvelope.wrapDek(dekBytes: dekBytes, amkBytes: amk.amkBytes);
+      payload['keyVersion'] = amk.version;
+      payload['dekWrapAlg'] = KeyEnvelopeService.wrapAlg;
+      payload['dekWrapNonce'] = wrapped.nonceB64;
+      payload['dekWrapCipherText'] = wrapped.cipherTextB64;
+      payload['dekWrapMac'] = wrapped.macB64;
+    } catch (_) {
+      // If wrapping fails, push ciphertext-only payload without envelope (safe).
+    }
+    return payload;
+  }
+
   void _assertCiphertextOnly(Map<String, dynamic> payload) {
     const forbidden = {
       'plaintext',
@@ -374,9 +1024,18 @@ class CottonSyncService {
       'note',
       'message',
       'pin',
+      'password',
       'secretKey',
       'secret_key',
       'key',
+      'amk',
+      'amk_raw',
+      'masterKey',
+      'master_key',
+      'dek',
+      'dek_raw',
+      'privateKey',
+      'private_key',
     };
     final hit = payload.keys.where(forbidden.contains).toList();
     if (hit.isNotEmpty) {

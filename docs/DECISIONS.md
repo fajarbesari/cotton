@@ -62,7 +62,13 @@ Sudah diimplementasikan:
 
 Masih ditunda / perlu sebelum production:
 - Hard-delete lintas device: destroy lokal permanen belum menerbitkan tombstone lintas device secara sempurna (butuh delete-log/tombstone queue lokal). Soft-delete/restore sudah tersync.
-- Desain E2E key lintas device: `secretKey` lokal tidak boleh disync mentah. Pilihan: turunkan key dari master secret/PIN dengan KDF + salt per-user/per-note; atau device key dengan envelope encryption. Karena itu, record remote yang tidak punya material key lokal tidak dibuat sebagai row decryptable.
+- Desain E2E key lintas device (Step 6, v1 A1 diimplementasikan): `secretKey` lokal tidak boleh disync mentah.
+  - AMK (Account Master Key) random 32-byte dibuat client-side sekali per akun, disimpan lokal (secure storage, local-only). Tidak pernah dikirim mentah.
+  - Bundle kunci per-user (`user_key_bundles`, endpoint `GET/PUT /api/keys/bundle`): simpan hanya metadata KDF + `amk_nonce/cipher_text/mac` (AES-256-GCM). `kdf_name=pbkdf2-hmac-sha256` (frontend, via `cryptography`) + params + salt; backend menerima metadata ciphertext-only (whitelist alg).
+  - Per-encryptbox envelope: `key_version`, `dek_wrap_alg`, `dek_wrap_nonce/cipher_text/mac` = DEK (secretKey lokal note) dibungkus AMK (AES-256-GCM). Dikirim bersama sync push/payload encryptbox; server simpan hanya field terenkripsi.
+  - Pull: jika row lokal ada -> update metadata/ciphertext, secretKey lokal dipertahankan. Jika row belum ada tapi envelope+AMK tersedia -> materialize row lokal (id lokal baru, secretKey didekripsi lokal saja, mapping remote->local persisten di SQLite v6). Jika tidak bisa didekripsi/envelope tidak ada -> safe skip.
+  - Trigger: saat login/register (password diketahui) best-effort fetch/create/unwrap bundle dan cache AMK lokal; restore session memuat AMK dari secure storage. Offline/error tidak memblokir auth lokal.
+  - Belum: rotasi AMK/password-change rewrap, multi-device recovery UX, Argon2id di frontend (saat ini PBKDF2-HMAC-SHA256; upgradeable via bundle metadata).
 - Rate limit terdistribusi / reverse-proxy-aware yang lebih kuat, audit log terstruktur, metrics/tracing.
 - Deploy produksi: TLS/secret manager, backup terjadwal teruji, migrasi ke Postgres bila perlu, monitoring/alerting.
 - Review parameter Argon2id terhadap kapasitas server produksi (kalibrasi cost factor).

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
@@ -13,9 +15,18 @@ bool _hasForbiddenKeys(Map<String, dynamic> body) {
     'note',
     'message',
     'pin',
+    'password',
     'secretKey',
     'secret_key',
     'key',
+    'amk',
+    'amk_raw',
+    'masterKey',
+    'master_key',
+    'dek',
+    'dek_raw',
+    'privateKey',
+    'private_key',
   };
   return body.keys.any(forbidden.contains);
 }
@@ -37,33 +48,99 @@ String? _validateId(String? id) {
 /// - Server is authoritative on ownership and final stored timestamps.
 /// - Tombstones (`deletedAt` set) are synced like normal records.
 void registerSyncRoutes(Router router, AppDb db) {
-  // GET /api/sync/pull?since=<iso8601>&limit=<n>
+  // GET /api/sync/pull?since=<iso8601>&sinceId=<id>&limit=<n>&cursor=<opaque>
   // Also mounted under /v1/ => /v1/sync/pull.
+  //
+  // Cursor is backward compatible:
+  // - legacy: `since` only (strict updated_at > since)
+  // - composite: `since` + `sinceId` (deterministic across same-timestamp rows)
+  // - opaque: `cursor` base64url(JSON({"since":...,"id":...})) as an alternative
   router.get('/sync/pull', (Request request) async {
     final userId = currentUserId(request);
     if (userId == null) {
       return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
     }
 
-    final sinceParam = request.url.queryParameters['since'];
+    final qp = request.url.queryParameters;
+    final sinceParam = qp['since'];
+    final sinceIdParam = qp['sinceId'];
+    final cursorParam = qp['cursor'];
+
     DateTime? since;
+    String? sinceId;
+
+    // Opaque cursor (optional convenience). Explicit since/sinceId take precedence.
+    if ((sinceParam == null || sinceParam.trim().isEmpty) &&
+        (sinceIdParam == null || sinceIdParam.trim().isEmpty) &&
+        cursorParam != null &&
+        cursorParam.trim().isNotEmpty) {
+      try {
+        final normalized = base64Url.normalize(cursorParam.trim());
+        final decoded = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+        if (decoded is! Map) {
+          return badRequest('cursor must be a base64url JSON object');
+        }
+        final cursorSince = decoded['since'];
+        final cursorId = decoded['id'];
+        if (cursorSince is String && cursorSince.trim().isNotEmpty) {
+          since = DateTime.tryParse(cursorSince);
+          if (since == null) return badRequest('cursor.since must be an ISO-8601 timestamp');
+          since = since.toUtc();
+        }
+        if (cursorId is String && cursorId.trim().isNotEmpty) {
+          sinceId = cursorId;
+        }
+      } catch (_) {
+        return badRequest('cursor must be valid base64url JSON');
+      }
+    }
+
     if (sinceParam != null && sinceParam.trim().isNotEmpty) {
       since = DateTime.tryParse(sinceParam);
       if (since == null) return badRequest('since must be an ISO-8601 timestamp');
       since = since.toUtc();
     }
+    if (sinceIdParam != null && sinceIdParam.trim().isNotEmpty) {
+      sinceId = sinceIdParam.trim();
+    }
 
-    final limitParam = request.url.queryParameters['limit'];
+    // Guard: sinceId without since is ambiguous.
+    if (since == null && sinceId != null) {
+      return badRequest('sinceId requires since');
+    }
+
+    final limitParam = qp['limit'];
     final limit = limitParam == null ? 100 : int.tryParse(limitParam);
     if (limit == null || limit <= 0 || limit > 500) {
       return badRequest('limit must be 1..500');
     }
 
-    final items = db.listChangedSince(userId: userId, since: since, limit: limit);
-    final nextSince = items.isNotEmpty ? items.last.updatedAt?.toUtc() : since;
+    final items = db.listChangedSince(
+      userId: userId,
+      since: since,
+      sinceId: sinceId,
+      limit: limit,
+    );
+    final last = items.isNotEmpty ? items.last : null;
+    final nextSinceDt = last?.updatedAt?.toUtc() ?? since;
+    final nextId = last?.id ?? (since != null ? sinceId : null);
+    String? nextCursor;
+    if (nextSinceDt != null && nextId != null && nextId.isNotEmpty) {
+      nextCursor = base64Url
+          .encode(utf8.encode(jsonEncode({
+            'since': nextSinceDt.toIso8601String(),
+            'id': nextId,
+          })))
+          .replaceAll('=', '');
+    }
+
     return jsonResponse({
       'items': items.map((e) => e.toJson()).toList(),
-      'nextSince': nextSince?.toIso8601String(),
+      // Legacy fields preserved.
+      'nextSince': nextSinceDt?.toIso8601String(),
+      // New composite cursor fields (additive).
+      'nextId': nextId,
+      'nextCursor': nextCursor,
       'hasMore': items.length == limit,
       'limit': limit,
     });

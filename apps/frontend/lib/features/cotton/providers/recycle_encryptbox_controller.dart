@@ -45,17 +45,18 @@ class RecycleEncryptBoxController extends _$RecycleEncryptBoxController {
   }
 
   Future<void> destroyById(int id) async {
-    // Hard delete removes local row; remote tombstone cannot be derived after delete.
-    // Best-effort: sync pending changes before local destroy (soft-deletes should be used normally).
-    try {
-      await ref.read(cottonSyncServiceProvider).syncNowAuto();
-    } catch (_) {}
-    final deletedId = await _collection.destroyById(id);
+    // Two-phase: tombstone + enqueue durable outbox atomically, then best-effort
+    // sync. Physical purge happens only after server ACK (sync service).
+    // Offline-safe: outbox keeps the tombstone until it is accepted.
+    await _collection.destroyById(id);
 
-    state = state.where((e) => e.id != deletedId).toList();
+    // Optimistic removal from recycle UI; DB row remains as tombstoned until purged.
+    state = state.where((e) => e.id != id).toList();
 
     ref
       ..invalidate(dashboardControllerProvider)
       ..invalidateSelf();
+
+    unawaited(ref.read(cottonSyncServiceProvider).syncNowAuto());
   }
 }

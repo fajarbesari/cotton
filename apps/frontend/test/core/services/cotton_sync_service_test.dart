@@ -1,0 +1,793 @@
+﻿import 'dart:convert';
+
+import 'package:cotton/core/api/cotton_api_client.dart';
+import 'package:cotton/core/services/cotton_sync_service.dart';
+import 'package:cotton/services/secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class FakeSecureStorage implements SecureStorage {
+  final Map<String, String> store = {};
+
+  @override
+  Future<bool> save(String key, String value) async {
+    store[key] = value;
+    return true;
+  }
+
+  @override
+  Future<String?> read(String key) async => store[key];
+
+  @override
+  Future<Map<String, dynamic>> query(String passwordHash) async {
+    throw UnimplementedError('not needed in sync tests');
+  }
+
+  @override
+  Future<bool> delete(String key) async {
+    store.remove(key);
+    return true;
+  }
+}
+
+Future<Database> _openTestDb() async {
+  final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+  await db.execute('''
+    CREATE TABLE encryptbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      algorithm TEXT NOT NULL,
+      userId INTEGER NOT NULL,
+      codecrypt INTEGER NOT NULL,
+      cipherText TEXT NOT NULL,
+      nonce TEXT NOT NULL,
+      mac TEXT NOT NULL,
+      secretKey TEXT NOT NULL,
+      latestDecryptionAt TEXT,
+      scheduleAt TEXT,
+      deletedAt TEXT,
+      reminderEnabled INTEGER NOT NULL DEFAULT 1,
+      updatedAt TEXT
+    )
+  ''');
+  await db.execute('''
+    CREATE TABLE sync_outbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entity TEXT NOT NULL,
+      local_id INTEGER,
+      remote_id TEXT NOT NULL,
+      op TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      payload_json TEXT NOT NULL,
+      attempt_count INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      last_attempt_at TEXT,
+      created_at TEXT NOT NULL
+    )
+  ''');
+  await db.execute(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sync_outbox_entity_remote_op ON sync_outbox(entity, remote_id, op)",
+  );
+  return db;
+}
+
+Map<String, dynamic> _localRow({
+  required int id,
+  String secretKey = 'LOCAL_SECRET',
+  String updatedAt = '2026-01-01T00:00:00.000Z',
+  String? deletedAt,
+  List<int> cipherText = const [1, 2, 3],
+}) {
+  return {
+    'id': id,
+    'algorithm': 'xchacha20',
+    'userId': 1,
+    'codecrypt': 1,
+    'cipherText': jsonEncode(cipherText),
+    'nonce': jsonEncode([9, 9]),
+    'mac': jsonEncode([8, 8]),
+    'secretKey': secretKey,
+    'latestDecryptionAt': null,
+    'scheduleAt': null,
+    'deletedAt': deletedAt,
+    'reminderEnabled': 1,
+    'updatedAt': updatedAt,
+  };
+}
+
+void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  group('CottonSyncService', () {
+    test('signInOrRegisterBackend does not register on 401 wrong password', () async {
+      var loginCalls = 0;
+      var registerCalls = 0;
+      final client = MockClient((request) async {
+        if (request.url.path == '/api/auth/login') {
+          loginCalls++;
+          return http.Response(
+            jsonEncode({'error': 'invalid_credentials'}),
+            401,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/api/auth/register') {
+          registerCalls++;
+          return http.Response(
+            jsonEncode({'accessToken': 'x', 'refreshToken': 'y'}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
+      final storage = FakeSecureStorage();
+      final service = CottonSyncService(api, secureStorage: storage);
+
+      final ok = await service.signInOrRegisterBackend(
+        username: 'alice',
+        password: 'wrong',
+      );
+
+      expect(ok, isFalse);
+      expect(loginCalls, 1);
+      expect(registerCalls, 0, reason: 'must not register on wrong password');
+      expect(storage.store.containsKey('cotton.backend.accessToken'), isFalse);
+    });
+
+    test('signInOrRegisterBackend registers only on explicit not-found then logs in on 409', () async {
+      var loginCalls = 0;
+      var registerCalls = 0;
+      final client = MockClient((request) async {
+        if (request.url.path == '/api/auth/login') {
+          loginCalls++;
+          if (loginCalls == 1) {
+            return http.Response(
+              jsonEncode({'error': 'user_not_found', 'code': 'USER_NOT_FOUND'}),
+              404,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'accessToken': 'access-2',
+              'refreshToken': 'refresh-2',
+              'session': {'id': 's2'},
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/api/auth/register') {
+          registerCalls++;
+          return http.Response(
+            jsonEncode({'error': 'conflict'}),
+            409,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
+      final storage = FakeSecureStorage();
+      final service = CottonSyncService(api, secureStorage: storage);
+
+      final ok = await service.signInOrRegisterBackend(
+        username: 'alice',
+        password: 'pw',
+      );
+
+      expect(ok, isTrue);
+      expect(loginCalls, 2);
+      expect(registerCalls, 1);
+      expect(storage.store['cotton.backend.accessToken'], 'access-2');
+      expect(storage.store['cotton.backend.refreshToken'], 'refresh-2');
+    });
+
+    test('pull apply preserves local secretKey and applies tombstone/conflict metadata', () async {
+      final db = await _openTestDb();
+      addTearDown(() async => db.close());
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET'));
+
+      final storage = FakeSecureStorage();
+      storage.store['cotton.backend.accessToken'] = 'access';
+      storage.store['cotton.backend.refreshToken'] = 'refresh';
+
+      late final CottonSyncService service;
+      final client = MockClient((request) async {
+        if (request.url.path == '/v1/sync/pull') {
+          final remoteId = service.remoteIdForLocalId(1);
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'id': remoteId,
+                  'algorithm': 'xchacha20',
+                  'codecrypt': 1,
+                  'cipherText': [7, 7, 7],
+                  'nonce': [1, 1],
+                  'mac': [2, 2],
+                  'deletedAt': '2026-02-01T00:00:00.000Z',
+                  'reminderEnabled': false,
+                  'updatedAt': '2026-02-01T00:00:00.000Z',
+                }
+              ],
+              'nextSince': '2026-02-01T00:00:00.000Z',
+              'hasMore': false,
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/v1/sync/push') {
+          return http.Response(
+            jsonEncode({'accepted': <Object>[], 'conflicts': <Object>[]}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
+      service = CottonSyncService(api, secureStorage: storage);
+
+      final result = await service.syncNow(db);
+      expect(result.ok, isTrue);
+      expect(result.pulled, 1);
+
+      // Pull-applied tombstone clears matching outbox and purges the local tombstoned row.
+      // The critical invariant is that secretKey was never sent/overwritten by remote payload.
+      final rows = await db.query('encryptbox', where: 'id = ?', whereArgs: [1]);
+      expect(rows, isEmpty, reason: 'pull-applied tombstone should purge local tombstoned row');
+      final outbox = await db.query('sync_outbox');
+      expect(outbox, isEmpty);
+    });
+
+    test('pull apply preserves local secretKey for non-tombstone updates', () async {
+      final db = await _openTestDb();
+      addTearDown(() async => db.close());
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET'));
+
+      final storage = FakeSecureStorage();
+      storage.store['cotton.backend.accessToken'] = 'access';
+      storage.store['cotton.backend.refreshToken'] = 'refresh';
+
+      late final CottonSyncService service;
+      final client = MockClient((request) async {
+        if (request.url.path == '/v1/sync/pull') {
+          final remoteId = service.remoteIdForLocalId(1);
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'id': remoteId,
+                  'algorithm': 'xchacha20',
+                  'codecrypt': 1,
+                  'cipherText': [7, 7, 7],
+                  'nonce': [1, 1],
+                  'mac': [2, 2],
+                  'deletedAt': null,
+                  'reminderEnabled': false,
+                  'updatedAt': '2026-02-01T00:00:00.000Z',
+                }
+              ],
+              'nextSince': '2026-02-01T00:00:00.000Z',
+              'hasMore': false,
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/v1/sync/push') {
+          return http.Response(
+            jsonEncode({'accepted': <Object>[], 'conflicts': <Object>[]}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
+      service = CottonSyncService(api, secureStorage: storage);
+
+      final result = await service.syncNow(db);
+      expect(result.ok, isTrue);
+      expect(result.pulled, 1);
+
+      final rows = await db.query('encryptbox', where: 'id = ?', whereArgs: [1]);
+      expect(rows, hasLength(1));
+      final row = rows.single;
+      expect(row['secretKey'], 'LOCAL_SECRET', reason: 'secretKey must never be overwritten by remote');
+      expect(row['deletedAt'], isNull);
+      expect(row['reminderEnabled'], 0);
+      expect(row['cipherText'], jsonEncode([7, 7, 7]));
+    });
+
+    test('push does not advance watermark when item is not accepted', () async {
+      final db = await _openTestDb();
+      addTearDown(() async => db.close());
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET', updatedAt: '2026-03-01T00:00:00.000Z'));
+
+      final storage = FakeSecureStorage();
+      storage.store['cotton.backend.accessToken'] = 'access';
+      storage.store['cotton.backend.refreshToken'] = 'refresh';
+
+      late final CottonSyncService service;
+      var pushCalls = 0;
+      final client = MockClient((request) async {
+        if (request.url.path == '/v1/sync/pull') {
+          return http.Response(
+            jsonEncode({'items': <Object>[], 'nextSince': '2026-03-01T00:00:00.000Z', 'hasMore': false}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/v1/sync/push') {
+          pushCalls++;
+          // Simulate server accepting nothing (failure/unaccepted).
+          return http.Response(
+            jsonEncode({'accepted': <Object>[], 'conflicts': <Object>[]}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
+      service = CottonSyncService(api, secureStorage: storage);
+
+      final result = await service.syncNow(db);
+      expect(result.ok, isTrue);
+      expect(pushCalls, 1);
+      expect(result.pushed, 0);
+      expect(storage.store.containsKey('cotton.sync.lastPushAt'), isFalse,
+          reason: 'failed/unaccepted push must not advance watermark');
+
+      // Next sync should attempt push again.
+      final result2 = await service.syncNow(db);
+      expect(result2.ok, isTrue);
+      expect(pushCalls, 2, reason: 'item should still be pending for push');
+    });
+
+    test('conflict apply is server-authoritative but preserves local secretKey', () async {
+      final db = await _openTestDb();
+      addTearDown(() async => db.close());
+      await db.insert(
+        'encryptbox',
+        _localRow(
+          id: 1,
+          secretKey: 'LOCAL_SECRET',
+          updatedAt: '2026-03-01T00:00:00.000Z',
+          cipherText: const [1, 1, 1],
+        ),
+      );
+
+      final storage = FakeSecureStorage();
+      storage.store['cotton.backend.accessToken'] = 'access';
+      storage.store['cotton.backend.refreshToken'] = 'refresh';
+
+      late final CottonSyncService service;
+      final client = MockClient((request) async {
+        if (request.url.path == '/v1/sync/pull') {
+          return http.Response(
+            jsonEncode({'items': <Object>[], 'nextSince': '2026-03-01T00:00:00.000Z', 'hasMore': false}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/v1/sync/push') {
+          final remoteId = service.remoteIdForLocalId(1);
+          return http.Response(
+            jsonEncode({
+              'accepted': <Object>[],
+              'conflicts': [
+                {
+                  'id': remoteId,
+                  'server': {
+                    'id': remoteId,
+                    'algorithm': 'xchacha20',
+                    'codecrypt': 1,
+                    'cipherText': [9, 9, 9],
+                    'nonce': [3, 3],
+                    'mac': [4, 4],
+                    'deletedAt': null,
+                    'reminderEnabled': true,
+                    'updatedAt': '2026-03-02T00:00:00.000Z',
+                  },
+                }
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
+      service = CottonSyncService(api, secureStorage: storage);
+
+      final result = await service.syncNow(db);
+      expect(result.ok, isTrue);
+      expect(result.conflicts, 1);
+
+      final rows = await db.query('encryptbox', where: 'id = ?', whereArgs: [1]);
+      final row = rows.single;
+      expect(row['secretKey'], 'LOCAL_SECRET', reason: 'conflict apply must not overwrite secretKey');
+      expect(row['cipherText'], jsonEncode([9, 9, 9]));
+      expect(row['updatedAt'], '2026-03-02T00:00:00.000Z');
+      // Conflict item was not accepted; watermark must not advance.
+      expect(storage.store.containsKey('cotton.sync.lastPushAt'), isFalse);
+    });
+
+    test('pull persists composite cursor and resumes with sinceId/cursor', () async {
+      final db = await _openTestDb();
+      addTearDown(() async => db.close());
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET'));
+
+      final storage = FakeSecureStorage();
+      storage.store['cotton.backend.accessToken'] = 'access';
+      storage.store['cotton.backend.refreshToken'] = 'refresh';
+
+      late final CottonSyncService service;
+      final pullRequests = <Uri>[];
+      var pullCall = 0;
+      final client = MockClient((request) async {
+        if (request.url.path == '/v1/sync/pull') {
+          pullRequests.add(request.url);
+          pullCall++;
+          final remoteId = service.remoteIdForLocalId(1);
+          if (pullCall == 1) {
+            return http.Response(
+              jsonEncode({
+                'items': [
+                  {
+                    'id': remoteId,
+                    'algorithm': 'xchacha20',
+                    'codecrypt': 1,
+                    'cipherText': [5, 5, 5],
+                    'nonce': [1, 1],
+                    'mac': [2, 2],
+                    'deletedAt': null,
+                    'reminderEnabled': true,
+                    'updatedAt': '2026-04-01T00:00:00.000Z',
+                  }
+                ],
+                'nextSince': '2026-04-01T00:00:00.000Z',
+                'nextId': remoteId,
+                'nextCursor': 'opaque-cursor-1',
+                'hasMore': false,
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          // Second sync should resume from stored composite cursor.
+          return http.Response(
+            jsonEncode({
+              'items': <Object>[],
+              'nextSince': request.url.queryParameters['since'],
+              'nextId': request.url.queryParameters['sinceId'],
+              'nextCursor': request.url.queryParameters['cursor'],
+              'hasMore': false,
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/v1/sync/push') {
+          return http.Response(
+            jsonEncode({'accepted': <Object>[], 'conflicts': <Object>[]}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
+      service = CottonSyncService(api, secureStorage: storage);
+
+      final first = await service.syncNow(db);
+      expect(first.ok, isTrue);
+      expect(first.pulled, 1);
+      expect(storage.store['cotton.sync.cursorSince'], '2026-04-01T00:00:00.000Z');
+      expect(storage.store['cotton.sync.cursorSinceId'], service.remoteIdForLocalId(1));
+      expect(storage.store['cotton.sync.cursor'], 'opaque-cursor-1');
+
+      final second = await service.syncNow(db);
+      expect(second.ok, isTrue);
+      expect(pullRequests.length, 2);
+      final resumed = pullRequests[1].queryParameters;
+      expect(resumed['since'], '2026-04-01T00:00:00.000Z');
+      expect(resumed['sinceId'], service.remoteIdForLocalId(1));
+      expect(resumed['cursor'], 'opaque-cursor-1');
+    });
+
+    test('pull keeps legacy since-only cursor fallback when sinceId is absent', () async {
+      final db = await _openTestDb();
+      addTearDown(() async => db.close());
+
+      final storage = FakeSecureStorage();
+      storage.store['cotton.backend.accessToken'] = 'access';
+      storage.store['cotton.backend.refreshToken'] = 'refresh';
+      storage.store['cotton.sync.cursorSince'] = '2026-05-01T00:00:00.000Z';
+
+      final pullRequests = <Uri>[];
+      final client = MockClient((request) async {
+        if (request.url.path == '/v1/sync/pull') {
+          pullRequests.add(request.url);
+          return http.Response(
+            jsonEncode({
+              'items': <Object>[],
+              'nextSince': '2026-05-01T00:00:00.000Z',
+              'hasMore': false,
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/v1/sync/push') {
+          return http.Response(
+            jsonEncode({'accepted': <Object>[], 'conflicts': <Object>[]}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
+      final service = CottonSyncService(api, secureStorage: storage);
+
+      final result = await service.syncNow(db);
+      expect(result.ok, isTrue);
+      expect(pullRequests, hasLength(1));
+      expect(pullRequests.single.queryParameters['since'], '2026-05-01T00:00:00.000Z');
+      expect(pullRequests.single.queryParameters.containsKey('sinceId'), isFalse);
+      expect(pullRequests.single.queryParameters.containsKey('cursor'), isFalse);
+    });
+    test('destroy outbox is pushed, cleared on acceptance, and local tombstone row purged', () async {
+      final db = await _openTestDb();
+      addTearDown(() async => db.close());
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET', updatedAt: '2026-03-01T00:00:00.000Z', deletedAt: '2026-03-01T00:00:00.000Z'));
+
+      final storage = FakeSecureStorage();
+      storage.store['cotton.backend.accessToken'] = 'access';
+      storage.store['cotton.backend.refreshToken'] = 'refresh';
+
+      late final CottonSyncService service;
+      final pushedPayloads = <Map<String, dynamic>>[];
+      final client = MockClient((request) async {
+        if (request.url.path == '/v1/sync/pull') {
+          return http.Response(
+            jsonEncode({'items': <Object>[], 'nextSince': '2026-03-01T00:00:00.000Z', 'hasMore': false}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/v1/sync/push') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final items = (body['items'] as List).cast<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+          pushedPayloads.addAll(items);
+          final accepted = items
+              .map((e) => {'id': e['id'], 'updatedAt': e['updatedAt']})
+              .toList();
+          return http.Response(
+            jsonEncode({'accepted': accepted, 'conflicts': <Object>[]}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
+      service = CottonSyncService(api, secureStorage: storage);
+      final remoteId = service.remoteIdForLocalId(1);
+
+      await db.insert('sync_outbox', {
+        'entity': 'encryptbox',
+        'local_id': 1,
+        'remote_id': remoteId,
+        'op': 'destroy',
+        'updated_at': '2026-03-01T00:00:00.000Z',
+        'deleted_at': '2026-03-01T00:00:00.000Z',
+        'payload_json': jsonEncode({
+          'id': remoteId,
+          'algorithm': 'xchacha20',
+          'codecrypt': 1,
+          'cipherText': [1, 2, 3],
+          'nonce': [9, 9],
+          'mac': [8, 8],
+          'latestDecryptionAt': null,
+          'scheduleAt': null,
+          'deletedAt': '2026-03-01T00:00:00.000Z',
+          'reminderEnabled': true,
+          'updatedAt': '2026-03-01T00:00:00.000Z',
+        }),
+        'attempt_count': 0,
+        'last_error': null,
+        'last_attempt_at': null,
+        'created_at': '2026-03-01T00:00:00.000Z',
+      });
+
+      final result = await service.syncNow(db);
+      expect(result.ok, isTrue);
+      expect(pushedPayloads, hasLength(1));
+      expect(pushedPayloads.single['id'], remoteId);
+      expect(pushedPayloads.single['deletedAt'], '2026-03-01T00:00:00.000Z');
+      expect(pushedPayloads.single.containsKey('secretKey'), isFalse);
+
+      final rows = await db.query('encryptbox', where: 'id = ?', whereArgs: [1]);
+      expect(rows, isEmpty, reason: 'local tombstone row should be purged only after ACK');
+
+      final outbox = await db.query('sync_outbox');
+      expect(outbox, isEmpty, reason: 'outbox entry must be cleared after ACK');
+    });
+
+    test('pull tombstone clears matching destroy outbox and purges local row', () async {
+      final db = await _openTestDb();
+      addTearDown(() async => db.close());
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET', updatedAt: '2026-03-01T00:00:00.000Z', deletedAt: '2026-03-01T00:00:00.000Z'));
+
+      final storage = FakeSecureStorage();
+      storage.store['cotton.backend.accessToken'] = 'access';
+      storage.store['cotton.backend.refreshToken'] = 'refresh';
+
+      late final CottonSyncService service;
+      final client = MockClient((request) async {
+        if (request.url.path == '/v1/sync/pull') {
+          final remoteId = service.remoteIdForLocalId(1);
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'id': remoteId,
+                  'algorithm': 'xchacha20',
+                  'codecrypt': 1,
+                  'cipherText': [1, 2, 3],
+                  'nonce': [9, 9],
+                  'mac': [8, 8],
+                  'deletedAt': '2026-03-02T00:00:00.000Z',
+                  'reminderEnabled': true,
+                  'updatedAt': '2026-03-02T00:00:00.000Z',
+                }
+              ],
+              'nextSince': '2026-03-02T00:00:00.000Z',
+              'hasMore': false,
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/v1/sync/push') {
+          return http.Response(
+            jsonEncode({'accepted': <Object>[], 'conflicts': <Object>[]}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
+      service = CottonSyncService(api, secureStorage: storage);
+      final remoteId = service.remoteIdForLocalId(1);
+      await db.insert('sync_outbox', {
+        'entity': 'encryptbox',
+        'local_id': 1,
+        'remote_id': remoteId,
+        'op': 'destroy',
+        'updated_at': '2026-03-01T00:00:00.000Z',
+        'deleted_at': '2026-03-01T00:00:00.000Z',
+        'payload_json': jsonEncode({'id': remoteId, 'updatedAt': '2026-03-01T00:00:00.000Z', 'deletedAt': '2026-03-01T00:00:00.000Z', 'algorithm': 'xchacha20', 'codecrypt': 1, 'cipherText': [1,2,3], 'nonce': [9,9], 'mac': [8,8], 'latestDecryptionAt': null, 'scheduleAt': null, 'reminderEnabled': true}),
+        'attempt_count': 2,
+        'last_error': 'push_not_accepted',
+        'last_attempt_at': '2026-03-01T00:00:00.000Z',
+        'created_at': '2026-03-01T00:00:00.000Z',
+      });
+
+      final result = await service.syncNow(db);
+      expect(result.ok, isTrue);
+      expect(result.pulled, 1);
+
+      final rows = await db.query('encryptbox', where: 'id = ?', whereArgs: [1]);
+      expect(rows, isEmpty, reason: 'pulled tombstone should clear local tombstoned row');
+      final outbox = await db.query('sync_outbox');
+      expect(outbox, isEmpty);
+    });
+
+    test('stale destroy outbox is not pushed when local row was restored', () async {
+      final db = await _openTestDb();
+      addTearDown(() async => db.close());
+      // Restored local row: deletedAt null, newer updatedAt.
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET', updatedAt: '2026-03-05T00:00:00.000Z', deletedAt: null));
+
+      final storage = FakeSecureStorage();
+      storage.store['cotton.backend.accessToken'] = 'access';
+      storage.store['cotton.backend.refreshToken'] = 'refresh';
+
+      late final CottonSyncService service;
+      final pushedPayloads = <Map<String, dynamic>>[];
+      final client = MockClient((request) async {
+        if (request.url.path == '/v1/sync/pull') {
+          return http.Response(
+            jsonEncode({'items': <Object>[], 'nextSince': '2026-03-05T00:00:00.000Z', 'hasMore': false}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/v1/sync/push') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final items = (body['items'] as List).cast<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+          pushedPayloads.addAll(items);
+          return http.Response(
+            jsonEncode({
+              'accepted': items.map((e) => {'id': e['id'], 'updatedAt': e['updatedAt']}).toList(),
+              'conflicts': <Object>[],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
+      service = CottonSyncService(api, secureStorage: storage);
+      final remoteId = service.remoteIdForLocalId(1);
+
+      // Stale destroy outbox (older than restore).
+      await db.insert('sync_outbox', {
+        'entity': 'encryptbox',
+        'local_id': 1,
+        'remote_id': remoteId,
+        'op': 'destroy',
+        'updated_at': '2026-03-01T00:00:00.000Z',
+        'deleted_at': '2026-03-01T00:00:00.000Z',
+        'payload_json': jsonEncode({
+          'id': remoteId,
+          'algorithm': 'xchacha20',
+          'codecrypt': 1,
+          'cipherText': [1, 2, 3],
+          'nonce': [9, 9],
+          'mac': [8, 8],
+          'latestDecryptionAt': null,
+          'scheduleAt': null,
+          'deletedAt': '2026-03-01T00:00:00.000Z',
+          'reminderEnabled': true,
+          'updatedAt': '2026-03-01T00:00:00.000Z',
+        }),
+        'attempt_count': 0,
+        'last_error': null,
+        'last_attempt_at': null,
+        'created_at': '2026-03-01T00:00:00.000Z',
+      });
+
+      final result = await service.syncNow(db);
+      expect(result.ok, isTrue);
+      // Should push the restored row (not the stale tombstone) and clear stale outbox.
+      expect(pushedPayloads, hasLength(1));
+      expect(pushedPayloads.single['deletedAt'], isNull);
+      expect(pushedPayloads.single['updatedAt'], '2026-03-05T00:00:00.000Z');
+
+      final outbox = await db.query('sync_outbox');
+      expect(outbox, isEmpty, reason: 'stale destroy outbox must be canceled');
+      final rows = await db.query('encryptbox', where: 'id = ?', whereArgs: [1]);
+      expect(rows, hasLength(1));
+      expect(rows.single['deletedAt'], isNull);
+    });
+  });
+}

@@ -5,6 +5,8 @@ Ciphertext-only backend for the Cotton monorepo (`apps/backend`).
 ## Status
 Local-first sync scaffold with production-oriented hardening basics. Still single-node (SQLite) and not a full production deployment.
 
+Production-hardening baseline (this step): JSON body size limits, trust-proxy-aware rate limiting with separate auth/data policies, configurable CORS allowlist, basic security headers, request IDs, and `/ready` readiness check.
+
 ## Security: ciphertext-only (E2E encryption constraint)
 The backend is **ciphertext-only** and must **not** receive or store:
 
@@ -45,7 +47,8 @@ The client encrypts/decrypts locally. The server stores/syncs only **encrypted p
 - ID strategy: client-provided string IDs (UUID recommended) for sync-friendly stable identity; legacy non-UUID string IDs are accepted for compatibility.
 
 ## Endpoints
-- `GET /health`
+- `GET /health` (liveness)
+- `GET /ready` (readiness: DB open + required schema present)
 - `POST /api/auth/register`
 - `POST /api/auth/login`
 - `POST /api/auth/refresh`
@@ -66,10 +69,16 @@ The client encrypts/decrypts locally. The server stores/syncs only **encrypted p
 Environment variables (process env takes precedence, `.env` local fallback):
 
 - `PORT` (default `3000`)
-- `CORS_ORIGIN` (default `*`; set explicit origin in production)
+- `CORS_ORIGIN` (default `*`; comma-separated allowlist supported, e.g. `https://app.example.com,https://admin.example.com`)
 - `DB_PATH` (default `cotton_backend.db`)
-- `RATE_LIMIT_MAX` (default `120`)
+- `BODY_LIMIT_BYTES` (default `262144` / 256 KiB; max JSON request body bytes; oversized requests return 413)
+- `TRUST_PROXY` (default `false`; only when `true` are `X-Forwarded-For` / `X-Real-IP` trusted for rate-limit client IP)
+- `RATE_LIMIT_MAX` (default `120`, default/other bucket)
 - `RATE_LIMIT_WINDOW_SECONDS` (default `60`)
+- `RATE_LIMIT_AUTH_MAX` (default `30`, auth bucket)
+- `RATE_LIMIT_AUTH_WINDOW_SECONDS` (default `RATE_LIMIT_WINDOW_SECONDS`)
+- `RATE_LIMIT_SYNC_MAX` (default `RATE_LIMIT_MAX`, sync/data bucket: `/api/sync*`, `/v1/sync*`, `/api/encryptboxes*`)
+- `RATE_LIMIT_SYNC_WINDOW_SECONDS` (default `RATE_LIMIT_WINDOW_SECONDS`)
 - `DATABASE_URL` (reserved)
 
 ## Run

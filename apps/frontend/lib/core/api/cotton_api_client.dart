@@ -1,6 +1,37 @@
-﻿import 'dart:convert';
+﻿import 'dart:async';
+import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+
+class CottonApiException implements Exception {
+  CottonApiException(this.statusCode, this.message, {this.body});
+
+  final int statusCode;
+  final String message;
+  final Map<String, dynamic>? body;
+
+  String? get errorCode {
+    final b = body;
+    if (b == null) return null;
+    final code = b['code'] ?? b['errorCode'];
+    return code is String ? code : null;
+  }
+
+  String? get errorText {
+    final b = body;
+    if (b == null) return null;
+    final err = b['error'] ?? b['message'];
+    return err is String ? err : null;
+  }
+
+  bool get isAuthFailure => statusCode == 401 || statusCode == 403;
+  bool get isNotFound => statusCode == 404;
+  bool get isConflict => statusCode == 409;
+  bool get isServerError => statusCode >= 500 && statusCode < 600;
+
+  @override
+  String toString() => 'CottonApiException($statusCode): $message';
+}
 
 /// Ciphertext-only backend client.
 ///
@@ -21,6 +52,7 @@ class CottonApiClient {
   String? _token;
   String? _refreshToken;
   String? _sessionId;
+  Future<bool>? _refreshInFlight;
 
   void setToken(String? token) => _token = token;
   void setRefreshToken(String? token) => _refreshToken = token;
@@ -51,8 +83,8 @@ class CottonApiClient {
       body: jsonEncode({
         'username': username,
         'password': password,
-        if (deviceId != null) 'deviceId': deviceId,
-        if (deviceName != null) 'deviceName': deviceName,
+        'deviceId': ?deviceId,
+        'deviceName': ?deviceName,
       }),
     );
     final data = _decode(res);
@@ -72,8 +104,8 @@ class CottonApiClient {
       body: jsonEncode({
         'username': username,
         'password': password,
-        if (deviceId != null) 'deviceId': deviceId,
-        if (deviceName != null) 'deviceName': deviceName,
+        'deviceId': ?deviceId,
+        'deviceName': ?deviceName,
       }),
     );
     final data = _decode(res);
@@ -94,24 +126,72 @@ class CottonApiClient {
         _decode(res);
       }
     } finally {
-      _token = null;
-      _refreshToken = null;
-      _sessionId = null;
+      _clearSessionLocal();
     }
   }
 
-  Future<bool> refreshSession() async {
+  Future<bool> refreshSession() {
+    _refreshInFlight ??= _doRefreshSession().whenComplete(() {
+      _refreshInFlight = null;
+    });
+    return _refreshInFlight!;
+  }
+
+  Future<bool> _doRefreshSession() async {
     final rt = _refreshToken;
-    if (rt == null || rt.isEmpty) return false;
-    final res = await _client.post(
-      _uri('/api/auth/refresh'),
-      headers: _headers(jsonBody: true),
-      body: jsonEncode({'refreshToken': rt}),
-    );
-    if (res.statusCode >= 400) return false;
-    final data = _decode(res);
+    if (rt == null || rt.isEmpty) {
+      _clearSessionLocal();
+      return false;
+    }
+    final http.Response res;
+    try {
+      res = await _client.post(
+        _uri('/api/auth/refresh'),
+        headers: _headers(jsonBody: true),
+        body: jsonEncode({'refreshToken': rt}),
+      );
+    } catch (_) {
+      // Transient network failure: keep refresh token for a later retry.
+      return false;
+    }
+    if (res.statusCode >= 400) {
+      // Auth failure or server rejection: clear local session consistently.
+      // Do not call revoke endpoints (avoid replay-triggered self-revocation).
+      if (_isDefinitiveRefreshFailure(res.statusCode)) {
+        _clearSessionLocal();
+      }
+      return false;
+    }
+    final Map<String, dynamic> data;
+    try {
+      data = _decode(res);
+    } catch (_) {
+      _clearSessionLocal();
+      return false;
+    }
     _captureAuth(data);
-    return _token != null && _token!.isNotEmpty;
+    final ok = _token != null && _token!.isNotEmpty;
+    if (!ok) {
+      _clearSessionLocal();
+    }
+    return ok;
+  }
+
+  bool _isDefinitiveRefreshFailure(int statusCode) {
+    // Treat auth rejections and malformed/unknown client failures as definitive.
+    // 5xx is transient; keep refresh token so sync can retry later.
+    return statusCode == 400 ||
+        statusCode == 401 ||
+        statusCode == 403 ||
+        statusCode == 404 ||
+        statusCode == 409 ||
+        statusCode == 422;
+  }
+
+  void _clearSessionLocal() {
+    _token = null;
+    _refreshToken = null;
+    _sessionId = null;
   }
 
   Future<List<Map<String, dynamic>>> listSessions() async {
@@ -181,16 +261,24 @@ class CottonApiClient {
   }
 
   /// Delta sync pull (ciphertext-only).
+  ///
+  /// Supports legacy `since` cursor and composite cursor (`sinceId` or opaque
+  /// `cursor`) for deterministic same-timestamp pagination.
   Future<Map<String, dynamic>> pullSync({
     String? since,
+    String? sinceId,
+    String? cursor,
     int limit = 100,
   }) async {
     final query = <String, String>{
       'limit': '$limit',
       if (since != null && since.isNotEmpty) 'since': since,
+      if (sinceId != null && sinceId.isNotEmpty) 'sinceId': sinceId,
+      if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
     };
     final uri = _uri('/v1/sync/pull').replace(queryParameters: query);
-    final res = await _sendWithRefresh((_) => _client.get(uri, headers: _headers()));
+    final res =
+        await _sendWithRefresh((_) => _client.get(uri, headers: _headers()));
     final data = _decode(res);
     _assertNoForbiddenInItems(data['items']);
     return data;
@@ -207,6 +295,25 @@ class CottonApiClient {
     final data = _decode(res);
     _assertNoForbiddenInItems(data['accepted']);
     _assertNoForbiddenInItems(data['conflicts'], nestedKey: 'server');
+    return data;
+  }
+
+  /// Fetch the user's encrypted key bundle (ciphertext-only metadata).
+  /// Returns null when no bundle exists (404).
+  Future<Map<String, dynamic>?> getKeyBundle() async {
+    final res = await _authorizedGet('/api/keys/bundle');
+    if (res.statusCode == 404) return null;
+    final data = _decode(res);
+    _assertCiphertextOnly(data);
+    return data;
+  }
+
+  /// Upsert the user's encrypted key bundle. Ciphertext-only; never send raw AMK/password.
+  Future<Map<String, dynamic>> putKeyBundle(Map<String, dynamic> bundle) async {
+    _assertCiphertextOnly(bundle);
+    final res = await _authorizedPut('/api/keys/bundle', bundle);
+    final data = _decode(res);
+    _assertCiphertextOnly(data);
     return data;
   }
 
@@ -273,9 +380,18 @@ class CottonApiClient {
       'note',
       'message',
       'pin',
+      'password',
       'secretKey',
       'secret_key',
       'key',
+      'amk',
+      'amk_raw',
+      'masterKey',
+      'master_key',
+      'dek',
+      'dek_raw',
+      'privateKey',
+      'private_key',
     };
     final hit = payload.keys.where(forbidden.contains).toList();
     if (hit.isNotEmpty) {
@@ -291,9 +407,18 @@ class CottonApiClient {
       'note',
       'message',
       'pin',
+      'password',
       'secretKey',
       'secret_key',
       'key',
+      'amk',
+      'amk_raw',
+      'masterKey',
+      'master_key',
+      'dek',
+      'dek_raw',
+      'privateKey',
+      'private_key',
     };
     for (final item in items) {
       if (item is! Map) continue;
@@ -312,7 +437,8 @@ class CottonApiClient {
         ? <String, dynamic>{}
         : (jsonDecode(res.body) as Map<String, dynamic>);
     if (res.statusCode >= 400) {
-      throw StateError('API ${res.statusCode}: ${body['error'] ?? res.body}');
+      final msg = body['error'] ?? body['message'] ?? res.body;
+      throw CottonApiException(res.statusCode, '$msg', body: body);
     }
     return body;
   }

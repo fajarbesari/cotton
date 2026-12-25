@@ -226,6 +226,8 @@ void registerAuthRoutes(Router router, AppDb db) {
     Map<String, dynamic> body = <String, dynamic>{};
     try {
       body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on PayloadTooLargeException {
+      rethrow;
     } catch (_) {
       body = <String, dynamic>{};
     }

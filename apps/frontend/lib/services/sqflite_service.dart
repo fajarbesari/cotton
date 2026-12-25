@@ -5,9 +5,11 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart' show databaseFactoryFfiWeb;
 
 class SqfliteService {
-  static const int databaseVersion = 4;
+  static const int databaseVersion = 6;
   static const String databasecottonTableName = 'encryptbox';
   static const String databaseUserTableName = 'user';
+  static const String databaseSyncOutboxTableName = 'sync_outbox';
+  static const String databaseSyncRemoteMapTableName = 'sync_remote_map';
 
   Database? _db;
 
@@ -102,6 +104,18 @@ class SqfliteService {
         );
       } catch (_) {}
     }
+
+    // v4 -> v5: durable outbox for cross-device tombstone propagation.
+    // Ciphertext-only payloads; never stores secretKey/plaintext/PIN.
+    if (oldVersion < 5) {
+      await _createOutboxSchema(db);
+    }
+
+    // v5 -> v6: persistent remote->local mapping for cross-device materialization.
+    // Stores only IDs/mapping metadata (no secrets).
+    if (oldVersion < 6) {
+      await _createRemoteMapSchema(db);
+    }
   }
 
   Future<void> _createSchema(Database db, {bool safe = false}) async {
@@ -111,6 +125,46 @@ class SqfliteService {
     );
     await db.execute(
       "$prefix $databasecottonTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, algorithm TEXT NOT NULL, userId INTEGER NOT NULL, codecrypt INTEGER NOT NULL, cipherText TEXT NOT NULL, nonce TEXT NOT NULL, mac TEXT NOT NULL, secretKey TEXT NOT NULL, latestDecryptionAt TEXT, scheduleAt TEXT, deletedAt TEXT, reminderEnabled INTEGER NOT NULL DEFAULT 1, updatedAt TEXT, FOREIGN KEY(userId) REFERENCES user(id))",
+    );
+    await _createOutboxSchema(db, safe: safe);
+    await _createRemoteMapSchema(db, safe: safe);
+  }
+
+  Future<void> _createOutboxSchema(Database db, {bool safe = true}) async {
+    final prefix = safe ? 'CREATE TABLE IF NOT EXISTS' : 'CREATE TABLE';
+    await db.execute('''
+      $prefix $databaseSyncOutboxTableName (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        entity TEXT NOT NULL,
+        local_id INTEGER,
+        remote_id TEXT NOT NULL,
+        op TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT,
+        payload_json TEXT NOT NULL,
+        attempt_count INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT,
+        last_attempt_at TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      "CREATE UNIQUE INDEX IF NOT EXISTS idx_sync_outbox_entity_remote_op ON $databaseSyncOutboxTableName(entity, remote_id, op)",
+    );
+  }
+
+  Future<void> _createRemoteMapSchema(Database db, {bool safe = true}) async {
+    final prefix = safe ? 'CREATE TABLE IF NOT EXISTS' : 'CREATE TABLE';
+    await db.execute('''
+      $prefix $databaseSyncRemoteMapTableName (
+        remote_id TEXT PRIMARY KEY,
+        local_id INTEGER NOT NULL,
+        entity TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      "CREATE INDEX IF NOT EXISTS idx_sync_remote_map_local ON $databaseSyncRemoteMapTableName(entity, local_id)",
     );
   }
 

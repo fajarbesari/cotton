@@ -63,6 +63,47 @@ class RefreshTokenRecord {
   final String? replacedBy;
 }
 
+class UserKeyBundleRecord {
+  UserKeyBundleRecord({
+    required this.userId,
+    required this.version,
+    required this.kdfName,
+    required this.kdfSalt,
+    required this.kdfParams,
+    required this.wrapAlg,
+    required this.amkNonce,
+    required this.amkCipherText,
+    required this.amkMac,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String userId;
+  final int version;
+  final String kdfName;
+  final String kdfSalt;
+  final Map<String, dynamic> kdfParams;
+  final String wrapAlg;
+  final String amkNonce;
+  final String amkCipherText;
+  final String amkMac;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+        'version': version,
+        'kdf_name': kdfName,
+        'kdf_salt': kdfSalt,
+        'kdf_params': kdfParams,
+        'wrap_alg': wrapAlg,
+        'amk_nonce': amkNonce,
+        'amk_cipher_text': amkCipherText,
+        'amk_mac': amkMac,
+        'created_at': createdAt.toUtc().toIso8601String(),
+        'updated_at': updatedAt.toUtc().toIso8601String(),
+      };
+}
+
 /// SQLite persistence. Ciphertext-only for encryptboxes (no plaintext/PIN/key).
 class AppDb {
   AppDb(this.db);
@@ -158,6 +199,12 @@ class AppDb {
     for (final stmt in [
       'ALTER TABLE encryptboxes ADD COLUMN updated_at TEXT',
       'ALTER TABLE encryptboxes ADD COLUMN user_id TEXT',
+      // E2E key envelope (ciphertext-only). Never stores raw AMK/DEK/secretKey.
+      'ALTER TABLE encryptboxes ADD COLUMN key_version INTEGER',
+      'ALTER TABLE encryptboxes ADD COLUMN dek_wrap_alg TEXT',
+      'ALTER TABLE encryptboxes ADD COLUMN dek_wrap_nonce TEXT',
+      'ALTER TABLE encryptboxes ADD COLUMN dek_wrap_cipher_text TEXT',
+      'ALTER TABLE encryptboxes ADD COLUMN dek_wrap_mac TEXT',
     ]) {
       try {
         db.execute(stmt);
@@ -166,10 +213,31 @@ class AppDb {
     db.execute(
         'CREATE INDEX IF NOT EXISTS idx_encryptboxes_user_updated ON encryptboxes(user_id, updated_at);');
     db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_encryptboxes_user_updated_id ON encryptboxes(user_id, updated_at, id);');
+    db.execute(
         'CREATE INDEX IF NOT EXISTS idx_encryptboxes_user_deleted ON encryptboxes(user_id, deleted_at);');
     // Normalize legacy rows so delta sync can see them.
     db.execute(
         "UPDATE encryptboxes SET updated_at = '1970-01-01T00:00:00.000Z' WHERE updated_at IS NULL;");
+
+    // Per-user key bundle for E2E cross-device key envelope.
+    // Stores ONLY encrypted AMK + non-secret KDF/algorithm metadata.
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS user_key_bundles (
+        user_id TEXT PRIMARY KEY,
+        version INTEGER NOT NULL DEFAULT 1,
+        kdf_name TEXT NOT NULL,
+        kdf_salt TEXT NOT NULL,
+        kdf_params_json TEXT NOT NULL,
+        wrap_alg TEXT NOT NULL,
+        amk_nonce TEXT NOT NULL,
+        amk_cipher_text TEXT NOT NULL,
+        amk_mac TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      );
+    ''');
     return AppDb(db);
   }
 
@@ -459,6 +527,11 @@ class AppDb {
       deletedAt: dto.deletedAt,
       reminderEnabled: dto.reminderEnabled,
       updatedAt: touchUpdatedAt ? incomingUpdatedAt : (dto.updatedAt ?? now),
+      keyVersion: dto.keyVersion,
+      dekWrapAlg: dto.dekWrapAlg,
+      dekWrapNonce: dto.dekWrapNonce,
+      dekWrapCipherText: dto.dekWrapCipherText,
+      dekWrapMac: dto.dekWrapMac,
     );
     _upsertRow(stored);
     return (record: stored, accepted: true, conflict: false);
@@ -470,8 +543,8 @@ class AppDb {
 
   void _upsertRow(EncryptBoxDto dto) {
     db.execute('''
-      INSERT INTO encryptboxes (id, user_id, algorithm, codecrypt, cipher_text, nonce, mac, latest_decryption_at, schedule_at, deleted_at, reminder_enabled, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO encryptboxes (id, user_id, algorithm, codecrypt, cipher_text, nonce, mac, latest_decryption_at, schedule_at, deleted_at, reminder_enabled, updated_at, key_version, dek_wrap_alg, dek_wrap_nonce, dek_wrap_cipher_text, dek_wrap_mac)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         user_id=excluded.user_id,
         algorithm=excluded.algorithm,
@@ -483,7 +556,12 @@ class AppDb {
         schedule_at=excluded.schedule_at,
         deleted_at=excluded.deleted_at,
         reminder_enabled=excluded.reminder_enabled,
-        updated_at=excluded.updated_at
+        updated_at=excluded.updated_at,
+        key_version=excluded.key_version,
+        dek_wrap_alg=excluded.dek_wrap_alg,
+        dek_wrap_nonce=excluded.dek_wrap_nonce,
+        dek_wrap_cipher_text=excluded.dek_wrap_cipher_text,
+        dek_wrap_mac=excluded.dek_wrap_mac
     ''', [
       dto.id,
       dto.userId,
@@ -497,19 +575,60 @@ class AppDb {
       dto.deletedAt?.toUtc().toIso8601String(),
       dto.reminderEnabled ? 1 : 0,
       dto.updatedAt?.toUtc().toIso8601String(),
+      dto.keyVersion,
+      dto.dekWrapAlg,
+      dto.dekWrapNonce,
+      dto.dekWrapCipherText,
+      dto.dekWrapMac,
     ]);
   }
 
-  /// Delta sync pull: records updated after [since] (inclusive of same-ms ties by id cursor).
+  /// Delta sync pull: records changed after a cursor.
+  ///
+  /// Cursor modes (backward compatible):
+  /// - no [since]: returns all user records from the beginning.
+  /// - [since] only (legacy): `updated_at > since` ordered by (updated_at, id).
+  /// - [since] + [sinceId] (composite): rows after the exact (updated_at,id)
+  ///   cursor, i.e. `updated_at > since OR (updated_at = since AND id > sinceId)`.
+  ///   This makes same-timestamp pages deterministic.
+  ///
   /// Returns records ordered by updatedAt ASC, id ASC.
   List<EncryptBoxDto> listChangedSince({
     required String userId,
     DateTime? since,
+    String? sinceId,
     required int limit,
   }) {
-    final sinceIso = (since ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true))
-        .toUtc()
-        .toIso8601String();
+    if (limit <= 0) return const [];
+
+    if (since == null) {
+      final rows = db.select(
+        '''SELECT * FROM encryptboxes
+           WHERE user_id = ?
+           ORDER BY updated_at ASC, id ASC
+           LIMIT ?''',
+        [userId, limit],
+      );
+      return rows.map(_rowToDto).toList();
+    }
+
+    final sinceIso = since.toUtc().toIso8601String();
+    if (sinceId != null && sinceId.isNotEmpty) {
+      final rows = db.select(
+        '''SELECT * FROM encryptboxes
+           WHERE user_id = ?
+             AND (
+               updated_at > ?
+               OR (updated_at = ? AND id > ?)
+             )
+           ORDER BY updated_at ASC, id ASC
+           LIMIT ?''',
+        [userId, sinceIso, sinceIso, sinceId, limit],
+      );
+      return rows.map(_rowToDto).toList();
+    }
+
+    // Legacy strict-greater-than behavior for clients that only send `since`.
     final rows = db.select(
       '''SELECT * FROM encryptboxes
          WHERE user_id = ? AND (updated_at IS NOT NULL AND updated_at > ?)
@@ -518,6 +637,19 @@ class AppDb {
       [userId, sinceIso, limit],
     );
     return rows.map(_rowToDto).toList();
+  }
+
+  /// Basic readiness check: DB is open and required schema is present.
+  bool isReady() {
+    try {
+      db.select('SELECT 1 AS ok');
+      final rows = db.select(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('users','sessions','refresh_tokens','encryptboxes')",
+      );
+      return rows.length == 4;
+    } catch (_) {
+      return false;
+    }
   }
 
   void close() => db.dispose();
@@ -539,6 +671,24 @@ class AppDb {
       }
     }
 
+    String? strOpt(String col) {
+      try {
+        final v = row[col];
+        return v is String && v.isNotEmpty ? v : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    int? intOpt(String col) {
+      try {
+        final v = row[col];
+        return v is int ? v : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
     return EncryptBoxDto(
       id: row['id'] as String,
       userId: row['user_id'] as String?,
@@ -552,6 +702,91 @@ class AppDb {
       deletedAt: dt('deleted_at'),
       reminderEnabled: (row['reminder_enabled'] as int) == 1,
       updatedAt: dtOpt('updated_at'),
+      keyVersion: intOpt('key_version'),
+      dekWrapAlg: strOpt('dek_wrap_alg'),
+      dekWrapNonce: strOpt('dek_wrap_nonce'),
+      dekWrapCipherText: strOpt('dek_wrap_cipher_text'),
+      dekWrapMac: strOpt('dek_wrap_mac'),
     );
+  }
+
+  // --- key bundles (E2E envelope, ciphertext-only) ---
+  UserKeyBundleRecord? getKeyBundle(String userId) {
+    final rows = db.select(
+        'SELECT * FROM user_key_bundles WHERE user_id = ? LIMIT 1', [userId]);
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    DateTime parseDt(String col) {
+      final v = row[col];
+      return v is String && v.isNotEmpty
+          ? (DateTime.tryParse(v)?.toUtc() ?? DateTime.now().toUtc())
+          : DateTime.now().toUtc();
+    }
+
+    final paramsRaw = row['kdf_params_json'] as String;
+    final decoded = jsonDecode(paramsRaw);
+    final params = decoded is Map
+        ? Map<String, dynamic>.from(decoded)
+        : <String, dynamic>{};
+    return UserKeyBundleRecord(
+      userId: row['user_id'] as String,
+      version: (row['version'] as int?) ?? 1,
+      kdfName: row['kdf_name'] as String,
+      kdfSalt: row['kdf_salt'] as String,
+      kdfParams: params,
+      wrapAlg: row['wrap_alg'] as String,
+      amkNonce: row['amk_nonce'] as String,
+      amkCipherText: row['amk_cipher_text'] as String,
+      amkMac: row['amk_mac'] as String,
+      createdAt: parseDt('created_at'),
+      updatedAt: parseDt('updated_at'),
+    );
+  }
+
+  /// Upsert key bundle. Server does NOT allow overwriting an existing bundle
+  /// with a different version implicitly; caller controls version. For v1 we
+  /// allow simple upsert by user_id.
+  UserKeyBundleRecord upsertKeyBundle({
+    required String userId,
+    required int version,
+    required String kdfName,
+    required String kdfSalt,
+    required Map<String, dynamic> kdfParams,
+    required String wrapAlg,
+    required String amkNonce,
+    required String amkCipherText,
+    required String amkMac,
+  }) {
+    final now = DateTime.now().toUtc();
+    final existing = getKeyBundle(userId);
+    final createdAt = existing?.createdAt ?? now;
+    db.execute('''
+      INSERT INTO user_key_bundles
+        (user_id, version, kdf_name, kdf_salt, kdf_params_json, wrap_alg, amk_nonce, amk_cipher_text, amk_mac, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET
+        version=excluded.version,
+        kdf_name=excluded.kdf_name,
+        kdf_salt=excluded.kdf_salt,
+        kdf_params_json=excluded.kdf_params_json,
+        wrap_alg=excluded.wrap_alg,
+        amk_nonce=excluded.amk_nonce,
+        amk_cipher_text=excluded.amk_cipher_text,
+        amk_mac=excluded.amk_mac,
+        updated_at=excluded.updated_at
+    ''', [
+      userId,
+      version,
+      kdfName,
+      kdfSalt,
+      jsonEncode(kdfParams),
+      wrapAlg,
+      amkNonce,
+      amkCipherText,
+      amkMac,
+      createdAt.toIso8601String(),
+      now.toIso8601String(),
+    ]);
+    return getKeyBundle(userId)!;
   }
 }

@@ -1,12 +1,14 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import '../core/exceptions/cotton_exception.dart';
 import '../core/locator_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class SecureStorage {
-  final FlutterSecureStorage _flutterSecureStorage =
-      locator<FlutterSecureStorage>();
+  SecureStorage({FlutterSecureStorage? storage})
+    : _flutterSecureStorage = storage ?? locator<FlutterSecureStorage>();
+
+  final FlutterSecureStorage _flutterSecureStorage;
 
   // save value with username key
   Future<bool> save(String key, String value) async {

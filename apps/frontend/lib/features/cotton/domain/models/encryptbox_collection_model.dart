@@ -23,6 +23,10 @@ class EncryptBoxCollectionModel {
     return await _encryptBoxRepository.destroyById(id);
   }
 
+  Future<EncryptBox?> tombstoneAndEnqueueDestroy(int id) async {
+    return _encryptBoxRepository.tombstoneAndEnqueueDestroy(id);
+  }
+
   Future<EncryptBox?> deleteById(int id) async {
     return await _encryptBoxRepository.deleteById(id);
   }

@@ -16,9 +16,18 @@ bool _hasForbiddenKeys(Map<String, dynamic> body) {
     'note',
     'message',
     'pin',
+    'password',
     'secretKey',
     'secret_key',
     'key',
+    'amk',
+    'amk_raw',
+    'masterKey',
+    'master_key',
+    'dek',
+    'dek_raw',
+    'privateKey',
+    'private_key',
   };
   return body.keys.any(forbidden.contains);
 }

@@ -62,7 +62,7 @@ class DecryptionController extends _$DecryptionController {
 
     await Future.delayed(Duration(seconds: 3));
 
-    final latestDecryption = await _decryption.updatedLatestDecryption(
+    var latestDecryption = await _decryption.updatedLatestDecryption(
       encryptBox.id!,
       encryptBox.copyWith(latestDecryptionAt: DateTime.now()),
     );
@@ -71,15 +71,15 @@ class DecryptionController extends _$DecryptionController {
     // Scheduled notes are erased once decrypted (tombstone synced, then removed locally).
     if (latestDecryption.scheduleAt != null && latestDecryption.id != null) {
       await ref.read(osNotificationServiceProvider).cancelForEncryptBoxId(latestDecryption.id!);
-      // Soft-delete first so sync can push tombstone, then hard-delete locally.
-      await _decryption.updatedLatestDecryption(
-        latestDecryption.id!,
-        latestDecryption.copyWith(deletedAt: DateTime.now().toUtc()),
-      );
+      // Two-phase: tombstone + enqueue durable outbox atomically. Sync drains
+      // the outbox and purges the local row only after server ACK.
+      final tombstoned = await _decryption.tombstoneAndEnqueueDestroy(latestDecryption.id!);
       try {
         await ref.read(cottonSyncServiceProvider).syncNowAuto();
       } catch (_) {}
-      await _decryption.destroyById(latestDecryption.id!);
+      if (tombstoned != null) {
+        latestDecryption = tombstoned;
+      }
     }
 
     if (!ref.mounted) return;

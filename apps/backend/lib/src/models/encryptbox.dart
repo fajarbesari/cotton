@@ -19,6 +19,13 @@ class EncryptBoxDto {
   final DateTime? deletedAt;
   final bool reminderEnabled;
   final DateTime? updatedAt;
+  // E2E key envelope (ciphertext-only). Wraps the per-note DEK with the AMK.
+  // Server stores these as opaque encrypted metadata; never raw keys.
+  final int? keyVersion;
+  final String? dekWrapAlg;
+  final String? dekWrapNonce;
+  final String? dekWrapCipherText;
+  final String? dekWrapMac;
 
   const EncryptBoxDto({
     this.id,
@@ -33,6 +40,11 @@ class EncryptBoxDto {
     this.deletedAt,
     this.reminderEnabled = false,
     this.updatedAt,
+    this.keyVersion,
+    this.dekWrapAlg,
+    this.dekWrapNonce,
+    this.dekWrapCipherText,
+    this.dekWrapMac,
   });
 
   /// Validates and parses a ciphertext-only payload. Throws [FormatException]
@@ -44,14 +56,23 @@ class EncryptBoxDto {
         'secretKey must not be sent to the server (E2E encryption constraint)',
       );
     }
-    // Defensive: also reject obvious plaintext fields if a client sends them.
+    // Defensive: also reject obvious plaintext/secret fields if a client sends them.
     for (final forbidden in const [
       'plaintext',
       'plainText',
       'note',
       'pin',
       'message',
+      'password',
       'key',
+      'amk',
+      'amk_raw',
+      'masterKey',
+      'master_key',
+      'dek',
+      'dek_raw',
+      'privateKey',
+      'private_key',
     ]) {
       if (json.containsKey(forbidden)) {
         throw FormatException(
@@ -108,6 +129,34 @@ class EncryptBoxDto {
       throw const FormatException('userId must be a string');
     }
 
+    final keyVersion = json['keyVersion'];
+    if (keyVersion != null && keyVersion is! int) {
+      throw const FormatException('keyVersion must be an integer');
+    }
+    String? optStr(String name) {
+      final v = json[name];
+      if (v == null) return null;
+      if (v is! String || v.isEmpty) {
+        throw FormatException('$name must be a non-empty string when present');
+      }
+      return v;
+    }
+
+    final dekWrapAlg = optStr('dekWrapAlg');
+    final dekWrapNonce = optStr('dekWrapNonce');
+    final dekWrapCipherText = optStr('dekWrapCipherText');
+    final dekWrapMac = optStr('dekWrapMac');
+
+    // Envelope fields must be all-present or all-absent to avoid partial state.
+    final wrapFields = [dekWrapNonce, dekWrapCipherText, dekWrapMac];
+    final anyWrap = wrapFields.any((e) => e != null);
+    final allWrap = wrapFields.every((e) => e != null);
+    if (anyWrap && !allWrap) {
+      throw const FormatException(
+        'dekWrapNonce/dekWrapCipherText/dekWrapMac must all be provided together',
+      );
+    }
+
     return EncryptBoxDto(
       id: id,
       userId: userId,
@@ -121,6 +170,11 @@ class EncryptBoxDto {
       deletedAt: parseDate('deletedAt'),
       reminderEnabled: reminderEnabled ?? false,
       updatedAt: parseDate('updatedAt'),
+      keyVersion: keyVersion,
+      dekWrapAlg: dekWrapAlg,
+      dekWrapNonce: dekWrapNonce,
+      dekWrapCipherText: dekWrapCipherText,
+      dekWrapMac: dekWrapMac,
     );
   }
 
@@ -137,6 +191,11 @@ class EncryptBoxDto {
         'deletedAt': deletedAt?.toUtc().toIso8601String(),
         'reminderEnabled': reminderEnabled,
         if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
+        if (keyVersion != null) 'keyVersion': keyVersion,
+        if (dekWrapAlg != null) 'dekWrapAlg': dekWrapAlg,
+        if (dekWrapNonce != null) 'dekWrapNonce': dekWrapNonce,
+        if (dekWrapCipherText != null) 'dekWrapCipherText': dekWrapCipherText,
+        if (dekWrapMac != null) 'dekWrapMac': dekWrapMac,
       };
 
   EncryptBoxDto copyWith({
@@ -152,6 +211,11 @@ class EncryptBoxDto {
     DateTime? deletedAt,
     bool? reminderEnabled,
     DateTime? updatedAt,
+    int? keyVersion,
+    String? dekWrapAlg,
+    String? dekWrapNonce,
+    String? dekWrapCipherText,
+    String? dekWrapMac,
   }) {
     return EncryptBoxDto(
       id: id ?? this.id,
@@ -166,6 +230,11 @@ class EncryptBoxDto {
       deletedAt: deletedAt ?? this.deletedAt,
       reminderEnabled: reminderEnabled ?? this.reminderEnabled,
       updatedAt: updatedAt ?? this.updatedAt,
+      keyVersion: keyVersion ?? this.keyVersion,
+      dekWrapAlg: dekWrapAlg ?? this.dekWrapAlg,
+      dekWrapNonce: dekWrapNonce ?? this.dekWrapNonce,
+      dekWrapCipherText: dekWrapCipherText ?? this.dekWrapCipherText,
+      dekWrapMac: dekWrapMac ?? this.dekWrapMac,
     );
   }
 }
