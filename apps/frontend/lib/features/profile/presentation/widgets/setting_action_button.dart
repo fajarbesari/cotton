@@ -25,9 +25,17 @@ extension _SettingPopMenuItemX on SettingPopMenuItem {
       case SettingPopMenuItem.changeEncryptor:
         unawaited(context.push('/profile/modifyEncryptor'));
       case SettingPopMenuItem.about:
-        unawaited(showDialog(context: context, builder: (context) => const AboutAndLisenceDialog()));
+        unawaited(showDialog(
+          context: context,
+          useRootNavigator: false,
+          builder: (context) => const AboutAndLisenceDialog(),
+        ));
       case SettingPopMenuItem.logout:
-        unawaited(showDialog(context: context, builder: (context) => const LogoutDialog()));
+        unawaited(showDialog(
+          context: context,
+          useRootNavigator: false,
+          builder: (context) => const LogoutDialog(),
+        ));
     }
   }
 }
