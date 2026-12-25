@@ -260,10 +260,9 @@ void main() {
       expect((bBody['conflicts'] as List), hasLength(1));
       final conflict =
           (bBody['conflicts'] as List).first as Map<String, dynamic>;
-      expect(conflict['reason'], 'conflict_lww_or_ownership');
-      // Server returns the original record (A's) as conflict payload.
-      final server = conflict['server'] as Map<String, dynamic>;
-      expect(server['cipherText'], [10]);
+      expect(conflict['reason'], 'ownership_conflict');
+      expect(conflict.containsKey('server'), isFalse,
+          reason: "A's record must not be returned to B");
 
       // User B cannot read A's record.
       final bPull =
@@ -280,9 +279,7 @@ void main() {
       expect((aItems.first as Map<String, dynamic>)['cipherText'], [10]);
     });
 
-    test(
-        'pull returns only caller records and respects since (current behavior)',
-        () async {
+    test('pull returns only caller records and respects since', () async {
       // A has two records at different times.
       await app
           .requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
@@ -305,7 +302,7 @@ void main() {
       final aBody = aAll['body'] as Map<String, dynamic>;
       final aItems = (aBody['items'] as List).cast<Map<String, dynamic>>();
       expect(aItems.map((e) => e['id']).toList(), ['a1', 'a2']);
-      expect(aBody['nextSince'], '2026-01-02T00:00:00.000Z');
+      final latest = aBody['nextSince'] as String;
       expect(aBody['hasMore'], isFalse);
       expect(aBody['limit'], 100);
 
@@ -315,11 +312,14 @@ void main() {
           .cast<Map<String, dynamic>>();
       expect(bItems.map((e) => e['id']).toList(), ['b1']);
 
-      // Current behavior: `since` is strict > (not >=), so pulling with since=a1.updatedAt
-      // returns only records updated after that timestamp.
+      // `since` is strict: a page resumes after its own last record.
+      final firstPage = await app.requestJson('GET', '/api/sync/pull?limit=1',
+          bearerToken: tokenA);
+      final first =
+          (firstPage['body'] as Map<String, dynamic>)['nextSince'] as String;
       final aSince = await app.requestJson(
         'GET',
-        '/api/sync/pull?since=2026-01-01T00:00:00.000Z',
+        '/api/sync/pull?since=$first',
         bearerToken: tokenA,
       );
       final aSinceItems =
@@ -330,7 +330,7 @@ void main() {
       // since equal to latest => nothing.
       final aSinceLatest = await app.requestJson(
         'GET',
-        '/api/sync/pull?since=2026-01-02T00:00:00.000Z',
+        '/api/sync/pull?since=$latest',
         bearerToken: tokenA,
       );
       final aSinceLatestBody = aSinceLatest['body'] as Map<String, dynamic>;
@@ -453,7 +453,7 @@ void main() {
         seenIds.add(item['id'] as String);
 
         // Response includes composite cursor fields.
-        expect(body['nextSince'], ts);
+        expect(body['nextSince'], isNot(since));
         expect(body['nextId'], item['id']);
         expect(body['nextCursor'], isA<String>());
 
@@ -466,28 +466,23 @@ void main() {
       expect(seenIds, ['a', 'b', 'c']);
     });
 
-    test('legacy since-only pull still works (backward compatible)', () async {
-      await app
-          .requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
-        'items': [
-          box(id: 'l1', cipherText: [1], updatedAt: '2026-01-01T00:00:00.000Z'),
-          box(id: 'l2', cipherText: [2], updatedAt: '2026-01-02T00:00:00.000Z'),
-        ],
-      });
+    test('a change uploaded late is delivered after newer ones', () async {
+      Future<Map<String, dynamic>> pull([String query = '']) async =>
+          (await app.requestJson('GET', '/api/sync/pull$query',
+              bearerToken: tokenA))['body'] as Map<String, dynamic>;
+      Future<void> push(Map<String, Object?> item) =>
+          app.requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
+            'items': [item]
+          });
 
-      final res = await app.requestJson(
-        'GET',
-        '/api/sync/pull?since=2026-01-01T00:00:00.000Z',
-        bearerToken: tokenA,
-      );
-      expect(res['status'], 200);
-      final body = res['body'] as Map<String, dynamic>;
-      final items = (body['items'] as List).cast<Map<String, dynamic>>();
-      expect(items.map((e) => e['id']).toList(), ['l2']);
-      expect(body['nextSince'], '2026-01-02T00:00:00.000Z');
-      expect(body['nextId'], 'l2');
-      expect(body['nextCursor'], isA<String>());
-      expect(body['hasMore'], isFalse);
+      await push(box(id: 'new', updatedAt: '2026-01-02T00:00:00.000Z'));
+      final since = (await pull())['nextSince'] as String;
+      await push(box(id: 'late', updatedAt: '2026-01-01T00:00:00.000Z'));
+
+      final items = (await pull('?since=$since'))['items'] as List;
+      expect(items.map((e) => (e as Map)['id']), ['late']);
+      expect((items.single as Map)['updatedAt'], '2026-01-01T00:00:00.000Z',
+          reason: 'the edit time still decides conflicts');
     });
 
     test('composite cursor resumes with explicit sinceId and opaque cursor',
@@ -501,10 +496,12 @@ void main() {
         ],
       });
 
-      // Resume with explicit since + sinceId.
+      // Resume with explicit since + sinceId, as older clients send them.
+      final start = (await app.requestJson('GET', '/api/sync/pull?limit=1',
+          bearerToken: tokenA))['body'] as Map<String, dynamic>;
       final explicitRes = await app.requestJson(
         'GET',
-        '/api/sync/pull?since=2026-01-01T00:00:00.000Z&sinceId=a&limit=10',
+        '/api/sync/pull?since=${start['nextSince']}&sinceId=a&limit=10',
         bearerToken: tokenA,
       );
       expect(explicitRes['status'], 200);
@@ -513,7 +510,6 @@ void main() {
           (explicitBody['items'] as List).cast<Map<String, dynamic>>();
       expect(explicitItems.map((e) => e['id']).toList(), ['b', 'c']);
       expect(explicitBody['nextId'], 'c');
-      expect(explicitBody['nextSince'], '2026-01-01T00:00:01.000Z');
 
       // Resume with opaque cursor returned by a prior pull.
       final firstPage = await app.requestJson(

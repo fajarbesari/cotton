@@ -187,13 +187,12 @@ Future<void> main(List<String> args) async {
     await shutdown('SIGINT');
     exit(0);
   });
-  // SIGTERM is not supported on Windows in the same way; guard it.
-  try {
+  // Windows has no SIGTERM. Listening fails asynchronously there, so a
+  // try/catch cannot guard it.
+  if (!Platform.isWindows) {
     ProcessSignal.sigterm.watch().listen((_) async {
       await shutdown('SIGTERM');
       exit(0);
     });
-  } catch (_) {
-    // Not supported on this platform.
   }
 }

@@ -53,3 +53,23 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Test
         run: flutter test
+
+  e2e:
+    name: Live sync (E2E)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Install backend dependencies
+        working-directory: apps/backend
+        run: dart pub get
+      - name: Install frontend dependencies
+        working-directory: apps/frontend
+        run: flutter pub get
+      - name: Live sync tests
+        working-directory: apps/frontend
+        run: flutter test e2e

@@ -211,6 +211,8 @@ class AppDb {
       'ALTER TABLE encryptboxes ADD COLUMN dek_wrap_nonce TEXT',
       'ALTER TABLE encryptboxes ADD COLUMN dek_wrap_cipher_text TEXT',
       'ALTER TABLE encryptboxes ADD COLUMN dek_wrap_mac TEXT',
+      // Server arrival time in microseconds; orders delta sync pulls.
+      'ALTER TABLE encryptboxes ADD COLUMN received_at INTEGER',
     ]) {
       try {
         db.execute(stmt);
@@ -219,12 +221,15 @@ class AppDb {
     db.execute(
         'CREATE INDEX IF NOT EXISTS idx_encryptboxes_user_updated ON encryptboxes(user_id, updated_at);');
     db.execute(
-        'CREATE INDEX IF NOT EXISTS idx_encryptboxes_user_updated_id ON encryptboxes(user_id, updated_at, id);');
+        'CREATE INDEX IF NOT EXISTS idx_encryptboxes_user_received ON encryptboxes(user_id, received_at);');
+    db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_encryptboxes_received ON encryptboxes(received_at);');
     db.execute(
         'CREATE INDEX IF NOT EXISTS idx_encryptboxes_user_deleted ON encryptboxes(user_id, deleted_at);');
     // Normalize legacy rows so delta sync can see them.
     db.execute(
         "UPDATE encryptboxes SET updated_at = '1970-01-01T00:00:00.000Z' WHERE updated_at IS NULL;");
+    _backfillReceivedAt(db);
 
     // Per-user key bundle for E2E cross-device key envelope.
     // Stores ONLY encrypted AMK + non-secret KDF/algorithm metadata.
@@ -255,6 +260,44 @@ class AppDb {
       } catch (_) {}
     }
     return AppDb(db);
+  }
+
+  /// Stamps rows written before `received_at` existed.
+  ///
+  /// Cursors used to hold `updated_at` values, so the stamps start after the
+  /// newest of those. Every device then pulls these rows once more and gets any
+  /// it had missed; rows it already has are ignored by last-write-wins.
+  static void _backfillReceivedAt(Database db) {
+    final rows = db.select(
+        'SELECT id, updated_at FROM encryptboxes WHERE received_at IS NULL ORDER BY updated_at, id');
+    if (rows.isEmpty) return;
+    var next = _nextReceivedAt(db);
+    for (final row in rows) {
+      final updatedAt = DateTime.tryParse(row['updated_at'] as String);
+      if (updatedAt != null && updatedAt.microsecondsSinceEpoch >= next) {
+        next = updatedAt.microsecondsSinceEpoch + 1;
+      }
+    }
+    db.execute('BEGIN');
+    try {
+      for (final row in rows) {
+        db.execute('UPDATE encryptboxes SET received_at = ? WHERE id = ?',
+            [next++, row['id']]);
+      }
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  /// Now, but always after every earlier stamp, even if the clock steps back.
+  static int _nextReceivedAt(Database db) {
+    final last = db
+        .select('SELECT MAX(received_at) AS last FROM encryptboxes')
+        .first['last'] as int?;
+    final now = DateTime.now().microsecondsSinceEpoch;
+    return last != null && last >= now ? last + 1 : now;
   }
 
   // --- auth ---
@@ -599,8 +642,8 @@ class AppDb {
 
   void _upsertRow(EncryptBoxDto dto) {
     db.execute('''
-      INSERT INTO encryptboxes (id, user_id, algorithm, codecrypt, cipher_text, nonce, mac, latest_decryption_at, schedule_at, deleted_at, reminder_enabled, updated_at, key_version, dek_wrap_alg, dek_wrap_nonce, dek_wrap_cipher_text, dek_wrap_mac)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO encryptboxes (id, user_id, algorithm, codecrypt, cipher_text, nonce, mac, latest_decryption_at, schedule_at, deleted_at, reminder_enabled, updated_at, key_version, dek_wrap_alg, dek_wrap_nonce, dek_wrap_cipher_text, dek_wrap_mac, received_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         user_id=excluded.user_id,
         algorithm=excluded.algorithm,
@@ -617,7 +660,8 @@ class AppDb {
         dek_wrap_alg=excluded.dek_wrap_alg,
         dek_wrap_nonce=excluded.dek_wrap_nonce,
         dek_wrap_cipher_text=excluded.dek_wrap_cipher_text,
-        dek_wrap_mac=excluded.dek_wrap_mac
+        dek_wrap_mac=excluded.dek_wrap_mac,
+        received_at=excluded.received_at
     ''', [
       dto.id,
       dto.userId,
@@ -636,63 +680,38 @@ class AppDb {
       dto.dekWrapNonce,
       dto.dekWrapCipherText,
       dto.dekWrapMac,
+      _nextReceivedAt(db),
     ]);
   }
 
-  /// Delta sync pull: records changed after a cursor.
+  /// Delta sync pull: records received after [since], in arrival order.
   ///
-  /// Cursor modes (backward compatible):
-  /// - no [since]: returns all user records from the beginning.
-  /// - [since] only (legacy): `updated_at > since` ordered by (updated_at, id).
-  /// - [since] + [sinceId] (composite): rows after the exact (updated_at,id)
-  ///   cursor, i.e. `updated_at > since OR (updated_at = since AND id > sinceId)`.
-  ///   This makes same-timestamp pages deterministic.
-  ///
-  /// Returns records ordered by updatedAt ASC, id ASC.
-  List<EncryptBoxDto> listChangedSince({
+  /// Ordered by when the server received a change, not by the client's
+  /// `updatedAt`: a device that was offline uploads changes with old edit times,
+  /// and devices whose cursor is already past those times must still get them.
+  /// Arrival times are unique, so [since] alone is an exact cursor.
+  List<({EncryptBoxDto box, DateTime receivedAt})> listChangedSince({
     required String userId,
     DateTime? since,
-    String? sinceId,
     required int limit,
   }) {
     if (limit <= 0) return const [];
-
-    if (since == null) {
-      final rows = db.select(
-        '''SELECT * FROM encryptboxes
-           WHERE user_id = ?
-           ORDER BY updated_at ASC, id ASC
-           LIMIT ?''',
-        [userId, limit],
-      );
-      return rows.map(_rowToDto).toList();
-    }
-
-    final sinceIso = since.toUtc().toIso8601String();
-    if (sinceId != null && sinceId.isNotEmpty) {
-      final rows = db.select(
-        '''SELECT * FROM encryptboxes
-           WHERE user_id = ?
-             AND (
-               updated_at > ?
-               OR (updated_at = ? AND id > ?)
-             )
-           ORDER BY updated_at ASC, id ASC
-           LIMIT ?''',
-        [userId, sinceIso, sinceIso, sinceId, limit],
-      );
-      return rows.map(_rowToDto).toList();
-    }
-
-    // Legacy strict-greater-than behavior for clients that only send `since`.
     final rows = db.select(
       '''SELECT * FROM encryptboxes
-         WHERE user_id = ? AND (updated_at IS NOT NULL AND updated_at > ?)
-         ORDER BY updated_at ASC, id ASC
+         WHERE user_id = ? AND received_at > ?
+         ORDER BY received_at ASC
          LIMIT ?''',
-      [userId, sinceIso, limit],
+      [userId, since?.microsecondsSinceEpoch ?? 0, limit],
     );
-    return rows.map(_rowToDto).toList();
+    return [
+      for (final row in rows)
+        (
+          box: _rowToDto(row),
+          receivedAt: DateTime.fromMicrosecondsSinceEpoch(
+              row['received_at'] as int,
+              isUtc: true),
+        ),
+    ];
   }
 
   /// Basic readiness check: DB is open and required schema is present.

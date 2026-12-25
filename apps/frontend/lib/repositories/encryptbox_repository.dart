@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:cotton/core/services/cotton_sync_service.dart';
 import 'package:cotton/features/cotton/domain/entities/cotton.dart';
 import 'package:cotton/services/encryptor_service.dart';
 import 'package:sqflite/sqflite.dart';
@@ -201,15 +200,15 @@ class EncryptBoxRepository {
           whereArgs: [id],
         );
 
-        final remoteId = CottonSyncService.remoteIdForLocalEncryptBoxId(id);
-        final payload = _cipherPayloadFromRow(updated, remoteId: remoteId, updatedAtIso: nowIso, deletedAtIso: deletedAtIso);
+        // Sync fills in the real remote ID when it pushes this entry.
+        final payload = _cipherPayloadFromRow(updated, updatedAtIso: nowIso, deletedAtIso: deletedAtIso);
 
         await txn.insert(
           SqfliteService.databaseSyncOutboxTableName,
           {
             'entity': _entityEncryptBox,
             'local_id': id,
-            'remote_id': remoteId,
+            'remote_id': 'local:$id',
             'op': _opDestroy,
             'updated_at': nowIso,
             'deleted_at': deletedAtIso,
@@ -269,13 +268,11 @@ class EncryptBoxRepository {
 
   Map<String, dynamic> _cipherPayloadFromRow(
     Map<String, dynamic> row, {
-    required String remoteId,
     required String updatedAtIso,
     required String deletedAtIso,
   }) {
     // Ciphertext-only payload. NEVER includes secretKey/plaintext/PIN.
     return <String, dynamic>{
-      'id': remoteId,
       'algorithm': row['algorithm'],
       'codecrypt': row['codecrypt'],
       'cipherText': _decodeBytes(row['cipherText']),
