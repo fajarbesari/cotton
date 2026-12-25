@@ -1,6 +1,7 @@
 ﻿import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/current_cipher_controller.dart';
 import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/services/encryptor_service.dart';
 import 'package:cotton/widgets/page_body_container.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:cotton/widgets/secret_key_view.dart';
@@ -86,7 +87,7 @@ class EncryptorRadio extends ConsumerWidget {
             spacing: 8,
             runSpacing: 8,
             children: notifier.ciphers.map((e) {
-              final selected = e == (state.cipher as dynamic)?.name;
+              final selected = e == state.cipher?.name;
               return ChoiceChip(
                 label: Text(e),
                 selected: selected,
@@ -154,11 +155,12 @@ class GenerateScreetKey extends HookConsumerWidget {
                   ?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(
-              "Your encryption key is stored locally on this device. Don't share it.",
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: p.textSecondary)),
+            "Your encryption key is stored locally on this device. Don't share it.",
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: p.textSecondary),
+          ),
           const SizedBox(height: 12),
           SecretKeyView(secretKey: state.secretKey),
           const SizedBox(height: 12),
