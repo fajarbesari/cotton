@@ -13,7 +13,7 @@ class CurrentThemeController extends _$CurrentThemeController {
   @override
   cottonThemeMode build() {
     unawaited(initialize());
-    return cottonThemeMode.light;
+    return cottonThemeMode.system;
   }
 
   cottonThemeMode get current => _theme.currentMode;

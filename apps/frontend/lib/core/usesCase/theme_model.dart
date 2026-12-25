@@ -13,9 +13,9 @@ class ThemeModel {
   Future<cottonThemeMode> initialize() async {
     final themeModeString = await _prefs.get(_themeModeKey);
 
-    // if no exist, return default
+    // if no exist, return default (system)
     if (themeModeString == null || themeModeString.isEmpty) {
-      currentMode = cottonThemeMode.light;
+      currentMode = cottonThemeMode.system;
       await _prefs.send(_themeModeKey, currentMode.name);
       return currentMode;
     }
@@ -25,14 +25,16 @@ class ThemeModel {
     return currentMode;
   }
 
-  // create toogle theme and persisted to secure storage
-  // depends on platform brightness
+  // toggle theme and persist to secure storage
   Future<cottonThemeMode> toggleTheme() async {
     switch (currentMode) {
       case cottonThemeMode.light:
         currentMode = cottonThemeMode.dark;
         break;
       case cottonThemeMode.dark:
+        currentMode = cottonThemeMode.system;
+        break;
+      case cottonThemeMode.system:
         currentMode = cottonThemeMode.light;
         break;
     }
@@ -49,14 +51,15 @@ class ThemeModel {
 // an enum to be saved in the secure storage
 enum cottonThemeMode {
   light,
-  dark;
+  dark,
+  system;
 
   const cottonThemeMode();
 
   static cottonThemeMode fromString(String value) {
     return cottonThemeMode.values.firstWhere(
       (theme) => theme.name == value,
-      orElse: () => cottonThemeMode.light,
+      orElse: () => cottonThemeMode.system,
     );
   }
 }

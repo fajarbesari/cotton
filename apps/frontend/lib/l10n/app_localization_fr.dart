@@ -961,6 +961,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get themeDark => 'Sombre';
 
   @override
+  String get themeSystem => 'Système';
+
+  @override
   String get aboutCotton => '? propos de Cotton';
 
   @override

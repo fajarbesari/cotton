@@ -784,6 +784,7 @@
   "themeLabel": "Theme",
   "themeLight": "Light",
   "themeDark": "Dark",
+  "themeSystem": "System",
   "aboutCotton": "About Cotton",
   "signOut": "Sign out",
   "editProfile": "Edit profile",
