@@ -1,4 +1,6 @@
-﻿import 'package:cotton/l10n/app_localization.dart';
+﻿import 'dart:async';
+
+import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import '../../../providers/decryption_controller.dart';
 import 'package:go_router/go_router.dart';
@@ -19,7 +21,14 @@ class PinDialogDecryption extends ConsumerWidget {
 
     ref.listen(decryptionControllerProvider, (_, value) {
       if (value.isPinValid == true) {
-        Navigator.pop(context, true);
+        final isDialog = ModalRoute.of(context) is PopupRoute;
+        if (isDialog) {
+          Navigator.of(context).pop(true);
+        } else if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/cotton');
+        }
       }
     });
 
@@ -31,7 +40,14 @@ class PinDialogDecryption extends ConsumerWidget {
       primaryVariant: CottonButtonVariant.secondary,
       onPrimary: () {
         ref.invalidate(decryptionControllerProvider);
-        Navigator.pop(context, false);
+        final isDialog = ModalRoute.of(context) is PopupRoute;
+        if (isDialog) {
+          Navigator.of(context).pop(false);
+        } else if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/cotton');
+        }
       },
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -49,8 +65,14 @@ class PinDialogDecryption extends ConsumerWidget {
                   variant: CottonButtonVariant.secondary,
                   height: 40,
                   onPressed: () {
-                    Navigator.pop(context, false);
-                    context.push('/createPin');
+                    final router = GoRouter.of(context);
+                    final isDialog = ModalRoute.of(context) is PopupRoute;
+                    if (isDialog) {
+                      Navigator.of(context).pop(false);
+                      unawaited(router.push('/createPin'));
+                    } else {
+                      router.pushReplacement('/createPin');
+                    }
                   },
                 ),
               ),

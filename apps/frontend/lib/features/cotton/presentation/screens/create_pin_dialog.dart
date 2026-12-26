@@ -29,7 +29,11 @@ class CreatePinScreen extends HookConsumerWidget {
       final created = ref.read(currentUserControllerProvider).value?.pin != null;
       if (created) {
         context.showSnackBar(l10n?.pinSaved ?? 'PIN saved.');
-        context.pop();
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/cotton');
+        }
       } else {
         context.showSnackBar(l10n?.pinSaveError ?? "Couldn't save PIN. Try again.");
       }
