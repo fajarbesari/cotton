@@ -701,6 +701,27 @@
   "loginIdentifierHint": "Saisissez votre e-mail ou nom d'utilisateur",
   "registerErrorEmailTaken": "Cet e-mail est déjà enregistré. Connectez-vous.",
   "registerErrorRejected": "Le serveur n'a pas accepté cette inscription. Réessayez plus tard.",
+  "verifyEmailTitle": "Consultez vos e-mails",
+  "verifyEmailSubtitle": "Nous avons envoyé un code à 6 chiffres à {email}. Saisissez-le pour terminer la création de votre compte.",
+  "@verifyEmailSubtitle": {
+    "placeholders": { "email": { "type": "String" } }
+  },
+  "verifyCodeLabel": "Code de vérification",
+  "verifyCodeHelper": "Introuvable ? Regardez dans vos courriers indésirables.",
+  "verifyCodeIncomplete": "Saisissez le code à 6 chiffres.",
+  "verifyButton": "Vérifier l'e-mail",
+  "verifyResend": "Envoyer un nouveau code",
+  "verifyResendIn": "Envoyer un nouveau code dans {seconds} s",
+  "@verifyResendIn": {
+    "placeholders": { "seconds": { "type": "int" } }
+  },
+  "verifyErrorTitle": "Pas encore vérifié",
+  "verifyErrorInvalid": "Ce code est incorrect. Vérifiez-le et réessayez.",
+  "verifyErrorExpired": "Ce code ne fonctionne plus. Demandez-en un nouveau.",
+  "verifyErrorRestart": "Cette inscription a expiré. Revenez en arrière et recommencez.",
+  "verifyErrorTooSoon": "Un code a été envoyé récemment. Consultez vos e-mails ou réessayez plus tard.",
+  "verifyErrorNotSent": "Impossible d'envoyer l'e-mail pour le moment. Réessayez plus tard.",
+  "verifyErrorOffline": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
   "registerErrorExists": "Ce nom d'utilisateur est d?j? pris.",
   "registerErrorGeneric": "Impossible de cr?er le compte. R?essayez.",
   "createPinTitle": "Cr?er un code PIN",

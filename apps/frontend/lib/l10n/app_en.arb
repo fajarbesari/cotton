@@ -701,6 +701,27 @@
   "loginIdentifierHint": "Enter your email or username",
   "registerErrorEmailTaken": "This email is already registered. Sign in instead.",
   "registerErrorRejected": "The server didn't accept this registration. Try again later.",
+  "verifyEmailTitle": "Check your email",
+  "verifyEmailSubtitle": "We sent a 6-digit code to {email}. Enter it to finish creating your account.",
+  "@verifyEmailSubtitle": {
+    "placeholders": { "email": { "type": "String" } }
+  },
+  "verifyCodeLabel": "Verification code",
+  "verifyCodeHelper": "Can't find it? Check your spam folder.",
+  "verifyCodeIncomplete": "Enter the 6-digit code.",
+  "verifyButton": "Verify email",
+  "verifyResend": "Send a new code",
+  "verifyResendIn": "Send a new code in {seconds}s",
+  "@verifyResendIn": {
+    "placeholders": { "seconds": { "type": "int" } }
+  },
+  "verifyErrorTitle": "Not verified yet",
+  "verifyErrorInvalid": "That code isn't right. Check it and try again.",
+  "verifyErrorExpired": "This code no longer works. Request a new one.",
+  "verifyErrorRestart": "This registration has expired. Go back and register again.",
+  "verifyErrorTooSoon": "A code was sent recently. Check your inbox, or try again later.",
+  "verifyErrorNotSent": "We couldn't send the email right now. Try again later.",
+  "verifyErrorOffline": "Can't reach the server. Check your connection and try again.",
   "registerErrorExists": "This username is already taken.",
   "registerErrorGeneric": "Couldn't create account. Try again.",
   "createPinTitle": "Create PIN",

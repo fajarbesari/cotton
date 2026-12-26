@@ -4,13 +4,18 @@ import 'package:shelf_router/shelf_router.dart';
 import '../auth.dart';
 import '../db.dart';
 import '../email.dart';
+import '../email_verification.dart';
 import '../http.dart';
 
 /// Auth routes (DB-backed).
 ///
 /// NOTE: Ciphertext-only app. Backend must NOT receive/store plaintext note
 /// bodies, PINs, or raw decryption secret keys.
-void registerAuthRoutes(Router router, AppDb db) {
+///
+/// With [verification], a new account exists only after the code sent to its
+/// email address is confirmed. Without it, registering creates it at once.
+void registerAuthRoutes(Router router, AppDb db,
+    {EmailVerification? verification}) {
   Map<String, dynamic> issueTokens(
     AuthUserRecord user, {
     String? deviceId,
@@ -59,6 +64,29 @@ void registerAuthRoutes(Router router, AppDb db) {
     return t;
   }
 
+  Response refusal(VerificationException e) {
+    final wait = e.retryAfter;
+    final seconds = wait == null ? null : (wait.inMilliseconds / 1000).ceil();
+    return jsonResponse(
+      {
+        'error': e.message,
+        'code': e.code,
+        if (seconds != null) 'retryAfterSeconds': seconds,
+      },
+      statusCode: e.statusCode,
+      headers: {if (seconds != null) 'retry-after': '$seconds'},
+    );
+  }
+
+  Response codeSent(PendingRegistration pending) => jsonResponse({
+        'ok': true,
+        'verificationRequired': true,
+        'verificationId': pending.id,
+        'email': pending.email,
+        'expiresInSeconds': EmailVerification.codeLifetime.inSeconds,
+        'resendAfterSeconds': EmailVerification.resendDelay.inSeconds,
+      }, statusCode: 202);
+
   router.post('/api/auth/register', (Request request) async {
     final Map<String, dynamic> body;
     try {
@@ -98,6 +126,26 @@ void registerAuthRoutes(Router router, AppDb db) {
           statusCode: 409);
     }
 
+    if (verification != null) {
+      // Apps released before verification would treat "code sent" as a finished
+      // registration, so only send a code to an app that can ask for it.
+      if (body['emailVerification'] != true) {
+        return jsonResponse(
+          {
+            'error': 'Update the app to register',
+            'code': 'verification_required'
+          },
+          statusCode: 403,
+        );
+      }
+      try {
+        return codeSent(await verification.start(
+            normalized, () => hashPassword(password)));
+      } on VerificationException catch (e) {
+        return refusal(e);
+      }
+    }
+
     final user = AuthUserRecord(
       id: randomHex(16),
       username: normalized,
@@ -110,6 +158,59 @@ void registerAuthRoutes(Router router, AppDb db) {
         issueTokens(user, deviceId: deviceId, deviceName: deviceName),
         statusCode: 201);
   });
+
+  if (verification != null) {
+    router.post('/api/auth/register/verify', (Request request) async {
+      final Map<String, dynamic> body;
+      try {
+        body = await readJsonBody(request) ?? <String, dynamic>{};
+      } on FormatException {
+        return badRequest('Request body must be a JSON object');
+      }
+      final id = body['verificationId'];
+      final code = body['code'];
+      if (id is! String || id.isEmpty) {
+        return badRequest('verificationId is required');
+      }
+      if (code is! String || code.isEmpty) {
+        return badRequest('code is required');
+      }
+      final String? deviceId;
+      final String? deviceName;
+      try {
+        deviceId = optString(body, 'deviceId');
+        deviceName = optString(body, 'deviceName');
+      } on FormatException catch (e) {
+        return badRequest(e.message);
+      }
+      try {
+        final user = verification.confirm(id, code.trim());
+        return jsonResponse(
+            issueTokens(user, deviceId: deviceId, deviceName: deviceName),
+            statusCode: 201);
+      } on VerificationException catch (e) {
+        return refusal(e);
+      }
+    });
+
+    router.post('/api/auth/register/resend', (Request request) async {
+      final Map<String, dynamic> body;
+      try {
+        body = await readJsonBody(request) ?? <String, dynamic>{};
+      } on FormatException {
+        return badRequest('Request body must be a JSON object');
+      }
+      final id = body['verificationId'];
+      if (id is! String || id.isEmpty) {
+        return badRequest('verificationId is required');
+      }
+      try {
+        return codeSent(await verification.resend(id));
+      } on VerificationException catch (e) {
+        return refusal(e);
+      }
+    });
+  }
 
   router.post('/api/auth/login', (Request request) async {
     final Map<String, dynamic> body;

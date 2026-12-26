@@ -207,7 +207,11 @@ void main() {
 
       test('registerBackend reports refusals and tolerates an outage', () async {
         Future<bool> register(int status) => serviceAnswering(status, [])
-            .registerBackend(username: 'a@example.com', password: 'password123');
+            .registerBackend(
+              username: 'a@example.com',
+              password: 'password123',
+              onVerificationNeeded: (_) => fail('no code was sent'),
+            );
 
         await expectLater(register(409), authError('auth.email_taken'));
         await expectLater(register(429), authError('auth.register_refused'));

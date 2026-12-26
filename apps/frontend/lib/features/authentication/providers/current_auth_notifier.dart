@@ -19,11 +19,12 @@ enum AuthGuard {
     '/profile/modifyEncryptor',
     '/profile/logout',
     '/elapsedEncryptBox',
+    '/verifyEmail',
   ]),
 
-  unauthenticated('/login', ['/login', '/register']),
+  unauthenticated('/login', ['/login', '/register', '/verifyEmail']),
 
-  unknown('/login', ['/login', '/register']);
+  unknown('/login', ['/login', '/register', '/verifyEmail']);
 
   const AuthGuard(this.redirectPath, this.allowedPath);
 

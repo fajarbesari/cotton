@@ -56,6 +56,9 @@ Forbidden fields (e.g. `secretKey`, `plaintext`/`note`, `pin`, `key`, `amk`, `de
 - `GET /ready` (readiness: DB open + required schema present)
 - `GET /metrics` (safe counters only; optional bearer token via `METRICS_TOKEN`)
 - `POST /api/auth/register` (`username` must be a valid email address: 400 `invalid_email`, 409 `email_taken`; login also accepts older plain usernames)
+  - With email verification on, it answers 202 with a `verificationId` instead of creating the account. The request must include `"emailVerification": true`, otherwise 403 `verification_required`. Also 429 `code_recently_sent`, 503 `email_unavailable`.
+- `POST /api/auth/register/verify` (`verificationId`, `code`; creates the account and signs in; 400 `invalid_code`, 410 `code_expired`)
+- `POST /api/auth/register/resend` (`verificationId`; 410 `registration_expired`, 429 `code_recently_sent`)
 - `POST /api/auth/login`
 - `POST /api/auth/refresh`
 - `POST /api/auth/logout`
@@ -81,7 +84,7 @@ Environment variables (process env takes precedence, `.env` local fallback):
 - `CORS_ORIGIN` (default `*`; comma-separated allowlist supported; **must be explicit in production**)
 - `DB_PATH` (default `cotton_backend.db`)
 - `BODY_LIMIT_BYTES` (default `262144` / 256 KiB; max JSON request body bytes; oversized requests return 413)
-- `TRUST_PROXY` (default `false`; only when `true` are `X-Forwarded-For` / `X-Real-IP` trusted for rate-limit client IP)
+- `TRUST_PROXY` (default `false`; only when `true` are `CF-Connecting-IP` / `X-Forwarded-For` / `X-Real-IP` trusted for rate-limit client IP)
 - `REQUEST_TIMEOUT_SECONDS` (default `30`, `0` disables; timeout returns 504)
 - `LOG_FORMAT` (`text` default, or `json` for structured JSON lines to stdout/stderr; no secrets/bodies/tokens/ciphertext)
 - `METRICS_TOKEN` (optional bearer token for `GET /metrics`; if unset, endpoint returns safe counters only)
@@ -92,6 +95,9 @@ Environment variables (process env takes precedence, `.env` local fallback):
 - `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_SECONDS` (default bucket)
 - `RATE_LIMIT_AUTH_MAX` / `RATE_LIMIT_AUTH_WINDOW_SECONDS` (auth bucket)
 - `RATE_LIMIT_SYNC_MAX` / `RATE_LIMIT_SYNC_WINDOW_SECONDS` (sync/data bucket)
+- `RESEND_API_KEY` / `EMAIL_FROM` (set both to verify the email of new accounts through [Resend](https://resend.com); `EMAIL_FROM` looks like `Cotton <noreply@example.com>` and must use a domain verified there)
+- `EMAIL_LOG_CODES` (default `false`; verifies emails but prints the codes instead of sending them; refused in production)
+- `RATE_LIMIT_EMAIL_MAX` / `RATE_LIMIT_EMAIL_WINDOW_SECONDS` (default `20` / `3600`; requests per client that send an email)
 - `DATABASE_URL` (reserved)
 
 ## Run

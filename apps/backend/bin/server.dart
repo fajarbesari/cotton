@@ -10,7 +10,9 @@ import 'package:cotton_backend/src/admin/admin_auth.dart';
 import 'package:cotton_backend/src/admin/secret_cipher.dart';
 import 'package:cotton_backend/src/config.dart';
 import 'package:cotton_backend/src/db.dart';
+import 'package:cotton_backend/src/email_verification.dart';
 import 'package:cotton_backend/src/http.dart';
+import 'package:cotton_backend/src/mailer.dart';
 import 'package:cotton_backend/src/metrics.dart';
 import 'package:cotton_backend/src/middleware/cors.dart';
 import 'package:cotton_backend/src/middleware/rate_limit.dart';
@@ -69,7 +71,24 @@ Future<void> main(List<String> args) async {
   registerHealthRoutes(router, db: db);
   registerMetricsRoutes(router,
       metrics: metrics, metricsToken: config.metricsToken);
-  registerAuthRoutes(router, db);
+
+  final Mailer? mailer = config.resendApiKey != null
+      ? ResendMailer(apiKey: config.resendApiKey!, from: config.emailFrom!)
+      : config.emailLogCodes
+          ? LogMailer(stdout.writeln)
+          : null;
+  registerAuthRoutes(
+    router,
+    db,
+    verification: mailer == null
+        ? null
+        : EmailVerification(
+            db,
+            mailer,
+            onSendFailure: (reason) => logger
+                .error('verification_email_failed', {'reason': reason}),
+          ),
+  );
 
   // Protected API (requires Bearer access token).
   final protected = Router(
@@ -173,6 +192,12 @@ Future<void> main(List<String> args) async {
       maxRequests: config.adminRateLimit.maxRequests,
       window: config.adminRateLimit.window,
     ),
+    emailPolicy: mailer == null
+        ? null
+        : RateBucketPolicy(
+            maxRequests: config.emailRateLimit.maxRequests,
+            window: config.emailRateLimit.window,
+          ),
     trustProxy: config.trustProxy,
     store: rateLimitStore,
     keyPrefix: config.rateLimitKeyPrefix,

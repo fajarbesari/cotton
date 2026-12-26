@@ -27,6 +27,7 @@ class RateLimiter {
     RateBucketPolicy? adminAuthPolicy,
     RateBucketPolicy? adminMfaPolicy,
     RateBucketPolicy? adminPolicy,
+    this.emailPolicy,
     this.trustProxy = false,
     RateLimitStore? store,
     this.keyPrefix = 'cotton:rl',
@@ -46,6 +47,10 @@ class RateLimiter {
   final RateBucketPolicy adminAuthPolicy;
   final RateBucketPolicy adminMfaPolicy;
   final RateBucketPolicy adminPolicy;
+
+  /// Requests that make the server send an email. Null when it sends none; they
+  /// then count as ordinary auth requests.
+  final RateBucketPolicy? emailPolicy;
   final bool trustProxy;
   final RateLimitStore store;
   final String keyPrefix;
@@ -106,6 +111,8 @@ class RateLimiter {
     switch (bucketName) {
       case 'auth':
         return authPolicy;
+      case 'email':
+        return emailPolicy!;
       case 'data':
         return dataPolicy;
       case 'admin_mfa':
@@ -121,6 +128,10 @@ class RateLimiter {
 
   String _clientIp(Request request) {
     if (trustProxy) {
+      // Cloudflare always sets this itself. It only appends to X-Forwarded-For,
+      // so the first entry there can be made up by the client.
+      final cf = request.headers['cf-connecting-ip'];
+      if (cf != null && cf.trim().isNotEmpty) return cf.trim();
       final xff = request.headers['x-forwarded-for'];
       if (xff != null && xff.trim().isNotEmpty) {
         final first = xff.split(',').first.trim();
@@ -150,6 +161,10 @@ class RateLimiter {
     }
     if (path.startsWith('admin/v1')) {
       return 'admin';
+    }
+    if (emailPolicy != null &&
+        (path == 'api/auth/register' || path == 'api/auth/register/resend')) {
+      return 'email';
     }
     if (path.startsWith('api/auth') || path.startsWith('v1/auth')) {
       return 'auth';

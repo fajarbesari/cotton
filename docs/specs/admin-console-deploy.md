@@ -271,6 +271,7 @@ These backups are on the same disk as the database. Keep off-host encrypted back
 | `GHCR_USERNAME` | manual deploy job | only for private GHCR pull | Username for GHCR login on host. |
 | `GHCR_READ_TOKEN` | manual deploy job | only for private GHCR pull | PAT with `read:packages` (secret). |
 | `CF_TUNNEL_TOKEN_ID_PLUNG` | manual deploy job (prod) | yes for prod tunnel deploy | Cloudflare Tunnel *run* token for `plung.squidward.fly` (secret value; mapped by CD to host `TUNNEL_TOKEN` during deploy). **Not** the API token. |
+| `RESEND_API_KEY` | prod deploy job | for email verification | Resend API key with sending access only. CD copies it to the host `.env`, together with the repository **variable** `EMAIL_FROM` (e.g. `Cotton <noreply@example.com>`, on a domain verified in Resend). Without both, new accounts are not asked to verify their email. |
 | `CF_API_TOKEN_PLUNG` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare API token (permissions: Account `Cloudflare Tunnel:Edit`, Zone `DNS:Edit` for the plung zone). Used only to configure tunnel ingress/DNS; never printed. |
 | `CF_ACCOUNT_ID` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Account ID that owns the tunnel. |
 | `CF_TUNNEL_ID_PLUNG` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Tunnel UUID for `plung.squidward.fly` (the tunnel whose run token is `CF_TUNNEL_TOKEN_ID_PLUNG`). |
