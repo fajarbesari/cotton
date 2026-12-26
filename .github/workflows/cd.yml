@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       deploy:
-        description: 'Deploy to production via SSH after build (requires deploy secrets/environment)'
+        description: 'Deploy to production after build+push (prod ref only, via Cloudflare Access service token + SSH)'
         type: boolean
-        default: false
+        default: true
       image_tag:
         description: 'Image tag to deploy (default: current commit SHA tag sha-<short>)'
         type: string
@@ -273,117 +273,322 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
-    name: Deploy (SSH)
+    name: Deploy to production (Cloudflare Access)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     needs:
       - build-and-push
-      - configure-tunnel-route
     # Auto-deploy on prod branch pushes; manual deploy available via workflow_dispatch.
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/prod') || (github.event_name == 'workflow_dispatch' && inputs.deploy == true)
+    if: >-
+      ${{
+        needs.build-and-push.result == 'success' &&
+        (
+          (github.event_name == 'push' && github.ref == 'refs/heads/prod') ||
+          (github.event_name == 'workflow_dispatch' && inputs.deploy == true && github.ref == 'refs/heads/prod')
+        )
+      }}
     environment: production
     concurrency:
       group: cotton-production-deploy
       cancel-in-progress: false
+    env:
+      TARGET_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+      # Exact GitHub secret names requested by operator:
+      # - CF_ACCESS_CLIENT_ID
+      # - CF_ACCESS_CLIENT_SCREET (note: name as provided; value never printed)
+      CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SCREET }}
+      CF_ACCESS_SSH_HOST: ${{ secrets.CF_ACCESS_SSH_HOST }}
+      DEPLOY_SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+      # Preferred: DEPLOY_SSH_PRIVATE_KEY. Fallback: legacy DEPLOY_SSH_KEY.
+      DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY != '' && secrets.DEPLOY_SSH_PRIVATE_KEY || secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+      DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
     steps:
-      - uses: actions/checkout@v4
-
       - name: Resolve image tag
         id: tag
         shell: bash
         run: |
-          if [ -n "${{ inputs.image_tag }}" ]; then
-            echo "tag=${{ inputs.image_tag }}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          if [ -n "${{ inputs.image_tag || '' }}" ]; then
+            tag="${{ inputs.image_tag }}"
+          elif [ -n "${TARGET_TAG:-}" ]; then
+            tag="$TARGET_TAG"
           else
             short_sha="$(echo "${{ github.sha }}" | cut -c1-7)"
-            echo "tag=sha-${short_sha}" >> "$GITHUB_OUTPUT"
+            tag="sha-${short_sha}"
           fi
+          if ! printf '%s' "$tag" | grep -Eq '^(sha-[0-9a-f]{7,40}|v[0-9]+(\.[0-9]+){1,2}|[A-Za-z0-9][A-Za-z0-9._-]{0,63})$'; then
+            echo "::error::Unexpected image tag format: $tag"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Deploy target tag: $tag"
 
-      - name: Resolve deploy config
-        id: cfg
+      - name: Validate deploy configuration
         shell: bash
         run: |
-          # Prod deployment (branch prod / main / master) uses CF_TUNNEL_TOKEN_ID_PLUNG.
-          # Secret value is injected from GitHub Environment secrets; NEVER print it.
-          # Routing is path-based on a single domain (no admin/api subdomains).
-          echo "tunnel_secret_name=CF_TUNNEL_TOKEN_ID_PLUNG" >> "$GITHUB_OUTPUT"
-          echo "public_host=plung.squidward.fly" >> "$GITHUB_OUTPUT"
-          echo "admin_url=https://plung.squidward.fly/admin/" >> "$GITHUB_OUTPUT"
-          echo "api_url=https://plung.squidward.fly/api/" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          missing=0
+          for v in CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET CF_ACCESS_SSH_HOST DEPLOY_SSH_USER DEPLOY_SSH_PRIVATE_KEY; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::Missing required secret/config: $v"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Required GitHub secrets: CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SCREET, CF_ACCESS_SSH_HOST, DEPLOY_SSH_USER, DEPLOY_SSH_PRIVATE_KEY (or legacy DEPLOY_SSH_KEY)"
+            echo "Optional: DEPLOY_SSH_KNOWN_HOSTS, DEPLOY_DIR (default /opt/cotton)"
+            exit 1
+          fi
 
-      - name: Deploy over SSH
-        uses: appleboy/ssh-action@v1
+      - name: Install cloudflared
+        shell: bash
+        run: |
+          set -euo pipefail
+          arch="$(uname -m)"
+          case "$arch" in
+            x86_64|amd64) pkg="cloudflared-linux-amd64" ;;
+            aarch64|arm64) pkg="cloudflared-linux-arm64" ;;
+            *) echo "::error::Unsupported runner arch: $arch"; exit 1 ;;
+          esac
+          curl -fsSL "https://github.com/cloudflare/cloudflared/releases/latest/download/${pkg}" -o /usr/local/bin/cloudflared
+          chmod +x /usr/local/bin/cloudflared
+          cloudflared --version
+
+      - name: Prepare SSH key and known_hosts
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > ~/.ssh/cotton_deploy
+          chmod 600 ~/.ssh/cotton_deploy
+          if [ -n "${DEPLOY_SSH_KNOWN_HOSTS:-}" ]; then
+            printf '%s\n' "$DEPLOY_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+            chmod 600 ~/.ssh/known_hosts
+            echo "Using DEPLOY_SSH_KNOWN_HOSTS."
+          else
+            # First-connect trust for the Access-protected SSH endpoint.
+            # For stricter pinning, set DEPLOY_SSH_KNOWN_HOSTS secret.
+            : > ~/.ssh/known_hosts
+            echo "DEPLOY_SSH_KNOWN_HOSTS not set; using StrictHostKeyChecking=accept-new."
+          fi
+
+      - name: Open Cloudflare Access TCP tunnel (service token)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Authenticates to Cloudflare Access using the service token.
+          # Secret values are never echoed.
+          cloudflared access tcp \
+            --hostname "$CF_ACCESS_SSH_HOST" \
+            --url 127.0.0.1:2222 \
+            --service-token-id "$CF_ACCESS_CLIENT_ID" \
+            --service-token-secret "$CF_ACCESS_CLIENT_SECRET" \
+            > /tmp/cloudflared-access.log 2>&1 &
+          echo $! > /tmp/cloudflared-access.pid
+
+          # Wait for local tunnel port.
+          for i in $(seq 1 30); do
+            if (echo > /dev/tcp/127.0.0.1/2222) >/dev/null 2>&1; then
+              echo "cloudflared access tcp is ready on 127.0.0.1:2222"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::cloudflared access tcp did not become ready"
+          echo "--- cloudflared logs (redacted context) ---"
+          tail -n 120 /tmp/cloudflared-access.log || true
+          exit 1
+
+      - name: Deploy immutable tag to host (with health check + rollback)
+        shell: bash
         env:
-          # Cloudflare Tunnel token for plung.squidward.fly (secret name: CF_TUNNEL_TOKEN_ID_PLUNG)
-          TUNNEL_TOKEN: ${{ secrets.CF_TUNNEL_TOKEN_ID_PLUNG }}
-        with:
-          host: ${{ secrets.DEPLOY_SSH_HOST }}
-          username: ${{ secrets.DEPLOY_SSH_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          script_stop: true
-          command_timeout: 10m
-          envs: TUNNEL_TOKEN
-          script: |
-            set -euo pipefail
-            DEPLOY_DIR="${{ secrets.DEPLOY_DIR }}"
-            GHCR_NAMESPACE="${{ secrets.GHCR_NAMESPACE }}"
-            IMAGE_TAG="${{ steps.tag.outputs.tag }}"
-            GHCR_USER="${{ secrets.GHCR_USERNAME }}"
-            GHCR_TOKEN="${{ secrets.GHCR_READ_TOKEN }}"
+          DEPLOY_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          DEPLOY_DIR_VALUE="${DEPLOY_DIR:-/opt/cotton}"
+          SSH_OPTS=(
+            -i ~/.ssh/cotton_deploy
+            -p 2222
+            -o UserKnownHostsFile=~/.ssh/known_hosts
+            -o ConnectTimeout=15
+            -o ServerAliveInterval=15
+            -o ServerAliveCountMax=4
+          )
+          if [ -z "${DEPLOY_SSH_KNOWN_HOSTS:-}" ]; then
+            SSH_OPTS+=(-o StrictHostKeyChecking=accept-new)
+          else
+            SSH_OPTS+=(-o StrictHostKeyChecking=yes)
+          fi
 
-            cd "$DEPLOY_DIR"
+          # Remote deploy script: deterministic tag deploy + health gate + rollback.
+          # Uses compose + deploy/.env on host; does not print secrets.
+          ssh "${SSH_OPTS[@]}" "${DEPLOY_SSH_USER}@127.0.0.1" \
+            "TARGET_TAG=$(printf '%q' "$DEPLOY_TAG") DEPLOY_DIR=$(printf '%q' "$DEPLOY_DIR_VALUE") bash -s" <<'REMOTE'
+          set -Eeuo pipefail
+          log() { printf '[deploy] %s %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$*"; }
+          die() { log "ERROR: $*"; exit 1; }
 
-            # Login for private GHCR packages (skip if public and no token provided).
-            if [ -n "${GHCR_TOKEN:-}" ]; then
-              echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-            fi
+          [ -n "${TARGET_TAG:-}" ] || die "TARGET_TAG is required"
+          DEPLOY_DIR="${DEPLOY_DIR:-/opt/cotton}"
+          COMPOSE_FILE="$DEPLOY_DIR/deploy/docker-compose.prod.yml"
+          ENV_FILE="$DEPLOY_DIR/deploy/.env"
+          [ -f "$COMPOSE_FILE" ] || die "Missing compose file: $COMPOSE_FILE"
+          [ -f "$ENV_FILE" ] || die "Missing env file: $ENV_FILE"
+          command -v docker >/dev/null 2>&1 || die "docker is required on host"
+          docker compose version >/dev/null 2>&1 || die "docker compose plugin is required on host"
 
-            # Ensure deploy/.env exists (contains secrets; managed on host, not in git).
-            test -f deploy/.env
+          read_env() {
+            local key="$1"
+            python3 - "$ENV_FILE" "$key" <<'PY'
+          import sys
+          path, key = sys.argv[1], sys.argv[2]
+          val = ''
+          with open(path, encoding='utf-8') as f:
+              for raw in f:
+                  line = raw.strip()
+                  if not line or line.startswith('#') or '=' not in line:
+                      continue
+                  k, v = line.split('=', 1)
+                  if k.strip() == key:
+                      v = v.strip()
+                      if len(v) >= 2 and ((v[0] == '"' and v[-1] == '"') or (v[0] == "'" and v[-1] == "'")):
+                          v = v[1:-1]
+                      val = v
+          print(val)
+          PY
+          }
 
-            # Update image selection (idempotent).
-            if grep -q '^IMAGE_TAG=' deploy/.env; then
-              sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=${IMAGE_TAG}/" deploy/.env
-            else
-              echo "IMAGE_TAG=${IMAGE_TAG}" >> deploy/.env
-            fi
-            if grep -q '^GHCR_NAMESPACE=' deploy/.env; then
-              sed -i "s/^GHCR_NAMESPACE=.*/GHCR_NAMESPACE=${GHCR_NAMESPACE}/" deploy/.env
-            else
-              echo "GHCR_NAMESPACE=${GHCR_NAMESPACE}" >> deploy/.env
-            fi
+          set_env() {
+            local key="$1" value="$2" tmp
+            tmp="$(mktemp "${ENV_FILE}.tmp.XXXXXX")"
+            python3 - "$ENV_FILE" "$key" "$value" > "$tmp" <<'PY'
+          import sys
+          path, key, value = sys.argv[1], sys.argv[2], sys.argv[3]
+          lines = []
+          found = False
+          with open(path, encoding='utf-8') as f:
+              for raw in f:
+                  line = raw.rstrip('\n').rstrip('\r')
+                  if line.startswith(key + '='):
+                      lines.append(f'{key}={value}')
+                      found = True
+                  else:
+                      lines.append(line)
+          if not found:
+              lines.append(f'{key}={value}')
+          sys.stdout.write('\n'.join(lines) + '\n')
+          PY
+            mv "$tmp" "$ENV_FILE"
+          }
 
-            # Cloudflare Tunnel token (prod): sourced from GitHub secret CF_TUNNEL_TOKEN_ID_PLUNG.
-            # Only update when a non-empty token is provided to avoid clobbering host-managed config.
-            if [ -n "${TUNNEL_TOKEN:-}" ]; then
-              if grep -q '^TUNNEL_TOKEN=' deploy/.env; then
-                sed -i "s|^TUNNEL_TOKEN=.*|TUNNEL_TOKEN=${TUNNEL_TOKEN}|" deploy/.env
-              else
-                echo "TUNNEL_TOKEN=${TUNNEL_TOKEN}" >> deploy/.env
+          COMPOSE=(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE")
+          PREVIOUS_TAG="$(read_env IMAGE_TAG)"
+          [ -n "$PREVIOUS_TAG" ] || PREVIOUS_TAG="unknown"
+          GHCR_NS="$(read_env GHCR_NAMESPACE)"
+          [ -n "$GHCR_NS" ] || die "GHCR_NAMESPACE is missing in $ENV_FILE"
+
+          log "Current IMAGE_TAG=$PREVIOUS_TAG"
+          log "Target IMAGE_TAG=$TARGET_TAG"
+
+          if [ "$PREVIOUS_TAG" = "$TARGET_TAG" ]; then
+            log "Target tag already active; running pull+up+health as idempotent reconcile."
+          fi
+
+          wait_healthy() {
+            local deadline svc cid status health
+            deadline=$(( $(date +%s) + 180 ))
+            while [ "$(date +%s)" -lt "$deadline" ]; do
+              local all_ok=true
+              for svc in backend admin_web landing_page; do
+                cid="$("${COMPOSE[@]}" ps -q "$svc" 2>/dev/null | head -n1 || true)"
+                if [ -z "$cid" ]; then
+                  all_ok=false; log "health: $svc container not running yet"; continue
+                fi
+                status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true)"
+                if [ "$status" != "healthy" ] && [ "$status" != "running" ]; then
+                  all_ok=false; log "health: $svc status=$status"
+                fi
+                if [ "$status" = "running" ]; then
+                  health="$(docker inspect --format '{{if .State.Health}}yes{{else}}no{{end}}' "$cid" 2>/dev/null || true)"
+                  if [ "$health" = "yes" ]; then all_ok=false; log "health: $svc has healthcheck but not healthy yet"; fi
+                fi
+              done
+              if $all_ok; then
+                if "${COMPOSE[@]}" exec -T backend wget -qO- http://127.0.0.1:3000/health >/dev/null 2>&1 \
+                  && "${COMPOSE[@]}" exec -T backend wget -qO- http://127.0.0.1:3000/ready >/dev/null 2>&1 \
+                  && "${COMPOSE[@]}" exec -T landing_page wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+                  log "Health checks passed."
+                  return 0
+                fi
+                log "health: endpoint checks not ready yet"
               fi
+              sleep 5
+            done
+            return 1
+          }
+
+          rollback() {
+            local reason="$1"
+            if [ -z "$PREVIOUS_TAG" ] || [ "$PREVIOUS_TAG" = "unknown" ] || [ "$PREVIOUS_TAG" = "$TARGET_TAG" ]; then
+              log "ROLLBACK SKIPPED (no safe previous tag). Reason: $reason"
+              return 1
             fi
+            log "ROLLBACK: restoring IMAGE_TAG=$PREVIOUS_TAG (reason: $reason)"
+            set_env IMAGE_TAG "$PREVIOUS_TAG"
+            export IMAGE_TAG "$PREVIOUS_TAG"
+            if "${COMPOSE[@]}" pull backend admin_web landing_page && "${COMPOSE[@]}" up -d --remove-orphans && wait_healthy; then
+              log "Rollback succeeded."
+              return 0
+            fi
+            log "ROLLBACK FAILED. Manual intervention required."
+            return 1
+          }
 
-            docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env pull
-            docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --remove-orphans
-            docker image prune -f
+          log "Pulling immutable images for $TARGET_TAG (ghcr.io/${GHCR_NS}/cotton-*)"
+          docker pull "ghcr.io/${GHCR_NS}/cotton-backend:${TARGET_TAG}"
+          docker pull "ghcr.io/${GHCR_NS}/cotton-admin-web:${TARGET_TAG}"
+          docker pull "ghcr.io/${GHCR_NS}/cotton-landing-page:${TARGET_TAG}"
 
-            # Basic post-deploy checks (backend/admin_web/landing_page have internal healthchecks).
-            docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env ps
-            docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T backend wget -qO- http://127.0.0.1:3000/health
-            docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T landing_page wget -qO- http://127.0.0.1:8080/healthz
+          log "Applying IMAGE_TAG=$TARGET_TAG"
+          set_env IMAGE_TAG "$TARGET_TAG"
+          export IMAGE_TAG="$TARGET_TAG"
+
+          if ! "${COMPOSE[@]}" up -d --remove-orphans; then
+            rollback "compose-up-failed" || true
+            exit 1
+          fi
+
+          if ! wait_healthy; then
+            rollback "healthcheck-failed" || true
+            exit 1
+          fi
+
+          log "Deploy succeeded: $PREVIOUS_TAG -> $TARGET_TAG"
+          REMOTE
+
+      - name: Close cloudflared access tunnel
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f /tmp/cloudflared-access.pid ]; then
+            kill "$(cat /tmp/cloudflared-access.pid)" >/dev/null 2>&1 || true
+          fi
 
       - name: Deploy summary
+        if: always()
         shell: bash
         run: |
           {
-            echo "## Production deploy"
-            echo "- Tag: \`${{ steps.tag.outputs.tag }}\`"
-            echo "- Branch: \`${{ github.ref_name }}\`"
-            echo "- Target: GitHub Environment \`production\`"
-            echo "- Public (Cloudflare route): \`https://${{ steps.cfg.outputs.public_host }}/\`"
-            echo "- Admin (path-based): \`${{ steps.cfg.outputs.admin_url }}\`"
-            echo "- API (path-based): \`${{ steps.cfg.outputs.api_url }}\` (also \`/v1/*\`)"
-            echo "- APK download: \`https://${{ steps.cfg.outputs.public_host }}/downloads/cotton.apk\`"
-            echo "- Tunnel token secret name: \`${{ steps.cfg.outputs.tunnel_secret_name }}\` (value not shown)"
-            echo "- Rollback: re-run workflow with previous \`image_tag\` or set IMAGE_TAG on host and run compose up -d"
+            echo "## Production deploy (Cloudflare Access)"
+            echo "- Ref: \`${{ github.ref }}\`"
+            echo "- Target tag: \`${{ steps.tag.outputs.tag }}\`"
+            echo "- Host: (Cloudflare Access SSH hostname from secret \`CF_ACCESS_SSH_HOST\`)"
+            echo "- Auth: Cloudflare Access service token secrets \`CF_ACCESS_CLIENT_ID\` + \`CF_ACCESS_CLIENT_SCREET\`"
+            echo "- Result: ${{ job.status }}"
+            echo "- Rollback: automatic on health-check failure (restores previous IMAGE_TAG on host)"
           } >> "$GITHUB_STEP_SUMMARY"
+
