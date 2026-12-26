@@ -1,0 +1,41 @@
+:root {
+  /* Brand / surfaces (mapped from cotton_ui) */
+  --bg: #f7f9fb;
+  --bg-soft: #f0f5f8;
+  --surface: #ffffff;
+  --surface-alt: #f2f6f8;
+  --surface-dark: #031427;
+  --surface-dark-2: #0b1c30;
+  --surface-dark-3: #13263d;
+
+  --text: #0f1c2e;
+  --text-muted: #516273;
+  --text-soft: #6a7b8c;
+  --text-inverse: #ffffff;
+  --text-inverse-muted: #b8c9d9;
+
+  --primary: #0891b2; /* deep cyan for AA on light */
+  --primary-strong: #067a96;
+  --accent-cyan: #00f0ff;
+  --accent-emerald: #10b981;
+  --accent-gradient: linear-gradient(135deg, #0891b2 0%, #10b981 100%);
+  --accent-gradient-bright: linear-gradient(135deg, #00d8e6 0%, #10b981 100%);
+
+  --border: #dbe6ee;
+  --border-light: #e7eef3;
+  --border-dark: #243a52;
+
+  --radius: 12px;
+  --radius-sm: 10px;
+  --radius-lg: 18px;
+
+  --shadow-sm: 0 1px 2px rgba(15, 28, 46, 0.04), 0 4px 12px rgba(15, 28, 46, 0.03);
+  --shadow: 0 8px 24px rgba(15, 28, 46, 0.06), 0 2px 6px rgba(15, 28, 46, 0.04);
+  --shadow-lg: 0 20px 48px rgba(3, 20, 39, 0.12);
+
+  --font-heading: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  --container: 1180px;
+  --transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
