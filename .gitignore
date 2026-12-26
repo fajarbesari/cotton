@@ -23,3 +23,6 @@ deploy/.env.*
 # deploy/build artifacts
 dist/
 
+# admin console docs and test artifacts (keep local, never publish)
+docs/specs/admin-console*.md
+tests/admin_console*/

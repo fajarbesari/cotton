@@ -210,10 +210,9 @@ jobs:
       - name: Prepare deploy bundle
         shell: bash
         run: |
-          mkdir -p dist/cotton-deploy/deploy dist/cotton-deploy/docs/specs
+          mkdir -p dist/cotton-deploy/deploy
           cp deploy/docker-compose.prod.yml dist/cotton-deploy/deploy/
           cp deploy/.env.example dist/cotton-deploy/deploy/
-          cp docs/specs/admin-console-deploy.md dist/cotton-deploy/docs/specs/
           cat > dist/cotton-deploy/deploy/IMAGE_TAGS.txt <<EOF
           backend_image=${{ steps.names.outputs.backend }}
           admin_web_image=${{ steps.names.outputs.admin_web }}
