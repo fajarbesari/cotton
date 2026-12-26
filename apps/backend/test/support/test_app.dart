@@ -5,7 +5,9 @@ import 'package:cotton_backend/src/admin/secret_cipher.dart';
 import 'package:cotton_backend/src/auth.dart';
 import 'package:cotton_backend/src/config.dart';
 import 'package:cotton_backend/src/db.dart';
+import 'package:cotton_backend/src/email_verification.dart';
 import 'package:cotton_backend/src/http.dart';
+import 'package:cotton_backend/src/mailer.dart';
 import 'package:cotton_backend/src/metrics.dart';
 import 'package:cotton_backend/src/middleware/rate_limit.dart';
 import 'package:cotton_backend/src/middleware/request_log.dart';
@@ -45,6 +47,8 @@ class TestApp {
     bool adminPasskeyPasswordlessEnabled = false,
     int adminAuditRetentionDays = 0,
     AppConfig? config,
+    Mailer? mailer,
+    DateTime Function()? now,
   }) {
     Uint8List? keyBytes;
     if (adminMfaEncryptionKey != null) {
@@ -95,6 +99,8 @@ class TestApp {
       adminPasskeyPasswordlessEnabled: adminPasskeyPasswordlessEnabled,
       adminAuditRetentionDays: adminAuditRetentionDays,
       config: config,
+      mailer: mailer,
+      now: now,
     );
     return TestApp(db, handler, metrics);
   }
@@ -120,6 +126,8 @@ class TestApp {
     bool adminPasskeyPasswordlessEnabled = false,
     int adminAuditRetentionDays = 0,
     AppConfig? config,
+    Mailer? mailer,
+    DateTime Function()? now,
   }) {
     final router = Router(
       notFoundHandler: (Request request) =>
@@ -131,7 +139,9 @@ class TestApp {
       registerMetricsRoutes(router,
           metrics: metrics, metricsToken: metricsToken);
     }
-    registerAuthRoutes(router, db);
+    registerAuthRoutes(router, db,
+        verification:
+            mailer == null ? null : EmailVerification(db, mailer, now: now));
 
     final protected = Router(
       notFoundHandler: (Request request) =>

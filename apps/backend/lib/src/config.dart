@@ -90,6 +90,13 @@ class AppConfig {
   // Audit retention. 0 disables pruning (default).
   final int adminAuditRetentionDays;
 
+  // Email verification for new accounts: on when Resend is configured, or when
+  // codes are printed for local development.
+  final String? resendApiKey;
+  final String? emailFrom;
+  final bool emailLogCodes;
+  final RateLimitPolicy emailRateLimit;
+
   const AppConfig({
     required this.port,
     required this.corsOrigin,
@@ -129,6 +136,11 @@ class AppConfig {
     required this.adminPasskeyChallengeTtlSeconds,
     required this.adminPasskeyPasswordlessEnabled,
     required this.adminAuditRetentionDays,
+    this.resendApiKey,
+    this.emailFrom,
+    this.emailLogCodes = false,
+    this.emailRateLimit =
+        const RateLimitPolicy(maxRequests: 20, windowSeconds: 3600),
   });
 
   // Backward-compat getters used by existing code/tests if any.
@@ -455,6 +467,32 @@ class AppConfig {
       }
     }
 
+    final resendApiKey = readOptional('RESEND_API_KEY');
+    final emailFrom = readOptional('EMAIL_FROM');
+    final emailLogCodes = readBool('EMAIL_LOG_CODES', false);
+    if (resendApiKey != null && emailFrom == null) {
+      throw const FormatException(
+          'EMAIL_FROM is required when RESEND_API_KEY is set');
+    }
+    if (emailFrom != null &&
+        !RegExp(r'^([^<>\r\n]+ <[^<>@\s]+@[^<>@\s]+>|[^<>@\s]+@[^<>@\s]+)$')
+            .hasMatch(emailFrom)) {
+      throw const FormatException(
+          'EMAIL_FROM must look like "name@example.com" or "Name <name@example.com>"');
+    }
+    if (emailLogCodes && isProd) {
+      throw const FormatException(
+          'EMAIL_LOG_CODES must not be used in production');
+    }
+    if (isProd && resendApiKey == null) {
+      stderr.writeln(
+          'WARN: RESEND_API_KEY is not set; new accounts are not asked to verify their email.');
+    }
+    final emailRateLimit = RateLimitPolicy(
+      maxRequests: readInt('RATE_LIMIT_EMAIL_MAX', '20', min: 1),
+      windowSeconds: readInt('RATE_LIMIT_EMAIL_WINDOW_SECONDS', '3600', min: 1),
+    );
+
     return AppConfig(
       port: port,
       corsOrigin: corsOrigin,
@@ -500,6 +538,10 @@ class AppConfig {
       adminPasskeyChallengeTtlSeconds: adminPasskeyChallengeTtlSeconds,
       adminPasskeyPasswordlessEnabled: adminPasskeyPasswordlessEnabled,
       adminAuditRetentionDays: adminAuditRetentionDays,
+      resendApiKey: resendApiKey,
+      emailFrom: emailFrom,
+      emailLogCodes: emailLogCodes,
+      emailRateLimit: emailRateLimit,
     );
   }
 }

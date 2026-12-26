@@ -687,6 +687,61 @@ class AppLocalizationsEn extends AppLocalizations {
       'The server didn\'t accept this registration. Try again later.';
 
   @override
+  String get verifyEmailTitle => 'Check your email';
+
+  @override
+  String verifyEmailSubtitle(String email) {
+    return 'We sent a 6-digit code to $email. Enter it to finish creating your account.';
+  }
+
+  @override
+  String get verifyCodeLabel => 'Verification code';
+
+  @override
+  String get verifyCodeHelper => 'Can\'t find it? Check your spam folder.';
+
+  @override
+  String get verifyCodeIncomplete => 'Enter the 6-digit code.';
+
+  @override
+  String get verifyButton => 'Verify email';
+
+  @override
+  String get verifyResend => 'Send a new code';
+
+  @override
+  String verifyResendIn(int seconds) {
+    return 'Send a new code in ${seconds}s';
+  }
+
+  @override
+  String get verifyErrorTitle => 'Not verified yet';
+
+  @override
+  String get verifyErrorInvalid =>
+      'That code isn\'t right. Check it and try again.';
+
+  @override
+  String get verifyErrorExpired =>
+      'This code no longer works. Request a new one.';
+
+  @override
+  String get verifyErrorRestart =>
+      'This registration has expired. Go back and register again.';
+
+  @override
+  String get verifyErrorTooSoon =>
+      'A code was sent recently. Check your inbox, or try again later.';
+
+  @override
+  String get verifyErrorNotSent =>
+      'We couldn\'t send the email right now. Try again later.';
+
+  @override
+  String get verifyErrorOffline =>
+      'Can\'t reach the server. Check your connection and try again.';
+
+  @override
   String get registerErrorExists => 'This username is already taken.';
 
   @override

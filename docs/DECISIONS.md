@@ -42,7 +42,12 @@ Dokumen kerja untuk TODO 1-3. Keputusan security-critical di bawah sudah diputus
 ### Implementasi saat ini (progress)
 - `apps/backend` (Dart, shelf) + SQLite (`AppDb`, WAL).
 - Auth DB-persisted: register/login/logout/refresh + session records + revocation endpoints.
-- Pendaftaran wajib memakai email dengan format sah, divalidasi di aplikasi dan di backend (field API tetap `username`). Akun lama dengan username biasa tetap bisa login. Aplikasi mendaftar ke backend lebih dulu: bila ditolak, akun lokal tidak dibuat; bila backend tidak terjangkau, akun dibuat lokal dan didaftarkan saat login berikutnya. Kepemilikan email belum diverifikasi (butuh layanan pengirim email).
+- Pendaftaran wajib memakai email dengan format sah, divalidasi di aplikasi dan di backend (field API tetap `username`). Akun lama dengan username biasa tetap bisa login. Aplikasi mendaftar ke backend lebih dulu: bila ditolak, akun lokal tidak dibuat; bila backend tidak terjangkau, akun dibuat lokal dan didaftarkan saat login berikutnya.
+- Verifikasi email (aktif bila `RESEND_API_KEY` dan `EMAIL_FROM` terisi): akun baru di server dibuat hanya setelah kode 6 digit yang dikirim ke email dimasukkan. Pendaftaran yang menunggu disimpan di `pending_registrations` (hash saja, dihapus setelah 24 jam), bukan di `users`, jadi akun lama tidak terpengaruh.
+  - Kode terikat pada `verificationId` yang hanya diketahui perangkat pendaftar, sehingga orang lain yang mendaftarkan email yang sama tidak bisa memakai kode milik pemilik email.
+  - Batas: kode berlaku 15 menit, 5 kali salah, jeda kirim ulang 1 menit, 5 email per alamat per jam, 20 permintaan kirim per IP per jam.
+  - Akun yang dibuat saat offline tetap bisa dipakai di perangkat itu; kode diminta saat login online berikutnya, dan sinkronisasi baru jalan setelah terverifikasi.
+  - Aplikasi versi lama yang belum mengenal verifikasi ditolak (403 `verification_required`) tanpa mengirim email.
 - Password hashing: **Argon2id final** + legacy pbkdf2-sha256/sha256 verification & rehash-on-login.
 - Middleware auth Bearer token untuk endpoint protect; ownership per-user enforced.
 - Encryptbox CRUD ciphertext-only + delta sync pull/push + pagination + LWW conflict handling.

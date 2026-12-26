@@ -1165,6 +1165,96 @@ abstract class AppLocalizations {
   /// **'The server didn\'t accept this registration. Try again later.'**
   String get registerErrorRejected;
 
+  /// No description provided for @verifyEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email'**
+  String get verifyEmailTitle;
+
+  /// No description provided for @verifyEmailSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a 6-digit code to {email}. Enter it to finish creating your account.'**
+  String verifyEmailSubtitle(String email);
+
+  /// No description provided for @verifyCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code'**
+  String get verifyCodeLabel;
+
+  /// No description provided for @verifyCodeHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t find it? Check your spam folder.'**
+  String get verifyCodeHelper;
+
+  /// No description provided for @verifyCodeIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code.'**
+  String get verifyCodeIncomplete;
+
+  /// No description provided for @verifyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify email'**
+  String get verifyButton;
+
+  /// No description provided for @verifyResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a new code'**
+  String get verifyResend;
+
+  /// No description provided for @verifyResendIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a new code in {seconds}s'**
+  String verifyResendIn(int seconds);
+
+  /// No description provided for @verifyErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not verified yet'**
+  String get verifyErrorTitle;
+
+  /// No description provided for @verifyErrorInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That code isn\'t right. Check it and try again.'**
+  String get verifyErrorInvalid;
+
+  /// No description provided for @verifyErrorExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This code no longer works. Request a new one.'**
+  String get verifyErrorExpired;
+
+  /// No description provided for @verifyErrorRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'This registration has expired. Go back and register again.'**
+  String get verifyErrorRestart;
+
+  /// No description provided for @verifyErrorTooSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'A code was sent recently. Check your inbox, or try again later.'**
+  String get verifyErrorTooSoon;
+
+  /// No description provided for @verifyErrorNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t send the email right now. Try again later.'**
+  String get verifyErrorNotSent;
+
+  /// No description provided for @verifyErrorOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach the server. Check your connection and try again.'**
+  String get verifyErrorOffline;
+
   /// No description provided for @registerErrorExists.
   ///
   /// In en, this message translates to:
