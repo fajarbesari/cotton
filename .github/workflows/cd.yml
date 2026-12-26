@@ -2,7 +2,7 @@ name: CD
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, prod]
     tags:
       - 'v*'
   workflow_dispatch:
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 env:
@@ -31,7 +31,7 @@ jobs:
   build-and-push:
     name: Build & push images
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     outputs:
       image_tag: ${{ steps.meta_tag.outputs.tag }}
       backend_image: ${{ steps.names.outputs.backend }}
@@ -57,6 +57,57 @@ jobs:
           short_sha="$(echo "${{ github.sha }}" | cut -c1-7)"
           echo "tag=sha-${short_sha}" >> "$GITHUB_OUTPUT"
           echo "short_sha=${short_sha}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java (Android build)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build Android APK (release)
+        shell: bash
+        working-directory: apps/frontend
+        run: |
+          set -euo pipefail
+          flutter --version
+          flutter pub get
+          flutter build apk --release
+          mkdir -p ../../dist/apk
+          cp build/app/outputs/flutter-apk/app-release.apk ../../dist/apk/cotton.apk
+          cp build/app/outputs/flutter-apk/app-release.apk "../../dist/apk/cotton-${{ steps.meta_tag.outputs.tag }}.apk"
+          ls -lh ../../dist/apk/
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cotton-android-apk-${{ steps.meta_tag.outputs.short_sha }}
+          path: dist/apk/
+          retention-days: 30
+
+      - name: Attach APK to GitHub Release (tagged releases)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/apk/cotton.apk
+            dist/apk/cotton-${{ steps.meta_tag.outputs.tag }}.apk
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+
+      - name: Bundle APK into landing page static downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p apps/landing_page/public/downloads
+          cp dist/apk/cotton.apk apps/landing_page/public/downloads/cotton.apk
+          echo "Bundled APK for landing page download:"
+          ls -lh apps/landing_page/public/downloads/
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -177,6 +228,8 @@ jobs:
             echo "- Landing page image: \`${{ steps.names.outputs.landing_page }}\`"
             echo "- SHA tag: \`sha-${{ steps.meta_tag.outputs.short_sha }}\`"
             echo "- Ref: \`${{ github.ref }}\`"
+            echo "- Android APK artifact: \`cotton-android-apk-${{ steps.meta_tag.outputs.short_sha }}\`"
+            echo "- Landing page APK URL (when deployed): \`/downloads/cotton.apk\`"
             echo ""
             echo "### Rollback (manual)"
             echo "Set \`IMAGE_TAG=<previous sha-tag or release tag>\` in \`deploy/.env\` then:"
@@ -185,12 +238,49 @@ jobs:
             echo "Rollback applies to all services (backend, admin web, landing page) because they share IMAGE_TAG."
           } >> "$GITHUB_STEP_SUMMARY"
 
+  configure-tunnel-route:
+    name: Configure Cloudflare Tunnel route (prod)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/prod') || (github.event_name == 'workflow_dispatch' && inputs.deploy == true)
+    environment: production
+    concurrency:
+      group: cotton-production-tunnel-route
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure public hostname route (idempotent)
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_TUNNEL_ID: ${{ secrets.CF_TUNNEL_ID_PLUNG }}
+          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID_PLUNG }}
+          TUNNEL_PUBLIC_HOSTNAME: plung.squidward.fly
+          TUNNEL_SERVICE: http://landing_page:8080
+        shell: bash
+        run: bash deploy/cloudflare/configure-tunnel-route.sh
+
+      - name: Route summary
+        shell: bash
+        run: |
+          {
+            echo "## Cloudflare Tunnel route (prod)"
+            echo "- Hostname: \`plung.squidward.fly\`"
+            echo "- Service: \`http://landing_page:8080\`"
+            echo "- Mode: idempotent (create/update tunnel ingress + DNS CNAME)"
+            echo "- Secrets used (names only): \`CF_API_TOKEN\`, \`CF_ACCOUNT_ID\`, \`CF_TUNNEL_ID_PLUNG\`, \`CF_ZONE_ID_PLUNG\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
-    name: Deploy (manual SSH)
+    name: Deploy (SSH)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: build-and-push
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy == true
+    needs:
+      - build-and-push
+      - configure-tunnel-route
+    # Auto-deploy on prod branch pushes; manual deploy available via workflow_dispatch.
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/prod') || (github.event_name == 'workflow_dispatch' && inputs.deploy == true)
     environment: production
     concurrency:
       group: cotton-production-deploy
@@ -209,14 +299,30 @@ jobs:
             echo "tag=sha-${short_sha}" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Resolve deploy config
+        id: cfg
+        shell: bash
+        run: |
+          # Prod deployment (branch prod / main / master) uses CF_TUNNEL_TOKEN_ID_PLUNG.
+          # Secret value is injected from GitHub Environment secrets; NEVER print it.
+          # Routing is path-based on a single domain (no admin/api subdomains).
+          echo "tunnel_secret_name=CF_TUNNEL_TOKEN_ID_PLUNG" >> "$GITHUB_OUTPUT"
+          echo "public_host=plung.squidward.fly" >> "$GITHUB_OUTPUT"
+          echo "admin_url=https://plung.squidward.fly/admin/" >> "$GITHUB_OUTPUT"
+          echo "api_url=https://plung.squidward.fly/api/" >> "$GITHUB_OUTPUT"
+
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1
+        env:
+          # Cloudflare Tunnel token for plung.squidward.fly (secret name: CF_TUNNEL_TOKEN_ID_PLUNG)
+          TUNNEL_TOKEN: ${{ secrets.CF_TUNNEL_TOKEN_ID_PLUNG }}
         with:
           host: ${{ secrets.DEPLOY_SSH_HOST }}
           username: ${{ secrets.DEPLOY_SSH_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script_stop: true
           command_timeout: 10m
+          envs: TUNNEL_TOKEN
           script: |
             set -euo pipefail
             DEPLOY_DIR="${{ secrets.DEPLOY_DIR }}"
@@ -247,6 +353,16 @@ jobs:
               echo "GHCR_NAMESPACE=${GHCR_NAMESPACE}" >> deploy/.env
             fi
 
+            # Cloudflare Tunnel token (prod): sourced from GitHub secret CF_TUNNEL_TOKEN_ID_PLUNG.
+            # Only update when a non-empty token is provided to avoid clobbering host-managed config.
+            if [ -n "${TUNNEL_TOKEN:-}" ]; then
+              if grep -q '^TUNNEL_TOKEN=' deploy/.env; then
+                sed -i "s|^TUNNEL_TOKEN=.*|TUNNEL_TOKEN=${TUNNEL_TOKEN}|" deploy/.env
+              else
+                echo "TUNNEL_TOKEN=${TUNNEL_TOKEN}" >> deploy/.env
+              fi
+            fi
+
             docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env pull
             docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --remove-orphans
             docker image prune -f
@@ -254,6 +370,7 @@ jobs:
             # Basic post-deploy checks (backend/admin_web/landing_page have internal healthchecks).
             docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env ps
             docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T backend wget -qO- http://127.0.0.1:3000/health
+            docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T landing_page wget -qO- http://127.0.0.1:8080/healthz
 
       - name: Deploy summary
         shell: bash
@@ -261,6 +378,12 @@ jobs:
           {
             echo "## Production deploy"
             echo "- Tag: \`${{ steps.tag.outputs.tag }}\`"
+            echo "- Branch: \`${{ github.ref_name }}\`"
             echo "- Target: GitHub Environment \`production\`"
+            echo "- Public (Cloudflare route): \`https://${{ steps.cfg.outputs.public_host }}/\`"
+            echo "- Admin (path-based): \`${{ steps.cfg.outputs.admin_url }}\`"
+            echo "- API (path-based): \`${{ steps.cfg.outputs.api_url }}\` (also \`/v1/*\`)"
+            echo "- APK download: \`https://${{ steps.cfg.outputs.public_host }}/downloads/cotton.apk\`"
+            echo "- Tunnel token secret name: \`${{ steps.cfg.outputs.tunnel_secret_name }}\` (value not shown)"
             echo "- Rollback: re-run workflow with previous \`image_tag\` or set IMAGE_TAG on host and run compose up -d"
           } >> "$GITHUB_STEP_SUMMARY"

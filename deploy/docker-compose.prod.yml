@@ -3,6 +3,14 @@
 #
 # Images are published to GHCR by .github/workflows/cd.yml.
 # Pin IMAGE_TAG to a release tag or commit SHA for deterministic rollouts/rollbacks.
+#
+# Routing (single domain, path-based; configure in Cloudflare Tunnel):
+#   plung.squidward.fly/          -> landing_page:8080 (public landing + /downloads/cotton.apk)
+#   plung.squidward.fly/admin/*   -> landing_page -> admin_web:8080 (admin UI)
+#   plung.squidward.fly/admin/v1/*-> landing_page -> backend:3000  (admin API, same-origin)
+#   plung.squidward.fly/api/*     -> landing_page -> backend:3000  (public API)
+#   plung.squidward.fly/v1/*      -> landing_page -> backend:3000  (public API, optional)
+# Cloudflare Tunnel public hostname: plung.squidward.fly -> http://landing_page:8080
 
 name: cotton
 
@@ -54,6 +62,11 @@ services:
 
   landing_page:
     image: ghcr.io/${GHCR_NAMESPACE:?Set GHCR_NAMESPACE (e.g. your-github-user-or-org)}/cotton-landing-page:${IMAGE_TAG:-latest}
+    depends_on:
+      backend:
+        condition: service_healthy
+      admin_web:
+        condition: service_healthy
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -74,10 +87,6 @@ services:
       # Passed explicitly so the tunnel container does not receive backend secrets.
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in deploy/.env}
     depends_on:
-      admin_web:
-        condition: service_healthy
-      backend:
-        condition: service_healthy
       landing_page:
         condition: service_healthy
     restart: unless-stopped
