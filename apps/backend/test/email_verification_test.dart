@@ -229,12 +229,15 @@ void main() {
     });
     tearDown(() => server.close(force: true));
 
-    Future<void> send({Duration timeout = const Duration(seconds: 5)}) =>
+    Future<void> send(
+            {Duration timeout = const Duration(seconds: 5),
+            void Function(String? id)? onAccepted}) =>
         ResendMailer(
           apiKey: 're_secret',
           from: 'Cotton <noreply@example.com>',
           endpoint: Uri.parse('http://127.0.0.1:${server.port}/emails'),
           timeout: timeout,
+          onAccepted: onAccepted,
         ).sendVerificationCode(
             to: email, code: '012345', validFor: const Duration(minutes: 15));
 
@@ -258,6 +261,23 @@ void main() {
       }
     });
 
+    test('reports the id of an accepted email, and nothing unexpected',
+        () async {
+      final ids = <String?>[];
+      for (final body in [
+        '{"id":"49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"}',
+        '{"id":"to $email"}',
+        'not json',
+      ]) {
+        respond = (r) async {
+          r.response.write(body);
+          await r.response.close();
+        };
+        await send(onAccepted: ids.add);
+      }
+      expect(ids, ['49a3999c-0ce1-4ea6-ab68-afcd6dc2e794', null, null]);
+    });
+
     test('reports a refusal without the address or the key', () async {
       respond = (r) async {
         r.response.statusCode = 429;
@@ -268,7 +288,7 @@ void main() {
         await r.response.close();
       };
       await expectLater(
-          send(),
+          send(onAccepted: (_) => fail('refused, not accepted')),
           throwsA(isA<MailerException>().having(
               (e) => e.reason, 'reason', 'status 429 daily_quota_exceeded')));
     });

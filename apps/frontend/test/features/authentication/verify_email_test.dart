@@ -195,6 +195,7 @@ void main() {
 
     Future<void> enter(WidgetTester tester, String code) async {
       await tester.enterText(find.byType(TextFormField), code);
+      await tester.ensureVisible(find.text('Verify email'));
       await tester.tap(find.text('Verify email'));
       await tester.pumpAndSettle();
     }

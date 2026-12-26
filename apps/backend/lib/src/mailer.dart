@@ -43,14 +43,19 @@ class ResendMailer implements Mailer {
     required String from,
     Uri? endpoint,
     this.timeout = const Duration(seconds: 10),
+    void Function(String? id)? onAccepted,
   })  : _apiKey = apiKey,
         _from = from,
-        _endpoint = endpoint ?? Uri.parse('https://api.resend.com/emails');
+        _endpoint = endpoint ?? Uri.parse('https://api.resend.com/emails'),
+        _onAccepted = onAccepted;
 
   final String _apiKey;
   final String _from;
   final Uri _endpoint;
   final Duration timeout;
+
+  /// Gets Resend's id of each accepted email, to look up its delivery there.
+  final void Function(String? id)? _onAccepted;
 
   @override
   Future<void> sendVerificationCode({
@@ -86,8 +91,10 @@ class ResendMailer implements Mailer {
         final body = await utf8.decodeStream(response);
         if (response.statusCode < 200 || response.statusCode >= 300) {
           throw MailerException(
-              'status ${response.statusCode} ${_errorName(body)}'.trimRight());
+              'status ${response.statusCode} ${_errorName(body) ?? ''}'
+                  .trimRight());
         }
+        _onAccepted?.call(_field(body, 'id', RegExp(r'^[\w-]{1,64}$')));
       }()
           .timeout(timeout);
     } on MailerException {
@@ -100,14 +107,15 @@ class ResendMailer implements Mailer {
   }
 
   /// Only the error name: the message can quote the recipient's address.
-  static String _errorName(String body) {
+  static String? _errorName(String body) =>
+      _field(body, 'name', RegExp(r'^[a-z_]{1,64}$'));
+
+  static String? _field(String body, String key, RegExp allowed) {
     try {
-      final name = (jsonDecode(body) as Map)['name'];
-      return name is String && RegExp(r'^[a-z_]{1,64}$').hasMatch(name)
-          ? name
-          : '';
+      final value = (jsonDecode(body) as Map)[key];
+      return value is String && allowed.hasMatch(value) ? value : null;
     } catch (_) {
-      return '';
+      return null;
     }
   }
 }

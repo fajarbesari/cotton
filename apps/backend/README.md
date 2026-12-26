@@ -95,7 +95,7 @@ Environment variables (process env takes precedence, `.env` local fallback):
 - `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_SECONDS` (default bucket)
 - `RATE_LIMIT_AUTH_MAX` / `RATE_LIMIT_AUTH_WINDOW_SECONDS` (auth bucket)
 - `RATE_LIMIT_SYNC_MAX` / `RATE_LIMIT_SYNC_WINDOW_SECONDS` (sync/data bucket)
-- `RESEND_API_KEY` / `EMAIL_FROM` (set both to verify the email of new accounts through [Resend](https://resend.com); `EMAIL_FROM` looks like `Cotton <noreply@example.com>` and must use a domain verified there)
+- `RESEND_API_KEY` / `EMAIL_FROM` (set both to verify the email of new accounts through [Resend](https://resend.com); `EMAIL_FROM` looks like `Cotton <noreply@example.com>` and must use a domain verified there; each send logs `verification_email_accepted` with the `resend_id` to look up under Emails in Resend, or `verification_email_failed` with the reason)
 - `EMAIL_LOG_CODES` (default `false`; verifies emails but prints the codes instead of sending them; refused in production)
 - `RATE_LIMIT_EMAIL_MAX` / `RATE_LIMIT_EMAIL_WINDOW_SECONDS` (default `20` / `3600`; requests per client that send an email)
 - `DATABASE_URL` (reserved)

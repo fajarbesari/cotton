@@ -18,8 +18,14 @@ cotton_backend.db-wal
 deploy/.env
 deploy/.env.*
 !deploy/.env.example
+deploy/autodeploy.env
+deploy/.autodeploy.state
+deploy/.autodeploy.lock
 !apps/backend/.env.example
 
 # deploy/build artifacts
 dist/
 
+# admin console docs and test artifacts (keep local, never publish)
+docs/specs/admin-console*.md
+tests/admin_console*/

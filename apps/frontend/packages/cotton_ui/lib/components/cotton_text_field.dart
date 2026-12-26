@@ -38,6 +38,7 @@ class CottonTextField extends StatefulWidget {
     this.focusNode,
     this.autofocus = false,
     this.textCapitalization = TextCapitalization.none,
+    this.autofillHints,
   });
 
   /// Controls the text being edited.
@@ -112,6 +113,9 @@ class CottonTextField extends StatefulWidget {
   /// Text capitalization behavior.
   final TextCapitalization textCapitalization;
 
+  /// What browsers and password managers may fill in, see [AutofillHints].
+  final Iterable<String>? autofillHints;
+
   @override
   State<CottonTextField> createState() => _CottonTextFieldState();
 }
@@ -150,60 +154,70 @@ class _CottonTextFieldState extends State<CottonTextField> {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (hasLabel) ...[
-          Text(
-            widget.label!,
-            style: AppTypography.caption.copyWith(
-              color: p.textSecondary,
-              fontWeight: FontWeight.w600,
+          // Read as the name of the field itself, see below.
+          ExcludeSemantics(
+            child: Text(
+              widget.label!,
+              style: AppTypography.caption.copyWith(
+                color: p.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(height: 8),
         ],
-        TextFormField(
-          controller: widget.controller,
-          initialValue: widget.controller == null ? widget.initialValue : null,
-          focusNode: widget.focusNode,
-          autofocus: widget.autofocus,
-          enabled: widget.enabled,
-          readOnly: widget.readOnly,
-          obscureText: _obscured,
-          keyboardType: widget.keyboardType,
-          textInputAction: widget.textInputAction,
-          onChanged: widget.onChanged,
-          onFieldSubmitted: widget.onSubmitted,
-          validator: widget.validator,
-          maxLines: widget.obscureText ? 1 : widget.maxLines,
-          minLines: widget.minLines,
-          maxLength: widget.maxLength,
-          inputFormatters: widget.inputFormatters,
-          textCapitalization: widget.textCapitalization,
-          style: AppTypography.bodyMedium.copyWith(color: p.textPrimary),
-          cursorColor: AppColors.primary,
-          decoration: InputDecoration(
-            hintText: widget.hintText,
-            helperText: widget.helperText,
-            errorText: widget.errorText,
-            filled: true,
-            fillColor: p.surfaceDim,
-            hintStyle: AppTypography.bodyMedium.copyWith(
-              color: p.textSecondary.withValues(alpha: 0.7),
+        Semantics(
+          label: hasLabel ? widget.label : null,
+          child: TextFormField(
+            controller: widget.controller,
+            initialValue: widget.controller == null ? widget.initialValue : null,
+            focusNode: widget.focusNode,
+            autofocus: widget.autofocus,
+            enabled: widget.enabled,
+            readOnly: widget.readOnly,
+            obscureText: _obscured,
+            keyboardType: widget.keyboardType,
+            textInputAction: widget.textInputAction,
+            onChanged: widget.onChanged,
+            onFieldSubmitted: widget.onSubmitted,
+            validator: widget.validator,
+            maxLines: widget.obscureText ? 1 : widget.maxLines,
+            minLines: widget.minLines,
+            maxLength: widget.maxLength,
+            inputFormatters: widget.inputFormatters,
+            textCapitalization: widget.textCapitalization,
+            autofillHints: widget.autofillHints,
+            style: AppTypography.bodyMedium.copyWith(color: p.textPrimary),
+            cursorColor: AppColors.primary,
+            decoration: InputDecoration(
+              hintText: widget.hintText,
+              helperText: widget.helperText,
+              errorText: widget.errorText,
+              // Wrap on narrow screens instead of cutting the text off.
+              helperMaxLines: 3,
+              errorMaxLines: 3,
+              filled: true,
+              fillColor: p.surfaceDim,
+              hintStyle: AppTypography.bodyMedium.copyWith(
+                color: p.textSecondary.withValues(alpha: 0.7),
+              ),
+              helperStyle: AppTypography.caption.copyWith(color: p.textSecondary),
+              errorStyle: AppTypography.caption.copyWith(color: AppColors.error),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
+              prefixIcon: widget.prefixIcon == null
+                  ? null
+                  : Icon(widget.prefixIcon, color: p.textSecondary, size: 20),
+              suffixIcon: _buildSuffixIcon(p),
+              enabledBorder: _border(p.border),
+              focusedBorder: _border(AppColors.primary, width: 1.4),
+              errorBorder: _border(AppColors.error),
+              focusedErrorBorder: _border(AppColors.error, width: 1.4),
+              disabledBorder: _border(p.border.withValues(alpha: 0.5)),
+              border: _border(p.border),
             ),
-            helperStyle: AppTypography.caption.copyWith(color: p.textSecondary),
-            errorStyle: AppTypography.caption.copyWith(color: AppColors.error),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            prefixIcon: widget.prefixIcon == null
-                ? null
-                : Icon(widget.prefixIcon, color: p.textSecondary, size: 20),
-            suffixIcon: _buildSuffixIcon(p),
-            enabledBorder: _border(p.border),
-            focusedBorder: _border(AppColors.primary, width: 1.4),
-            errorBorder: _border(AppColors.error),
-            focusedErrorBorder: _border(AppColors.error, width: 1.4),
-            disabledBorder: _border(p.border.withValues(alpha: 0.5)),
-            border: _border(p.border),
           ),
         ),
       ],

@@ -622,32 +622,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginWelcomeBack => 'Welcome back';
 
   @override
-  String get loginSubtitle => 'Unlock your encrypted vault on this device.';
-
-  @override
-  String get loginUsernameHint => 'Enter your username';
+  String get loginSubtitle =>
+      'Sign in with your email to open your encrypted notes.';
 
   @override
   String get loginPasswordHint => 'Enter your password';
 
   @override
-  String get loginErrorInvalid => 'Username or password doesn\'t match.';
+  String get loginErrorInvalid =>
+      'Email or password is incorrect. Check both and try again.';
 
   @override
-  String get loginErrorGeneric => 'Couldn\'t sign in right now. Try again.';
+  String get loginErrorGeneric => 'Something went wrong. Try again.';
 
   @override
-  String get registerLocalTitle => 'Create a local account';
+  String get loginErrorTitle => 'Couldn\'t sign in';
+
+  @override
+  String get loginErrorServer =>
+      'The server couldn\'t sign you in right now. Try again in a few minutes.';
+
+  @override
+  String get loginErrorSession =>
+      'This device couldn\'t save your session. Allow this app to store data, then try again.';
+
+  @override
+  String get loginAccountReadyTitle => 'Your account is ready';
+
+  @override
+  String get loginAccountReadyMessage => 'Sign in to open your notes.';
+
+  @override
+  String get registerLocalTitle => 'Create your account';
 
   @override
   String get registerLocalSubtitle =>
-      'This account helps protect your vault on this device.';
+      'We\'ll email you a 6-digit code to confirm your address.';
 
   @override
-  String get registerUsernameHint => 'Choose a username';
-
-  @override
-  String get registerUsernameHelper => 'At least 3 characters.';
+  String get registerHaveAccount => 'Already have an account? Sign in';
 
   @override
   String get registerPasswordHint => 'Create a password';
@@ -673,12 +686,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter a valid email address, like name@example.com.';
 
   @override
-  String get loginIdentifierLabel => 'Email or username';
-
-  @override
-  String get loginIdentifierHint => 'Enter your email or username';
-
-  @override
   String get registerErrorEmailTaken =>
       'This email is already registered. Sign in instead.';
 
@@ -698,7 +705,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verifyCodeLabel => 'Verification code';
 
   @override
-  String get verifyCodeHelper => 'Can\'t find it? Check your spam folder.';
+  String get verifyCodeHelper =>
+      'Keep this page open. Can\'t find the email? Check your spam folder.';
 
   @override
   String get verifyCodeIncomplete => 'Enter the 6-digit code.';
@@ -713,6 +721,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String verifyResendIn(int seconds) {
     return 'Send a new code in ${seconds}s';
   }
+
+  @override
+  String get verifyChangeEmail => 'Wrong address? Change your email';
 
   @override
   String get verifyErrorTitle => 'Not verified yet';
@@ -742,10 +753,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Can\'t reach the server. Check your connection and try again.';
 
   @override
-  String get registerErrorExists => 'This username is already taken.';
-
-  @override
-  String get registerErrorGeneric => 'Couldn\'t create account. Try again.';
+  String get registerErrorGeneric => 'Account not created';
 
   @override
   String get createPinTitle => 'Create PIN';
@@ -801,6 +809,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trustLocalEncrypted => 'Encrypted and stored on this device.';
+
+  @override
+  String get trustEncryptedSync => 'Notes are encrypted before they sync.';
 
   @override
   String get vaultTitle => 'Vault';

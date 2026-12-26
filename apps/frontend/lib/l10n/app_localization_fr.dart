@@ -56,7 +56,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le mot de passe doit contenir au moins 8 caract?res.';
 
   @override
-  String get authenticationsuccessful => 'Connexion r?ussie.';
+  String get authenticationsuccessful => 'Connexion réussie.';
 
   @override
   String get authenticationExceptionMessage =>
@@ -73,7 +73,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Gardez des notes priv?es que vous seul pouvez d?verrouiller.';
 
   @override
-  String get registerbutton => 'Cr?er un compte';
+  String get registerbutton => 'Créer un compte';
 
   @override
   String get emptyUsernameValidation =>
@@ -85,11 +85,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get emptyPasswordValidation =>
-      'Le mot de passe ne peut pas ?tre vide.';
+      'Le mot de passe ne peut pas être vide.';
 
   @override
   String get charPasswordValidation =>
-      'Le mot de passe doit contenir au moins 8 caract?res.';
+      'Le mot de passe doit contenir au moins 8 caractères.';
 
   @override
   String get registerNow => 'Pas de compte ? Inscrivez-vous';
@@ -630,41 +630,52 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get loginSubtitle =>
-      'D?verrouillez votre coffre chiffr? sur cet appareil.';
-
-  @override
-  String get loginUsernameHint => 'Entrez votre nom d\'utilisateur';
+      'Connectez-vous avec votre e-mail pour ouvrir vos notes chiffrées.';
 
   @override
   String get loginPasswordHint => 'Entrez votre mot de passe';
 
   @override
   String get loginErrorInvalid =>
-      'Le nom d\'utilisateur ou le mot de passe ne correspond pas.';
+      'E-mail ou mot de passe incorrect. Vérifiez les deux et réessayez.';
 
   @override
-  String get loginErrorGeneric =>
-      'Impossible de se connecter pour le moment. R?essayez.';
+  String get loginErrorGeneric => 'Une erreur s\'est produite. Réessayez.';
 
   @override
-  String get registerLocalTitle => 'Cr?er un compte local';
+  String get loginErrorTitle => 'Connexion impossible';
+
+  @override
+  String get loginErrorServer =>
+      'Le serveur ne peut pas vous connecter pour le moment. Réessayez dans quelques minutes.';
+
+  @override
+  String get loginErrorSession =>
+      'Cet appareil n\'a pas pu enregistrer votre session. Autorisez le stockage de données, puis réessayez.';
+
+  @override
+  String get loginAccountReadyTitle => 'Votre compte est prêt';
+
+  @override
+  String get loginAccountReadyMessage =>
+      'Connectez-vous pour ouvrir vos notes.';
+
+  @override
+  String get registerLocalTitle => 'Créez votre compte';
 
   @override
   String get registerLocalSubtitle =>
-      'Ce compte aide ? prot?ger votre coffre sur cet appareil.';
+      'Nous vous enverrons un code à 6 chiffres par e-mail pour confirmer votre adresse.';
 
   @override
-  String get registerUsernameHint => 'Choisissez un nom d\'utilisateur';
+  String get registerHaveAccount => 'Déjà un compte ? Connectez-vous';
 
   @override
-  String get registerUsernameHelper => 'Au moins 3 caract?res.';
-
-  @override
-  String get registerPasswordHint => 'Cr?ez un mot de passe';
+  String get registerPasswordHint => 'Créez un mot de passe';
 
   @override
   String get registerPasswordHelper =>
-      'Au moins 8 caract?res. Utilisez quelque chose dont vous vous souviendrez.';
+      'Au moins 8 caractères. Utilisez quelque chose dont vous vous souviendrez.';
 
   @override
   String get emailLabel => 'E-mail';
@@ -684,13 +695,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Saisissez une adresse e-mail valide, par exemple nom@exemple.com.';
 
   @override
-  String get loginIdentifierLabel => 'E-mail ou nom d\'utilisateur';
-
-  @override
-  String get loginIdentifierHint =>
-      'Saisissez votre e-mail ou nom d\'utilisateur';
-
-  @override
   String get registerErrorEmailTaken =>
       'Cet e-mail est déjà enregistré. Connectez-vous.';
 
@@ -699,7 +703,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le serveur n\'a pas accepté cette inscription. Réessayez plus tard.';
 
   @override
-  String get verifyEmailTitle => 'Consultez vos e-mails';
+  String get verifyEmailTitle => 'Vérifiez votre messagerie';
 
   @override
   String verifyEmailSubtitle(String email) {
@@ -711,7 +715,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get verifyCodeHelper =>
-      'Introuvable ? Regardez dans vos courriers indésirables.';
+      'Gardez cette page ouverte. E-mail introuvable ? Regardez dans vos courriers indésirables.';
 
   @override
   String get verifyCodeIncomplete => 'Saisissez le code à 6 chiffres.';
@@ -726,6 +730,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String verifyResendIn(int seconds) {
     return 'Envoyer un nouveau code dans $seconds s';
   }
+
+  @override
+  String get verifyChangeEmail => 'Mauvaise adresse ? Modifiez votre e-mail';
 
   @override
   String get verifyErrorTitle => 'Pas encore vérifié';
@@ -755,11 +762,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.';
 
   @override
-  String get registerErrorExists => 'Ce nom d\'utilisateur est d?j? pris.';
-
-  @override
-  String get registerErrorGeneric =>
-      'Impossible de cr?er le compte. R?essayez.';
+  String get registerErrorGeneric => 'Compte non créé';
 
   @override
   String get createPinTitle => 'Cr?er un code PIN';
@@ -817,6 +820,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get trustLocalEncrypted => 'Chiffr? et stock? sur cet appareil.';
+
+  @override
+  String get trustEncryptedSync =>
+      'Vos notes sont chiffrées avant leur synchronisation.';
 
   @override
   String get vaultTitle => 'Coffre';
