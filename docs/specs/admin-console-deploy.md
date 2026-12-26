@@ -19,11 +19,12 @@ Recommended Cloudflare Tunnel public hostname (prod / `plung.squidward.fly`):
 
 Path-based routing map (handled by `landing_page` nginx):
 - `https://plung.squidward.fly/` -> landing page (static)
+- `https://plung.squidward.fly/app/` -> Cotton web app (Flutter web build, bundled into the landing page image by CD); the landing page "Log in" buttons open it
 - `https://plung.squidward.fly/downloads/cotton.apk` -> Android APK download (static file, when bundled by CD)
 - `https://plung.squidward.fly/admin/` -> admin web UI (`admin_web:8080`, prefix stripped)
 - `https://plung.squidward.fly/admin/v1/*` -> backend admin API (`backend:3000`, same-origin)
 - `https://plung.squidward.fly/api/*` -> backend public API (`backend:3000`)
-- `https://plung.squidward.fly/v1/*` -> backend public API (`backend:3000`, optional compatibility)
+- `https://plung.squidward.fly/v1/*` -> backend public API (`backend:3000`); required, the Cotton app syncs through `/v1/sync/*`
 
 This keeps a single domain (no admin/api subdomains), keeps admin API same-origin, and keeps landing page downloads/static behavior intact. The landing page container becomes the path router; admin_web/backend remain internal-only on the Docker network.
 
@@ -81,6 +82,7 @@ Route (single domain, path-based; handled by `landing_page` nginx inside the Doc
 - `plung.squidward.fly` -> `http://landing_page:8080` (single entrypoint)
   - `/` -> landing page
   - `/downloads/*` -> landing page static download
+  - `/app/*` -> Cotton web app (static, calls the API on the same origin)
   - `/admin/*` -> admin web UI (internal)
   - `/admin/v1/*` -> backend admin API (internal, same-origin)
   - `/api/*` and `/v1/*` -> backend public API (internal)

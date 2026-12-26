@@ -91,6 +91,30 @@ class AuthModel {
     throw AuthException('Invalid username or password', null, 'auth.invalid_credentials');
   }
 
+  /// Whether [username] already has an account on this device. Case is ignored,
+  /// as it is on the backend.
+  Future<bool> existsLocally(String username) async {
+    final wanted = username.trim().toLowerCase();
+    final users = await _userRepository.get();
+    return users.any((e) => e.login.username.toLowerCase() == wanted);
+  }
+
+  /// Creates this device's copy of an account and signs it in.
+  ///
+  /// Only call this after the backend has accepted the credentials.
+  Future<User> adoptVerified(Login login) async {
+    final username = login.username.trim();
+    final passwordHash = await Tokenize.create(login.password);
+    final user = await _userRepository.createUser(
+      User(
+        login: login.copyWith(username: username, password: passwordHash.encoded),
+        firstname: username,
+      ),
+    );
+    await _persistSession(user, user.login.password);
+    return user;
+  }
+
   Future<User> registration(Login login) async {
     final username = login.username.trim();
     final password = login.password;

@@ -174,6 +174,24 @@ void main() {
       await locator.reset();
     });
 
+    test('adoptVerified: creates the local account, session and offline login', () async {
+      final model = AuthModel();
+      expect(await model.existsLocally('Alice01'), isFalse);
+
+      final user = await model.adoptVerified(
+        const Login(username: ' Alice01 ', password: 'password'),
+      );
+
+      expect(user.login.username, 'Alice01');
+      expect(user.login.password, isNot(contains('password')));
+      expect(await model.existsLocally('alice01'), isTrue, reason: 'case is ignored');
+      expect((await model.get())?.id, user.id);
+      final again = await model.authentication(
+        const Login(username: 'Alice01', password: 'password'),
+      );
+      expect(again?.id, user.id);
+    });
+
     test('happy path: registration creates user only (no session persisted)', () async {
       final auth = AuthModel();
       final login = const Login(username: 'alice01', password: 'password123');
