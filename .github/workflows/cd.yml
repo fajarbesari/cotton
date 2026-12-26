@@ -252,7 +252,7 @@ jobs:
 
       - name: Configure public hostname route (idempotent)
         env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN_PLUNG }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_TUNNEL_ID: ${{ secrets.CF_TUNNEL_ID_PLUNG }}
           CF_ZONE_ID: ${{ secrets.CF_ZONE_ID_PLUNG }}
@@ -269,7 +269,7 @@ jobs:
             echo "- Hostname: \`plung.squidward.fly\`"
             echo "- Service: \`http://landing_page:8080\`"
             echo "- Mode: idempotent (create/update tunnel ingress + DNS CNAME)"
-            echo "- Secrets used (names only): \`CF_API_TOKEN\`, \`CF_ACCOUNT_ID\`, \`CF_TUNNEL_ID_PLUNG\`, \`CF_ZONE_ID_PLUNG\`"
+            echo "- Secrets used (names only): \`CF_API_TOKEN_PLUNG\`, \`CF_ACCOUNT_ID\`, \`CF_TUNNEL_ID_PLUNG\`, \`CF_ZONE_ID_PLUNG\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
@@ -538,7 +538,7 @@ jobs:
             fi
             log "ROLLBACK: restoring IMAGE_TAG=$PREVIOUS_TAG (reason: $reason)"
             set_env IMAGE_TAG "$PREVIOUS_TAG"
-            export IMAGE_TAG "$PREVIOUS_TAG"
+            export IMAGE_TAG="$PREVIOUS_TAG"
             if "${COMPOSE[@]}" pull backend admin_web landing_page && "${COMPOSE[@]}" up -d --remove-orphans && wait_healthy; then
               log "Rollback succeeded."
               return 0
