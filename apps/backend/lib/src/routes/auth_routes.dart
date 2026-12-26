@@ -133,6 +133,12 @@ void registerAuthRoutes(Router router, AppDb db) {
         !verifyPassword(password, record.salt, record.passwordHash)) {
       return jsonResponse({'error': 'Invalid credentials'}, statusCode: 401);
     }
+    if (record.isDisabled) {
+      return jsonResponse(
+        {'error': 'Account disabled', 'code': 'account_disabled'},
+        statusCode: 403,
+      );
+    }
 
     // Transparent migration: rehash legacy pbkdf2/sha256 hashes to Argon2id.
     if (needsPasswordRehash(record.passwordHash)) {
@@ -170,16 +176,41 @@ void registerAuthRoutes(Router router, AppDb db) {
       if (tokenRec.replacedBy != null && tokenRec.sessionId != null) {
         db.revokeSessionById(tokenRec.sessionId!, userId: tokenRec.userId);
       }
+      final revokedUser = db.findUserById(tokenRec.userId);
+      if (revokedUser != null && revokedUser.isDisabled) {
+        return jsonResponse(
+          {'error': 'Account disabled', 'code': 'account_disabled'},
+          statusCode: 403,
+        );
+      }
       return jsonResponse({'error': 'Invalid or expired refresh token'},
           statusCode: 401);
     }
     if (tokenRec.expiresAt.isBefore(DateTime.now().toUtc())) {
+      final expiredUser = db.findUserById(tokenRec.userId);
+      if (expiredUser != null && expiredUser.isDisabled) {
+        return jsonResponse(
+          {'error': 'Account disabled', 'code': 'account_disabled'},
+          statusCode: 403,
+        );
+      }
       return jsonResponse({'error': 'Invalid or expired refresh token'},
           statusCode: 401);
     }
     final user = db.findUserById(tokenRec.userId);
     if (user == null) {
       return jsonResponse({'error': 'Invalid session'}, statusCode: 401);
+    }
+    if (user.isDisabled) {
+      // Do not issue new tokens. Revoke the presented refresh token to limit reuse.
+      db.revokeRefreshToken(oldHash);
+      if (tokenRec.sessionId != null) {
+        db.revokeSessionById(tokenRec.sessionId!, userId: user.id);
+      }
+      return jsonResponse(
+        {'error': 'Account disabled', 'code': 'account_disabled'},
+        statusCode: 403,
+      );
     }
     final sessionId = tokenRec.sessionId ?? randomHex(16);
     final access = randomHex(32);

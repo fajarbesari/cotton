@@ -24,6 +24,9 @@ class RateLimiter {
     required RateBucketPolicy defaultPolicy,
     RateBucketPolicy? authPolicy,
     RateBucketPolicy? dataPolicy,
+    RateBucketPolicy? adminAuthPolicy,
+    RateBucketPolicy? adminMfaPolicy,
+    RateBucketPolicy? adminPolicy,
     this.trustProxy = false,
     RateLimitStore? store,
     this.keyPrefix = 'cotton:rl',
@@ -32,11 +35,17 @@ class RateLimiter {
   })  : defaultPolicy = defaultPolicy,
         authPolicy = authPolicy ?? defaultPolicy,
         dataPolicy = dataPolicy ?? defaultPolicy,
+        adminAuthPolicy = adminAuthPolicy ?? authPolicy ?? defaultPolicy,
+        adminMfaPolicy = adminMfaPolicy ?? adminAuthPolicy ?? authPolicy ?? defaultPolicy,
+        adminPolicy = adminPolicy ?? defaultPolicy,
         store = store ?? InMemoryRateLimitStore();
 
   final RateBucketPolicy defaultPolicy;
   final RateBucketPolicy authPolicy;
   final RateBucketPolicy dataPolicy;
+  final RateBucketPolicy adminAuthPolicy;
+  final RateBucketPolicy adminMfaPolicy;
+  final RateBucketPolicy adminPolicy;
   final bool trustProxy;
   final RateLimitStore store;
   final String keyPrefix;
@@ -99,6 +108,12 @@ class RateLimiter {
         return authPolicy;
       case 'data':
         return dataPolicy;
+      case 'admin_mfa':
+        return adminMfaPolicy;
+      case 'admin_auth':
+        return adminAuthPolicy;
+      case 'admin':
+        return adminPolicy;
       default:
         return defaultPolicy;
     }
@@ -123,6 +138,18 @@ class RateLimiter {
 
   String _bucketNameFor(Request request) {
     final path = request.url.path; // no leading slash
+    // Admin routes get stricter, separate buckets.
+    // MFA-sensitive endpoints (confirm/disable/recovery-codes/enroll) get a
+    // dedicated bucket so OTP-guessing attempts are isolated and limited.
+    if (path.startsWith('admin/v1/auth/mfa')) {
+      return 'admin_mfa';
+    }
+    if (path.startsWith('admin/v1/auth')) {
+      return 'admin_auth';
+    }
+    if (path.startsWith('admin/v1')) {
+      return 'admin';
+    }
     if (path.startsWith('api/auth') || path.startsWith('v1/auth')) {
       return 'auth';
     }

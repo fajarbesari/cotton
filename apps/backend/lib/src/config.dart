@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'dart:typed_data';
+
+import 'admin/secret_cipher.dart';
 
 /// Minimal .env loader (KEY=VALUE, # comments). Does not override existing
 /// Platform.environment values; process env always wins.
@@ -52,6 +55,27 @@ class AppConfig {
   final String rateLimitKeyPrefix;
   final bool rateLimitFailOpen;
   final int requestTimeoutSeconds;
+  // Admin console (disabled by default). Admin is a separate principal/surface.
+  final bool adminConsoleEnabled;
+  final String? adminBootstrapUsername;
+  final String? adminBootstrapPassword;
+  final int adminAccessTokenTtlSeconds;
+  final RateLimitPolicy adminAuthRateLimit;
+  final RateLimitPolicy adminMfaRateLimit;
+  final RateLimitPolicy adminRateLimit;
+  // Admin MFA hardening.
+  final String adminMfaIssuer;
+  final bool adminMfaRequired;
+  // Base64-encoded 32-byte key for encrypting admin TOTP secrets at rest.
+  // Source: ADMIN_MFA_ENCRYPTION_KEY (store in GitHub Secrets / deploy env).
+  // This is the CURRENT key used for new encryption.
+  final Uint8List? adminMfaEncryptionKey;
+  // Optional previous key(s) accepted for decryption during key rotation.
+  // Source: ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS (comma-separated base64 32-byte keys).
+  final List<Uint8List> adminMfaEncryptionPreviousKeys;
+  // Per-admin MFA attempt lockout (failed TOTP/recovery verification attempts).
+  final int adminMfaMaxAttempts;
+  final int adminMfaLockMinutes;
 
   const AppConfig({
     required this.port,
@@ -72,6 +96,19 @@ class AppConfig {
     required this.rateLimitKeyPrefix,
     required this.rateLimitFailOpen,
     required this.requestTimeoutSeconds,
+    required this.adminConsoleEnabled,
+    required this.adminBootstrapUsername,
+    required this.adminBootstrapPassword,
+    required this.adminAccessTokenTtlSeconds,
+    required this.adminAuthRateLimit,
+    required this.adminMfaRateLimit,
+    required this.adminRateLimit,
+    required this.adminMfaIssuer,
+    required this.adminMfaRequired,
+    required this.adminMfaEncryptionKey,
+    this.adminMfaEncryptionPreviousKeys = const [],
+    required this.adminMfaMaxAttempts,
+    required this.adminMfaLockMinutes,
   });
 
   // Backward-compat getters used by existing code/tests if any.
@@ -250,6 +287,99 @@ class AppConfig {
     final requestTimeoutSeconds =
         readInt('REQUEST_TIMEOUT_SECONDS', '30', min: 0, max: 300);
 
+    final adminConsoleEnabled = readBool('ADMIN_CONSOLE_ENABLED', false);
+    final adminBootstrapUsername = readOptional('ADMIN_BOOTSTRAP_USERNAME');
+    final adminBootstrapPassword = readOptional('ADMIN_BOOTSTRAP_PASSWORD');
+    if (adminConsoleEnabled) {
+      if ((adminBootstrapUsername == null) != (adminBootstrapPassword == null)) {
+        throw const FormatException(
+            'ADMIN_BOOTSTRAP_USERNAME and ADMIN_BOOTSTRAP_PASSWORD must be set together');
+      }
+      if (adminBootstrapUsername != null && adminBootstrapUsername.length < 3) {
+        throw const FormatException(
+            'ADMIN_BOOTSTRAP_USERNAME must be at least 3 chars');
+      }
+      if (adminBootstrapPassword != null &&
+          adminBootstrapPassword.length < 12) {
+        throw const FormatException(
+            'ADMIN_BOOTSTRAP_PASSWORD must be at least 12 chars');
+      }
+    }
+
+    final adminAccessTokenTtlSeconds =
+        readInt('ADMIN_ACCESS_TOKEN_TTL_SECONDS', '900', min: 60, max: 3600);
+    final adminAuthMax = readInt('ADMIN_RATE_LIMIT_AUTH_MAX', '10', min: 1);
+    final adminAuthWin =
+        readInt('ADMIN_RATE_LIMIT_AUTH_WINDOW_SECONDS', '60', min: 1);
+    final adminMfaMax = readInt('ADMIN_RATE_LIMIT_MFA_MAX', '10', min: 1);
+    final adminMfaWin =
+        readInt('ADMIN_RATE_LIMIT_MFA_WINDOW_SECONDS', '60', min: 1);
+    final adminMax = readInt('ADMIN_RATE_LIMIT_MAX', '60', min: 1);
+    final adminWin = readInt('ADMIN_RATE_LIMIT_WINDOW_SECONDS', '60', min: 1);
+    final adminMfaIssuer = read('ADMIN_MFA_ISSUER', 'Cotton Admin').trim();
+    if (adminMfaIssuer.isEmpty || adminMfaIssuer.length > 64) {
+      throw const FormatException('ADMIN_MFA_ISSUER must be 1..64 chars');
+    }
+    final adminMfaRequired = readBool('ADMIN_MFA_REQUIRED', false);
+    final adminMfaMaxAttempts =
+        readInt('ADMIN_MFA_MAX_ATTEMPTS', '5', min: 1, max: 100);
+    final adminMfaLockMinutes =
+        readInt('ADMIN_MFA_LOCK_MINUTES', '15', min: 1, max: 1440);
+
+    final adminMfaEncryptionKeyRaw = readOptional('ADMIN_MFA_ENCRYPTION_KEY');
+    Uint8List? adminMfaEncryptionKey;
+    if (adminMfaEncryptionKeyRaw != null) {
+      try {
+        adminMfaEncryptionKey = AdminSecretCipher.parseKey(adminMfaEncryptionKeyRaw);
+      } on FormatException catch (e) {
+        // Preserve stable, actionable message.
+        final msg = e.message;
+        if (msg.startsWith('ADMIN_MFA_ENCRYPTION_KEY')) {
+          throw FormatException(msg);
+        }
+        throw FormatException('ADMIN_MFA_ENCRYPTION_KEY is invalid: $msg');
+      }
+      if (adminMfaEncryptionKey == null) {
+        // Should not happen since readOptional returned non-null/non-empty,
+        // but treat as invalid.
+        throw const FormatException('ADMIN_MFA_ENCRYPTION_KEY is invalid');
+      }
+    }
+
+    final adminMfaEncryptionPreviousRaw =
+        readOptional('ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS');
+    final adminMfaEncryptionPreviousKeys = <Uint8List>[];
+    if (adminMfaEncryptionPreviousRaw != null) {
+      // Comma-separated list of base64 32-byte keys (or a single key).
+      final parts = adminMfaEncryptionPreviousRaw
+          .split(',')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+      if (parts.isEmpty) {
+        throw const FormatException(
+            'ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS must contain at least one key when set');
+      }
+      for (var i = 0; i < parts.length; i++) {
+        try {
+          final parsed = AdminSecretCipher.parseKey(parts[i]);
+          if (parsed == null) {
+            throw const FormatException('key is empty');
+          }
+          adminMfaEncryptionPreviousKeys.add(parsed);
+        } on FormatException catch (e) {
+          throw FormatException(
+              'ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS entry ${i + 1} is invalid: ${e.message}');
+        }
+      }
+    }
+
+    if (adminMfaEncryptionPreviousKeys.isNotEmpty &&
+        adminMfaEncryptionKey == null) {
+      throw const FormatException(
+          'ADMIN_MFA_ENCRYPTION_KEY is required when ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS is set');
+    }
+
     return AppConfig(
       port: port,
       corsOrigin: corsOrigin,
@@ -272,6 +402,22 @@ class AppConfig {
       rateLimitKeyPrefix: rateLimitKeyPrefix,
       rateLimitFailOpen: rateLimitFailOpen,
       requestTimeoutSeconds: requestTimeoutSeconds,
+      adminConsoleEnabled: adminConsoleEnabled,
+      adminBootstrapUsername: adminBootstrapUsername,
+      adminBootstrapPassword: adminBootstrapPassword,
+      adminAccessTokenTtlSeconds: adminAccessTokenTtlSeconds,
+      adminAuthRateLimit: RateLimitPolicy(
+          maxRequests: adminAuthMax, windowSeconds: adminAuthWin),
+      adminMfaRateLimit: RateLimitPolicy(
+          maxRequests: adminMfaMax, windowSeconds: adminMfaWin),
+      adminRateLimit:
+          RateLimitPolicy(maxRequests: adminMax, windowSeconds: adminWin),
+      adminMfaIssuer: adminMfaIssuer,
+      adminMfaRequired: adminMfaRequired,
+      adminMfaEncryptionKey: adminMfaEncryptionKey,
+      adminMfaEncryptionPreviousKeys: adminMfaEncryptionPreviousKeys,
+      adminMfaMaxAttempts: adminMfaMaxAttempts,
+      adminMfaLockMinutes: adminMfaLockMinutes,
     );
   }
 }

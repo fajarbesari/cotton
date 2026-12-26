@@ -1,0 +1,181 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cotton Admin Console</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">C</div>
+        <div>
+          <div class="brand-name">Cotton</div>
+          <div class="brand-sub">Admin Console</div>
+        </div>
+      </div>
+      <div class="trust-pill" title="This console never shows note content or keys.">No content access (E2E)</div>
+      <nav id="nav" class="nav hidden">
+        <button data-view="overview" class="nav-item active">Overview</button>
+        <button data-view="users" class="nav-item">Users</button>
+        <button data-view="audit" class="nav-item">Audit log</button>
+        <button data-view="admins" class="nav-item owner-only">Admin users</button>
+        <button data-view="settings" class="nav-item">My security</button>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="muted small">Metadata-only operations. No note plaintext, no keys.</div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <div id="page-title" class="page-title">Sign in</div>
+          <div id="page-sub" class="page-sub">Operator access to Cotton backend metadata.</div>
+        </div>
+        <div class="topbar-right">
+          <span id="env-pill" class="pill">API: not connected</span>
+          <div id="actor" class="actor muted"></div>
+          <button id="logout-btn" class="btn ghost hidden">Sign out</button>
+        </div>
+      </header>
+
+      <section id="banner" class="banner hidden"></section>
+
+      <section id="view-login" class="view">
+        <div class="card login-card">
+          <h2>Admin sign in</h2>
+          <p class="muted">Separate admin account. MFA required when enabled. This console cannot read encrypted notes.</p>
+          <label>API base URL
+            <input id="api-base" type="text" placeholder="http://127.0.0.1:8080" />
+          </label>
+          <label>Username
+            <input id="login-username" type="text" autocomplete="username" />
+          </label>
+          <label>Password
+            <input id="login-password" type="password" autocomplete="current-password" />
+          </label>
+          <label>OTP / recovery code (if MFA enabled)
+            <input id="login-otp" type="text" autocomplete="one-time-code" placeholder="123456 or recovery code" />
+          </label>
+          <div class="row">
+            <button id="login-btn" class="btn primary">Sign in</button>
+          </div>
+          <div id="login-error" class="error"></div>
+        </div>
+      </section>
+
+      <section id="view-overview" class="view hidden">
+        <div class="grid metrics">
+          <div class="card metric"><div class="metric-label">Status</div><div id="m-status" class="metric-value">-</div></div>
+          <div class="card metric"><div class="metric-label">Admin MFA</div><div id="m-mfa" class="metric-value">-</div></div>
+          <div class="card metric"><div class="metric-label">Role</div><div id="m-role" class="metric-value">-</div></div>
+          <div class="card metric"><div class="metric-label">Policy</div><div id="m-policy" class="metric-value">metadata-only</div></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Health</h3>
+            <button id="refresh-health" class="btn ghost">Refresh</button>
+          </div>
+          <pre id="health-json" class="json">Loading...</pre>
+        </div>
+      </section>
+
+      <section id="view-users" class="view hidden">
+        <div class="card">
+          <div class="card-head">
+            <h3>Users (metadata only)</h3>
+            <div class="row">
+              <input id="user-query" type="text" placeholder="Search username or id" />
+              <button id="user-search" class="btn">Search</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr>
+                <th>ID</th><th>Username</th><th>Status</th><th>Sessions</th><th>Boxes</th><th>Last seen</th><th>Last sync</th><th></th>
+              </tr></thead>
+              <tbody id="users-body"><tr><td colspan="8" class="muted">No data.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>User detail</h3><div id="user-detail-id" class="muted"></div></div>
+          <div class="notice">No note content, no ciphertext, no keys, no PIN, no tokens are shown.</div>
+          <pre id="user-detail" class="json">Select a user.</pre>
+          <div class="row actions">
+            <input id="reason" type="text" placeholder="Reason (required for actions)" />
+            <button id="disable-user" class="btn danger">Disable access</button>
+            <button id="enable-user" class="btn">Enable access</button>
+            <button id="revoke-user" class="btn warn">Revoke sessions</button>
+          </div>
+          <div id="user-action-msg" class="muted small"></div>
+        </div>
+      </section>
+
+      <section id="view-audit" class="view hidden">
+        <div class="card">
+          <div class="card-head">
+            <h3>Audit log</h3>
+            <button id="refresh-audit" class="btn ghost">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Outcome</th><th>Reason</th></tr></thead>
+              <tbody id="audit-body"><tr><td colspan="6" class="muted">No data.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-admins" class="view hidden">
+        <div class="card">
+          <div class="card-head">
+            <h3>Admin users (owner)</h3>
+            <button id="refresh-admins" class="btn ghost">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>ID</th><th>Username</th><th>Role</th><th>MFA</th><th>Last login</th><th></th></tr></thead>
+              <tbody id="admins-body"><tr><td colspan="6" class="muted">Owner only.</td></tr></tbody>
+            </table>
+          </div>
+          <div class="row actions">
+            <input id="reset-target" type="text" placeholder="Target admin id" />
+            <input id="reset-reason" type="text" placeholder="Reason (required)" />
+            <button id="reset-mfa" class="btn danger">Reset target MFA</button>
+          </div>
+          <div id="admins-msg" class="muted small"></div>
+        </div>
+      </section>
+
+      <section id="view-settings" class="view hidden">
+        <div class="card">
+          <div class="card-head"><h3>My security (MFA)</h3><span id="mfa-state" class="pill">-</span></div>
+          <p class="muted">Enroll TOTP, confirm to enable, or regenerate recovery codes. Secrets are shown once.</p>
+          <div class="row">
+            <button id="mfa-enroll" class="btn">Enroll MFA</button>
+            <input id="mfa-code" type="text" placeholder="6-digit code / recovery code" />
+            <button id="mfa-confirm" class="btn primary">Confirm enable</button>
+          </div>
+          <div class="row">
+            <input id="mfa-reason" type="text" placeholder="Reason (for disable/regenerate)" />
+            <button id="mfa-disable" class="btn danger">Disable MFA</button>
+            <button id="mfa-regen" class="btn warn">Regenerate recovery codes</button>
+            <button id="mfa-remaining" class="btn ghost">Check remaining codes</button>
+          </div>
+          <label class="inline"><input id="revoke-all" type="checkbox" /> Revoke all sessions (including this one)</label>
+          <div id="mfa-msg" class="muted small"></div>
+          <div id="secret-box" class="secret hidden">
+            <div class="secret-head"><strong>Shown once — save now</strong><span class="muted small">Not stored in UI after refresh.</span></div>
+            <pre id="secret-content" class="json"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="./app.js"></script>
+</body>
+</html>
+

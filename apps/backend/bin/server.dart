@@ -6,6 +6,8 @@ import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_router/shelf_router.dart';
 
 import 'package:cotton_backend/src/auth.dart';
+import 'package:cotton_backend/src/admin/admin_auth.dart';
+import 'package:cotton_backend/src/admin/secret_cipher.dart';
 import 'package:cotton_backend/src/config.dart';
 import 'package:cotton_backend/src/db.dart';
 import 'package:cotton_backend/src/http.dart';
@@ -15,6 +17,7 @@ import 'package:cotton_backend/src/middleware/rate_limit.dart';
 import 'package:cotton_backend/src/middleware/request_id.dart';
 import 'package:cotton_backend/src/middleware/request_log.dart';
 import 'package:cotton_backend/src/middleware/security_headers.dart';
+import 'package:cotton_backend/src/routes/admin_routes.dart';
 import 'package:cotton_backend/src/routes/auth_routes.dart';
 import 'package:cotton_backend/src/routes/encryptbox_routes.dart';
 import 'package:cotton_backend/src/routes/health_routes.dart';
@@ -26,7 +29,30 @@ Future<void> main(List<String> args) async {
   final config = AppConfig.fromEnv(dotEnv);
   final logger = const JsonLogger();
   final metrics = AppMetrics();
-  final db = AppDb.open(config.dbPath);
+  final adminSecretCipher = MaybeAdminSecretCipher(
+    config.adminMfaEncryptionKey == null
+        ? null
+        : AdminSecretCipher(
+            config.adminMfaEncryptionKey!,
+            fallbackKeys: config.adminMfaEncryptionPreviousKeys,
+          ),
+  );
+  final db = AppDb.open(config.dbPath, adminSecretCipher);
+
+  // Admin bootstrap (first owner only). Never log passwords/secrets.
+  if (config.adminConsoleEnabled) {
+    final bootstrapUser = config.adminBootstrapUsername?.trim().toLowerCase();
+    final bootstrapPass = config.adminBootstrapPassword;
+    if (bootstrapUser != null && bootstrapPass != null && db.countAdminUsers() == 0) {
+      db.createAdminUser(
+        id: randomHex(16),
+        username: bootstrapUser,
+        passwordHash: hashAdminPassword(bootstrapPass),
+        role: 'owner',
+      );
+      stdout.writeln('admin bootstrap owner created');
+    }
+  }
 
   final router = Router(
     notFoundHandler: (Request request) =>
@@ -59,6 +85,16 @@ Future<void> main(List<String> args) async {
   // v1 sync alias (also protected).
   router.mount('/v1/',
       Pipeline().addMiddleware(requireAuth(db)).addHandler(protected.call));
+
+  // Admin console (separate auth/RBAC). Mounted only when explicitly enabled.
+  if (config.adminConsoleEnabled) {
+    final adminRouter = Router(
+      notFoundHandler: (Request request) =>
+          jsonResponse({'error': 'Not found'}, statusCode: 404),
+    );
+    registerAdminRoutes(adminRouter, db, config);
+    router.mount('/admin/v1', adminRouter.call);
+  }
 
   Future<Response> handler(Request request) async {
     try {
@@ -124,6 +160,18 @@ Future<void> main(List<String> args) async {
     dataPolicy: RateBucketPolicy(
       maxRequests: config.syncRateLimit.maxRequests,
       window: config.syncRateLimit.window,
+    ),
+    adminAuthPolicy: RateBucketPolicy(
+      maxRequests: config.adminAuthRateLimit.maxRequests,
+      window: config.adminAuthRateLimit.window,
+    ),
+    adminMfaPolicy: RateBucketPolicy(
+      maxRequests: config.adminMfaRateLimit.maxRequests,
+      window: config.adminMfaRateLimit.window,
+    ),
+    adminPolicy: RateBucketPolicy(
+      maxRequests: config.adminRateLimit.maxRequests,
+      window: config.adminRateLimit.window,
     ),
     trustProxy: config.trustProxy,
     store: rateLimitStore,

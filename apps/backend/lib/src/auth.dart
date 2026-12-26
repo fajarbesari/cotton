@@ -166,6 +166,13 @@ Middleware requireAuth(AppDb db) {
           statusCode: 401,
         );
       }
+      if (user.isDisabled) {
+        // Defense in depth: disable should have revoked sessions, but enforce anyway.
+        return jsonResponse(
+          {'error': 'Account disabled', 'code': 'account_disabled'},
+          statusCode: 403,
+        );
+      }
       final authed = request.change(context: {
         ...request.context,
         userIdContextKey: user.id,

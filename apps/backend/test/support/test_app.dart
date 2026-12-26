@@ -1,11 +1,15 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:cotton_backend/src/admin/secret_cipher.dart';
 import 'package:cotton_backend/src/auth.dart';
+import 'package:cotton_backend/src/config.dart';
 import 'package:cotton_backend/src/db.dart';
 import 'package:cotton_backend/src/http.dart';
 import 'package:cotton_backend/src/metrics.dart';
 import 'package:cotton_backend/src/middleware/rate_limit.dart';
 import 'package:cotton_backend/src/middleware/request_log.dart';
+import 'package:cotton_backend/src/routes/admin_routes.dart';
 import 'package:cotton_backend/src/routes/auth_routes.dart';
 import 'package:cotton_backend/src/routes/encryptbox_routes.dart';
 import 'package:cotton_backend/src/routes/health_routes.dart';
@@ -26,14 +30,57 @@ class TestApp {
     RateLimiter? rateLimiter,
     AppMetrics? metrics,
     String? metricsToken,
+    bool adminConsoleEnabled = false,
+    bool adminMfaRequired = false,
+    String adminMfaIssuer = 'Cotton Admin',
+    String? adminMfaEncryptionKey,
+    List<String> adminMfaEncryptionPreviousKeys = const [],
+    int adminMfaMaxAttempts = 5,
+    int adminMfaLockMinutes = 15,
+    AppConfig? config,
   }) {
-    final db = AppDb.open(':memory:');
+    Uint8List? keyBytes;
+    if (adminMfaEncryptionKey != null) {
+      final raw = adminMfaEncryptionKey.trim();
+      try {
+        keyBytes = Uint8List.fromList(base64.decode(raw));
+      } catch (_) {
+        keyBytes = Uint8List.fromList(base64Url.decode(base64Url.normalize(raw)));
+      }
+    } else {
+      keyBytes = config?.adminMfaEncryptionKey;
+    }
+    final fallbackKeys = <Uint8List>[
+      ...adminMfaEncryptionPreviousKeys.map((raw) {
+        try {
+          return Uint8List.fromList(base64.decode(raw.trim()));
+        } catch (_) {
+          return Uint8List.fromList(base64Url.decode(base64Url.normalize(raw.trim())));
+        }
+      }),
+      if (adminMfaEncryptionKey == null)
+        ...(config?.adminMfaEncryptionPreviousKeys ?? const <Uint8List>[]),
+    ];
+    final cipher = MaybeAdminSecretCipher(
+      keyBytes == null
+          ? null
+          : AdminSecretCipher(keyBytes, fallbackKeys: fallbackKeys),
+    );
+    final db = AppDb.open(':memory:', cipher);
     final handler = _buildHandler(
       db,
       maxBodyBytes: maxBodyBytes,
       rateLimiter: rateLimiter,
       metrics: metrics,
       metricsToken: metricsToken,
+      adminConsoleEnabled: adminConsoleEnabled,
+      adminMfaRequired: adminMfaRequired,
+      adminMfaIssuer: adminMfaIssuer,
+      adminMfaEncryptionKey: adminMfaEncryptionKey,
+      adminMfaEncryptionPreviousKeys: adminMfaEncryptionPreviousKeys,
+      adminMfaMaxAttempts: adminMfaMaxAttempts,
+      adminMfaLockMinutes: adminMfaLockMinutes,
+      config: config,
     );
     return TestApp(db, handler, metrics);
   }
@@ -44,6 +91,14 @@ class TestApp {
     RateLimiter? rateLimiter,
     AppMetrics? metrics,
     String? metricsToken,
+    bool adminConsoleEnabled = false,
+    bool adminMfaRequired = false,
+    String adminMfaIssuer = 'Cotton Admin',
+    String? adminMfaEncryptionKey,
+    List<String> adminMfaEncryptionPreviousKeys = const [],
+    int adminMfaMaxAttempts = 5,
+    int adminMfaLockMinutes = 15,
+    AppConfig? config,
   }) {
     final router = Router(
       notFoundHandler: (Request request) =>
@@ -70,6 +125,31 @@ class TestApp {
         Pipeline().addMiddleware(requireAuth(db)).addHandler(protected.call));
     router.mount('/v1/',
         Pipeline().addMiddleware(requireAuth(db)).addHandler(protected.call));
+
+    if (adminConsoleEnabled) {
+      final cfg = config ??
+          AppConfig.fromEnv({
+            'ADMIN_CONSOLE_ENABLED': 'true',
+            'ADMIN_BOOTSTRAP_USERNAME': 'owner',
+            'ADMIN_BOOTSTRAP_PASSWORD': 'owner-password-123',
+            'ADMIN_ACCESS_TOKEN_TTL_SECONDS': '900',
+            'ADMIN_MFA_REQUIRED': adminMfaRequired ? 'true' : 'false',
+            'ADMIN_MFA_ISSUER': adminMfaIssuer,
+            'ADMIN_MFA_MAX_ATTEMPTS': '$adminMfaMaxAttempts',
+            'ADMIN_MFA_LOCK_MINUTES': '$adminMfaLockMinutes',
+            if (adminMfaEncryptionKey != null)
+              'ADMIN_MFA_ENCRYPTION_KEY': adminMfaEncryptionKey,
+            if (adminMfaEncryptionPreviousKeys.isNotEmpty)
+              'ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS':
+                  adminMfaEncryptionPreviousKeys.join(','),
+          });
+      final adminRouter = Router(
+        notFoundHandler: (Request request) =>
+            jsonResponse({'error': 'Not found'}, statusCode: 404),
+      );
+      registerAdminRoutes(adminRouter, db, cfg);
+      router.mount('/admin/v1', adminRouter.call);
+    }
 
     Future<Response> rootHandler(Request request) async {
       try {

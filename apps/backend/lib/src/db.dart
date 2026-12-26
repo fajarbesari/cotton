@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'admin/secret_cipher.dart';
 import 'models/encryptbox.dart';
 
 class AuthUserRecord {
@@ -10,11 +11,17 @@ class AuthUserRecord {
     required this.username,
     required this.salt,
     required this.passwordHash,
+    this.disabledAt,
+    this.disabledReason,
   });
   final String id;
   final String username;
   final String salt;
   final String passwordHash;
+  final DateTime? disabledAt;
+  final String? disabledReason;
+
+  bool get isDisabled => disabledAt != null;
 }
 
 class SessionRecord {
@@ -111,12 +118,108 @@ class UserKeyBundleRecord {
       };
 }
 
+class AdminUserRecord {
+  AdminUserRecord({
+    required this.id,
+    required this.username,
+    required this.passwordHash,
+    required this.role,
+    required this.createdAt,
+    this.disabledAt,
+    this.lastLoginAt,
+    this.mfaSecret,
+    this.mfaEnabledAt,
+    this.mfaPendingSecret,
+    this.mfaLastUsedStep,
+    this.mfaFailedAttempts = 0,
+    this.mfaLockedUntil,
+  });
+  final String id;
+  final String username;
+  final String passwordHash;
+  final String role;
+  final DateTime createdAt;
+  final DateTime? disabledAt;
+  final DateTime? lastLoginAt;
+  // MFA secrets (TOTP base32). NEVER expose in API responses/logs.
+  final String? mfaSecret;
+  final DateTime? mfaEnabledAt;
+  final String? mfaPendingSecret;
+  // Replay guard: last accepted TOTP counter step.
+  final int? mfaLastUsedStep;
+  // Per-admin MFA verification lockout (attempt count never exposed in APIs).
+  final int mfaFailedAttempts;
+  final DateTime? mfaLockedUntil;
+
+  bool get isDisabled => disabledAt != null;
+  bool get mfaEnabled => mfaSecret != null && mfaEnabledAt != null;
+  bool get mfaLocked =>
+      mfaLockedUntil != null && mfaLockedUntil!.isAfter(DateTime.now().toUtc());
+}
+
+class AdminSessionRecord {
+  AdminSessionRecord({
+    required this.tokenHash,
+    required this.id,
+    required this.adminUserId,
+    required this.createdAt,
+    required this.expiresAt,
+    this.lastSeenAt,
+    this.revokedAt,
+  });
+  final String tokenHash;
+  final String id;
+  final String adminUserId;
+  final DateTime createdAt;
+  final DateTime expiresAt;
+  final DateTime? lastSeenAt;
+  final DateTime? revokedAt;
+
+  bool get isRevoked => revokedAt != null;
+  bool get isExpired => expiresAt.isBefore(DateTime.now().toUtc());
+  bool get isActive => !isRevoked && !isExpired;
+}
+
+class AdminAuditRecord {
+  AdminAuditRecord({
+    required this.id,
+    required this.createdAt,
+    required this.action,
+    required this.outcome,
+    this.actorAdminId,
+    this.actorRole,
+    this.targetType,
+    this.targetId,
+    this.reason,
+    this.requestId,
+    this.ip,
+    this.metadataJson,
+  });
+  final String id;
+  final DateTime createdAt;
+  final String? actorAdminId;
+  final String? actorRole;
+  final String action;
+  final String? targetType;
+  final String? targetId;
+  final String? reason;
+  final String? requestId;
+  final String? ip;
+  final String outcome;
+  final String? metadataJson;
+}
+
 /// SQLite persistence. Ciphertext-only for encryptboxes (no plaintext/PIN/key).
 class AppDb {
-  AppDb(this.db);
+  AppDb(this.db, {MaybeAdminSecretCipher? adminSecretCipher})
+      : adminSecretCipher = adminSecretCipher ?? MaybeAdminSecretCipher(null);
   final Database db;
+  final MaybeAdminSecretCipher adminSecretCipher;
 
-  static AppDb open([String path = 'cotton_backend.db']) {
+  static AppDb open([
+    String path = 'cotton_backend.db',
+    MaybeAdminSecretCipher? adminSecretCipher,
+  ]) {
     final db = sqlite3.open(path);
     db.execute('PRAGMA foreign_keys = ON;');
     db.execute('PRAGMA journal_mode = WAL;');
@@ -259,7 +362,105 @@ class AppDb {
         db.execute(stmt);
       } catch (_) {}
     }
-    return AppDb(db);
+
+    // End-user account status (admin-managed). Disabled users must not be able
+    // to login/refresh/sync. Existing rows default to active (NULL disabled_at).
+    for (final stmt in [
+      'ALTER TABLE users ADD COLUMN disabled_at TEXT',
+      'ALTER TABLE users ADD COLUMN disabled_reason TEXT',
+    ]) {
+      try {
+        db.execute(stmt);
+      } catch (_) {}
+    }
+
+    // Admin console schema (separate principals/sessions from end users).
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS admin_users (
+        id TEXT PRIMARY KEY,
+        username TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        disabled_at TEXT,
+        last_login_at TEXT,
+        mfa_secret TEXT,
+        mfa_enabled_at TEXT,
+        mfa_pending_secret TEXT,
+        mfa_last_used_step INTEGER
+      );
+    ''');
+    for (final stmt in [
+      'ALTER TABLE admin_users ADD COLUMN disabled_at TEXT',
+      'ALTER TABLE admin_users ADD COLUMN last_login_at TEXT',
+      'ALTER TABLE admin_users ADD COLUMN mfa_secret TEXT',
+      'ALTER TABLE admin_users ADD COLUMN mfa_enabled_at TEXT',
+      'ALTER TABLE admin_users ADD COLUMN mfa_pending_secret TEXT',
+      'ALTER TABLE admin_users ADD COLUMN mfa_last_used_step INTEGER',
+      "ALTER TABLE admin_users ADD COLUMN mfa_failed_attempts INTEGER NOT NULL DEFAULT 0",
+      'ALTER TABLE admin_users ADD COLUMN mfa_locked_until TEXT',
+    ]) {
+      try {
+        db.execute(stmt);
+      } catch (_) {}
+    }
+    db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_admin_users_username ON admin_users(username);');
+
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS admin_sessions (
+        token_hash TEXT PRIMARY KEY,
+        id TEXT NOT NULL,
+        admin_user_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        last_seen_at TEXT,
+        revoked_at TEXT,
+        FOREIGN KEY(admin_user_id) REFERENCES admin_users(id) ON DELETE CASCADE
+      );
+    ''');
+    db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_admin_sessions_admin_user_id ON admin_sessions(admin_user_id);');
+    db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_admin_sessions_id ON admin_sessions(id);');
+
+    // Append-only by convention (no update/delete helpers). Stores metadata only.
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS admin_audit_log (
+        id TEXT PRIMARY KEY,
+        actor_admin_id TEXT,
+        actor_role TEXT,
+        action TEXT NOT NULL,
+        target_type TEXT,
+        target_id TEXT,
+        reason TEXT,
+        request_id TEXT,
+        ip TEXT,
+        outcome TEXT NOT NULL,
+        metadata_json TEXT,
+        created_at TEXT NOT NULL
+      );
+    ''');
+    db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_admin_audit_created_at ON admin_audit_log(created_at DESC);');
+    db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_admin_audit_actor ON admin_audit_log(actor_admin_id, created_at DESC);');
+
+    // Recovery codes for admin MFA (store hashes only; codes shown once).
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS admin_mfa_recovery_codes (
+        id TEXT PRIMARY KEY,
+        admin_user_id TEXT NOT NULL,
+        code_hash TEXT NOT NULL,
+        used_at TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(admin_user_id) REFERENCES admin_users(id) ON DELETE CASCADE
+      );
+    ''');
+    db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_admin_mfa_recovery_admin ON admin_mfa_recovery_codes(admin_user_id);');
+
+    return AppDb(db, adminSecretCipher: adminSecretCipher);
   }
 
   /// Stamps rows written before `received_at` existed.
@@ -300,6 +501,9 @@ class AppDb {
     return last != null && last >= now ? last + 1 : now;
   }
 
+  DateTime? _dt(Object? v) =>
+      v is String && v.isNotEmpty ? DateTime.tryParse(v)?.toUtc() : null;
+
   // --- auth ---
   AuthUserRecord? findUserByUsername(String username) {
     final rows =
@@ -311,6 +515,8 @@ class AppDb {
       username: row['username'] as String,
       salt: row['salt'] as String,
       passwordHash: row['password_hash'] as String,
+      disabledAt: _dt(row['disabled_at']),
+      disabledReason: row['disabled_reason'] as String?,
     );
   }
 
@@ -323,6 +529,8 @@ class AppDb {
       username: row['username'] as String,
       salt: row['salt'] as String,
       passwordHash: row['password_hash'] as String,
+      disabledAt: _dt(row['disabled_at']),
+      disabledReason: row['disabled_reason'] as String?,
     );
   }
 
@@ -547,6 +755,630 @@ class AppDb {
         [DateTime.now().toUtc().toIso8601String(), userId]);
   }
 
+  // --- end-user admin state / support actions ---
+  void disableUser(String userId, {String? reason}) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    db.execute(
+      'UPDATE users SET disabled_at = ?, disabled_reason = ? WHERE id = ?',
+      [now, reason, userId],
+    );
+    // Safety: revoke active sessions/refresh tokens so existing access stops.
+    revokeAllSessionsForUser(userId);
+  }
+
+  void enableUser(String userId) {
+    db.execute(
+      'UPDATE users SET disabled_at = NULL, disabled_reason = NULL WHERE id = ?',
+      [userId],
+    );
+  }
+
+  List<Map<String, dynamic>> listUsersForAdmin({
+    String? query,
+    int limit = 50,
+    int offset = 0,
+  }) {
+    final q = query?.trim().toLowerCase();
+    final hasQuery = q != null && q.isNotEmpty;
+    final where = hasQuery ? 'WHERE u.id = ? OR lower(u.username) LIKE ?' : '';
+    final args = <Object?>[
+      if (hasQuery) q,
+      if (hasQuery) '$q%',
+      limit,
+      offset,
+    ];
+    final rows = db.select('''
+      SELECT
+        u.id,
+        u.username,
+        u.created_at,
+        u.disabled_at,
+        u.disabled_reason,
+        (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.revoked_at IS NULL AND s.expires_at > ?) AS active_session_count,
+        (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id) AS session_count,
+        (SELECT COUNT(*) FROM encryptboxes e WHERE e.user_id = u.id) AS encryptbox_count,
+        (SELECT COUNT(*) FROM encryptboxes e WHERE e.user_id = u.id AND e.deleted_at IS NOT NULL) AS deleted_encryptbox_count,
+        (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id) AS last_seen_at,
+        (SELECT MAX(e.received_at) FROM encryptboxes e WHERE e.user_id = u.id) AS last_sync_received_at,
+        (SELECT version FROM user_key_bundles kb WHERE kb.user_id = u.id LIMIT 1) AS key_bundle_version,
+        (SELECT updated_at FROM user_key_bundles kb WHERE kb.user_id = u.id LIMIT 1) AS key_bundle_updated_at
+      FROM users u
+      $where
+      ORDER BY u.created_at DESC
+      LIMIT ? OFFSET ?
+    ''', [DateTime.now().toUtc().toIso8601String(), ...args]);
+
+    return rows.map((row) {
+      final lastSyncMicros = row['last_sync_received_at'];
+      String? lastSyncAt;
+      if (lastSyncMicros is int) {
+        lastSyncAt = DateTime.fromMicrosecondsSinceEpoch(lastSyncMicros,
+                isUtc: true)
+            .toIso8601String();
+      }
+      return <String, dynamic>{
+        'id': row['id'],
+        'username': row['username'],
+        'createdAt': row['created_at'],
+        'disabledAt': row['disabled_at'],
+        'disabledReason': row['disabled_reason'],
+        'activeSessionCount': row['active_session_count'] ?? 0,
+        'sessionCount': row['session_count'] ?? 0,
+        'encryptboxCount': row['encryptbox_count'] ?? 0,
+        'deletedEncryptboxCount': row['deleted_encryptbox_count'] ?? 0,
+        'lastSeenAt': row['last_seen_at'],
+        'lastSyncReceivedAt': lastSyncAt,
+        'hasKeyBundle': row['key_bundle_version'] != null,
+        'keyBundleVersion': row['key_bundle_version'],
+        'keyBundleUpdatedAt': row['key_bundle_updated_at'],
+      };
+    }).toList();
+  }
+
+  Map<String, dynamic>? getUserForAdmin(String userId) {
+    final rows = listUsersForAdmin(query: userId, limit: 50, offset: 0);
+    for (final row in rows) {
+      if (row['id'] == userId) return row;
+    }
+    // Fallback direct lookup (in case query behavior not matching exact id)
+    final direct = db.select('SELECT * FROM users WHERE id = ? LIMIT 1', [userId]);
+    if (direct.isEmpty) return null;
+    final row = direct.first;
+    final lastSync = db.select(
+        'SELECT MAX(received_at) AS v FROM encryptboxes WHERE user_id = ?',
+        [userId]).first['v'];
+    String? lastSyncAt;
+    if (lastSync is int) {
+      lastSyncAt =
+          DateTime.fromMicrosecondsSinceEpoch(lastSync, isUtc: true)
+              .toIso8601String();
+    }
+    final kb = getKeyBundle(userId);
+    final activeSessions = db.select(
+        'SELECT COUNT(*) AS c FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?',
+        [userId, DateTime.now().toUtc().toIso8601String()]).first['c'] as int? ?? 0;
+    final sessionCount = db.select(
+        'SELECT COUNT(*) AS c FROM sessions WHERE user_id = ?',
+        [userId]).first['c'] as int? ?? 0;
+    final encCount = db.select(
+        'SELECT COUNT(*) AS c FROM encryptboxes WHERE user_id = ?',
+        [userId]).first['c'] as int? ?? 0;
+    final delCount = db.select(
+        'SELECT COUNT(*) AS c FROM encryptboxes WHERE user_id = ? AND deleted_at IS NOT NULL',
+        [userId]).first['c'] as int? ?? 0;
+    final lastSeen = db.select(
+        'SELECT MAX(last_seen_at) AS v FROM sessions WHERE user_id = ?',
+        [userId]).first['v'];
+    return <String, dynamic>{
+      'id': row['id'],
+      'username': row['username'],
+      'createdAt': row['created_at'],
+      'disabledAt': row['disabled_at'],
+      'disabledReason': row['disabled_reason'],
+      'activeSessionCount': activeSessions,
+      'sessionCount': sessionCount,
+      'encryptboxCount': encCount,
+      'deletedEncryptboxCount': delCount,
+      'lastSeenAt': lastSeen,
+      'lastSyncReceivedAt': lastSyncAt,
+      'hasKeyBundle': kb != null,
+      'keyBundleVersion': kb?.version,
+      'keyBundleUpdatedAt': kb?.updatedAt.toUtc().toIso8601String(),
+    };
+  }
+
+  List<Map<String, dynamic>> listUserSessionsForAdmin(String userId) {
+    final rows = db.select(
+      '''SELECT id, user_id, device_id, device_name, created_at, expires_at, last_seen_at, revoked_at
+         FROM sessions WHERE user_id = ? ORDER BY created_at DESC''',
+      [userId],
+    );
+    // Deduplicate by logical session id, preferring active/latest.
+    final byId = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final createdAt = _dt(row['created_at']);
+      final expiresAt = _dt(row['expires_at']);
+      final lastSeenAt = _dt(row['last_seen_at']);
+      final revokedAt = _dt(row['revoked_at']);
+      final isRevoked = revokedAt != null;
+      final isExpired = expiresAt != null && expiresAt.isBefore(DateTime.now().toUtc());
+      final map = <String, dynamic>{
+        'id': row['id'],
+        'deviceId': row['device_id'],
+        'deviceName': row['device_name'],
+        'createdAt': createdAt?.toIso8601String(),
+        'expiresAt': expiresAt?.toIso8601String(),
+        'lastSeenAt': lastSeenAt?.toIso8601String(),
+        'revokedAt': revokedAt?.toIso8601String(),
+        'isActive': !isRevoked && !isExpired,
+      };
+      final id = map['id'] as String? ?? '';
+      final existing = byId[id];
+      if (existing == null) {
+        byId[id] = map;
+      } else {
+        final existingActive = existing['isActive'] == true ? 1 : 0;
+        final newActive = map['isActive'] == true ? 1 : 0;
+        final existingSeen = DateTime.tryParse((existing['lastSeenAt'] ?? existing['createdAt'] ?? '') as String) ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final newSeen = DateTime.tryParse((map['lastSeenAt'] ?? map['createdAt'] ?? '') as String) ?? DateTime.fromMillisecondsSinceEpoch(0);
+        if (newActive > existingActive || (newActive == existingActive && newSeen.isAfter(existingSeen))) {
+          byId[id] = map;
+        }
+      }
+    }
+    final list = byId.values.toList();
+    list.sort((a, b) {
+      final as = DateTime.tryParse((a['lastSeenAt'] ?? a['createdAt'] ?? '') as String) ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bs = DateTime.tryParse((b['lastSeenAt'] ?? b['createdAt'] ?? '') as String) ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bs.compareTo(as);
+    });
+    return list;
+  }
+
+  // --- admin users / sessions / audit (separate from end users) ---
+  AdminUserRecord? findAdminUserByUsername(String username) {
+    final rows = db.select(
+        'SELECT * FROM admin_users WHERE username = ? LIMIT 1', [username]);
+    if (rows.isEmpty) return null;
+    return _rowToAdminUser(rows.first);
+  }
+
+  AdminUserRecord? findAdminUserById(String id) {
+    final rows =
+        db.select('SELECT * FROM admin_users WHERE id = ? LIMIT 1', [id]);
+    if (rows.isEmpty) return null;
+    return _rowToAdminUser(rows.first);
+  }
+
+  int countAdminUsers() {
+    final row = db.select('SELECT COUNT(*) AS c FROM admin_users').first;
+    return (row['c'] as int?) ?? 0;
+  }
+
+  void createAdminUser({
+    required String id,
+    required String username,
+    required String passwordHash,
+    required String role,
+  }) {
+    db.execute(
+      '''INSERT INTO admin_users (id, username, password_hash, role, created_at, disabled_at, last_login_at)
+         VALUES (?, ?, ?, ?, ?, NULL, NULL)''',
+      [id, username, passwordHash, role, DateTime.now().toUtc().toIso8601String()],
+    );
+  }
+
+  void updateAdminLastLogin(String adminUserId) {
+    db.execute('UPDATE admin_users SET last_login_at = ? WHERE id = ?',
+        [DateTime.now().toUtc().toIso8601String(), adminUserId]);
+  }
+
+  // Admin TOTP secrets are encrypted at rest when ADMIN_MFA_ENCRYPTION_KEY is
+  // configured (AES-256-GCM, v1:... payload). When no key is configured (dev),
+  // secrets are stored as legacy plaintext for backward compatibility.
+  // Decryption is fail-safe: encrypted values with missing/wrong key decrypt to
+  // '' (non-null) so MFA verification fails closed. Never log or expose secrets.
+  Future<void> setAdminMfaPendingSecret(
+      String adminUserId, String secretBase32) async {
+    final stored = await adminSecretCipher.encryptForStore(secretBase32);
+    db.execute(
+      'UPDATE admin_users SET mfa_pending_secret = ? WHERE id = ?',
+      [stored, adminUserId],
+    );
+  }
+
+  /// Decrypts an admin MFA secret read from storage (transparent to callers).
+  /// Returns null for missing values. Returns '' for undecryptable encrypted
+  /// values (fail-safe: verification fails closed).
+  Future<String?> decryptAdminMfaSecret(String? stored) {
+    return adminSecretCipher.decryptFromStore(stored);
+  }
+
+  /// Decrypts an admin MFA secret and, when it was encrypted with a previous
+  /// (fallback) key, opportunistically re-encrypts it with the current key.
+  ///
+  /// This completes key rotation lazily on successful use without changing
+  /// behavior. Rewrap is best-effort and never logs secret material.
+  Future<String?> decryptAdminMfaSecretForUser(
+    String adminUserId,
+    String? stored, {
+    required String field,
+  }) async {
+    if (stored == null) return null;
+    final result = await adminSecretCipher.decryptFromStoreDetailed(stored);
+    if (result == null) return null;
+    if (result.usedFallbackKey &&
+        result.value != null &&
+        result.value!.isNotEmpty &&
+        (field == 'mfa_secret' || field == 'mfa_pending_secret')) {
+      try {
+        final rewrapped = await adminSecretCipher.encryptForStore(result.value);
+        if (rewrapped != null && rewrapped != stored) {
+          // Optimistic guard: only update if the stored value is unchanged.
+          db.execute(
+            'UPDATE admin_users SET $field = ? WHERE id = ? AND $field = ?',
+            [rewrapped, adminUserId, stored],
+          );
+        }
+      } catch (_) {
+        // Best-effort: decryption already succeeded; do not block auth.
+      }
+    }
+    return result.value;
+  }
+
+  /// Promotes pending MFA secret to active. Caller must verify code first.
+  void confirmAdminMfa(String adminUserId) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    db.execute(
+      '''UPDATE admin_users
+         SET mfa_secret = mfa_pending_secret,
+             mfa_enabled_at = ?,
+             mfa_pending_secret = NULL
+         WHERE id = ? AND mfa_pending_secret IS NOT NULL''',
+      [now, adminUserId],
+    );
+  }
+
+  void disableAdminMfa(String adminUserId) {
+    db.execute(
+      '''UPDATE admin_users
+         SET mfa_secret = NULL,
+             mfa_enabled_at = NULL,
+             mfa_pending_secret = NULL,
+             mfa_last_used_step = NULL
+         WHERE id = ?''',
+      [adminUserId],
+    );
+    // Recovery codes are useless once MFA is disabled; remove them.
+    db.execute('DELETE FROM admin_mfa_recovery_codes WHERE admin_user_id = ?',
+        [adminUserId]);
+  }
+
+  /// Atomically marks a TOTP step as used. Returns false when the step was
+  /// already used (replay) or is not newer than the last used step.
+  bool tryMarkAdminTotpStepUsed(String adminUserId, int step) {
+    db.execute(
+      '''UPDATE admin_users
+         SET mfa_last_used_step = ?
+         WHERE id = ? AND (mfa_last_used_step IS NULL OR mfa_last_used_step < ?)''',
+      [step, adminUserId, step],
+    );
+    final changed = db.select('SELECT changes() AS c').first['c'] as int? ?? 0;
+    return changed > 0;
+  }
+
+  void replaceAdminRecoveryCodes(String adminUserId, List<String> codeHashes) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    db.execute('BEGIN');
+    try {
+      db.execute(
+          'DELETE FROM admin_mfa_recovery_codes WHERE admin_user_id = ?',
+          [adminUserId]);
+      for (var i = 0; i < codeHashes.length; i++) {
+        final id = '${adminUserId}_${now}_$i';
+        db.execute(
+          '''INSERT INTO admin_mfa_recovery_codes (id, admin_user_id, code_hash, used_at, created_at)
+             VALUES (?, ?, ?, NULL, ?)''',
+          [id, adminUserId, codeHashes[i], now],
+        );
+      }
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  /// Consumes an unused recovery code. Returns true if a code was consumed.
+  bool consumeAdminRecoveryCode(String adminUserId, String codeHash) {
+    // Find an unused matching code.
+    final rows = db.select(
+      '''SELECT id FROM admin_mfa_recovery_codes
+         WHERE admin_user_id = ? AND code_hash = ? AND used_at IS NULL
+         LIMIT 1''',
+      [adminUserId, codeHash],
+    );
+    if (rows.isEmpty) return false;
+    final id = rows.first['id'] as String;
+    final now = DateTime.now().toUtc().toIso8601String();
+    db.execute(
+      '''UPDATE admin_mfa_recovery_codes SET used_at = ?
+         WHERE id = ? AND used_at IS NULL''',
+      [now, id],
+    );
+    final changed = db.select('SELECT changes() AS c').first['c'] as int? ?? 0;
+    return changed > 0;
+  }
+
+  int countUnusedAdminRecoveryCodes(String adminUserId) {
+    final row = db.select(
+      '''SELECT COUNT(*) AS c FROM admin_mfa_recovery_codes
+         WHERE admin_user_id = ? AND used_at IS NULL''',
+      [adminUserId],
+    ).first;
+    return (row['c'] as int?) ?? 0;
+  }
+
+  /// Records a failed MFA verification attempt and applies lockout when the
+  /// threshold is reached. Never exposes counts to callers/responses.
+  void recordAdminMfaFailure(
+    String adminUserId, {
+    required int maxAttempts,
+    required Duration lockDuration,
+  }) {
+    final now = DateTime.now().toUtc();
+    final row = db.select(
+      'SELECT mfa_failed_attempts FROM admin_users WHERE id = ? LIMIT 1',
+      [adminUserId],
+    );
+    if (row.isEmpty) return;
+    final current = (row.first['mfa_failed_attempts'] as int?) ?? 0;
+    final next = current + 1;
+    if (next >= maxAttempts) {
+      db.execute(
+        '''UPDATE admin_users
+           SET mfa_failed_attempts = 0, mfa_locked_until = ?
+           WHERE id = ?''',
+        [now.add(lockDuration).toIso8601String(), adminUserId],
+      );
+    } else {
+      db.execute(
+        'UPDATE admin_users SET mfa_failed_attempts = ? WHERE id = ?',
+        [next, adminUserId],
+      );
+    }
+  }
+
+  /// Clears MFA failure counter/lockout after a successful verification.
+  void clearAdminMfaFailures(String adminUserId) {
+    db.execute(
+      '''UPDATE admin_users
+         SET mfa_failed_attempts = 0, mfa_locked_until = NULL
+         WHERE id = ?''',
+      [adminUserId],
+    );
+  }
+
+  /// Owner-only admin MFA reset target: clears MFA secrets/state, recovery
+  /// codes, and lockout counters. Session revocation is handled by caller
+  /// (so caller can decide audit ordering) but we also provide a convenience.
+  void resetAdminMfaState(String adminUserId) {
+    db.execute(
+      '''UPDATE admin_users
+         SET mfa_secret = NULL,
+             mfa_enabled_at = NULL,
+             mfa_pending_secret = NULL,
+             mfa_last_used_step = NULL,
+             mfa_failed_attempts = 0,
+             mfa_locked_until = NULL
+         WHERE id = ?''',
+      [adminUserId],
+    );
+    db.execute('DELETE FROM admin_mfa_recovery_codes WHERE admin_user_id = ?',
+        [adminUserId]);
+  }
+
+  List<Map<String, dynamic>> listAdminUsersForAdmin() {
+    final rows = db.select('''
+      SELECT id, username, role, created_at, disabled_at, last_login_at, mfa_secret, mfa_enabled_at
+      FROM admin_users
+      ORDER BY created_at DESC, id ASC
+    ''');
+    return rows.map((row) {
+      final mfaSecret = row['mfa_secret'];
+      final mfaEnabledAt = row['mfa_enabled_at'];
+      final mfaEnabled = mfaSecret is String &&
+          mfaSecret.isNotEmpty &&
+          mfaEnabledAt is String &&
+          mfaEnabledAt.isNotEmpty;
+      return <String, dynamic>{
+        'id': row['id'],
+        'username': row['username'],
+        'role': row['role'],
+        'createdAt': row['created_at'],
+        'disabledAt': row['disabled_at'],
+        'lastLoginAt': row['last_login_at'],
+        'mfa_enabled': mfaEnabled,
+        // No secrets/counters/lock state.
+      };
+    }).toList();
+  }
+
+  void createAdminSession({
+    required String sessionId,
+    required String tokenHash,
+    required String adminUserId,
+    required Duration ttl,
+  }) {
+    final now = DateTime.now().toUtc();
+    db.execute(
+      '''INSERT INTO admin_sessions
+         (token_hash, id, admin_user_id, created_at, expires_at, last_seen_at, revoked_at)
+         VALUES (?, ?, ?, ?, ?, ?, NULL)''',
+      [
+        tokenHash,
+        sessionId,
+        adminUserId,
+        now.toIso8601String(),
+        now.add(ttl).toIso8601String(),
+        now.toIso8601String(),
+      ],
+    );
+  }
+
+  AdminSessionRecord? adminSessionForTokenHash(String tokenHash) {
+    final rows = db.select(
+        'SELECT * FROM admin_sessions WHERE token_hash = ? LIMIT 1', [tokenHash]);
+    if (rows.isEmpty) return null;
+    final s = _rowToAdminSession(rows.first);
+    if (!s.isActive) {
+      if (s.isExpired && !s.isRevoked) {
+        db.execute('DELETE FROM admin_sessions WHERE token_hash = ?', [tokenHash]);
+      }
+      return null;
+    }
+    try {
+      db.execute(
+          'UPDATE admin_sessions SET last_seen_at = ? WHERE token_hash = ?',
+          [DateTime.now().toUtc().toIso8601String(), tokenHash]);
+    } catch (_) {}
+    return s;
+  }
+
+  void revokeAdminSessionByTokenHash(String tokenHash) {
+    db.execute(
+        'UPDATE admin_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL',
+        [DateTime.now().toUtc().toIso8601String(), tokenHash]);
+  }
+
+  void revokeAllAdminSessionsForUser(String adminUserId) {
+    db.execute(
+        'UPDATE admin_sessions SET revoked_at = ? WHERE admin_user_id = ? AND revoked_at IS NULL',
+        [DateTime.now().toUtc().toIso8601String(), adminUserId]);
+  }
+
+  /// Revokes all admin sessions except [keepSessionId] (used to keep the
+  /// current session valid after MFA changes).
+  void revokeAdminSessionsExcept(String adminUserId, {String? keepSessionId}) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    if (keepSessionId != null && keepSessionId.isNotEmpty) {
+      db.execute(
+          '''UPDATE admin_sessions SET revoked_at = ?
+             WHERE admin_user_id = ? AND id != ? AND revoked_at IS NULL''',
+          [now, adminUserId, keepSessionId]);
+    } else {
+      revokeAllAdminSessionsForUser(adminUserId);
+    }
+  }
+
+  void insertAdminAuditLog(AdminAuditRecord record) {
+    db.execute(
+      '''INSERT INTO admin_audit_log
+         (id, actor_admin_id, actor_role, action, target_type, target_id, reason, request_id, ip, outcome, metadata_json, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+      [
+        record.id,
+        record.actorAdminId,
+        record.actorRole,
+        record.action,
+        record.targetType,
+        record.targetId,
+        record.reason,
+        record.requestId,
+        record.ip,
+        record.outcome,
+        record.metadataJson,
+        record.createdAt.toUtc().toIso8601String(),
+      ],
+    );
+  }
+
+  List<Map<String, dynamic>> listAdminAuditLogs({int limit = 100, int offset = 0}) {
+    final rows = db.select(
+      '''SELECT id, actor_admin_id, actor_role, action, target_type, target_id, reason, request_id, ip, outcome, metadata_json, created_at
+         FROM admin_audit_log
+         ORDER BY created_at DESC
+         LIMIT ? OFFSET ?''',
+      [limit, offset],
+    );
+    return rows
+        .map((row) => <String, dynamic>{
+              'id': row['id'],
+              'actorAdminId': row['actor_admin_id'],
+              'actorRole': row['actor_role'],
+              'action': row['action'],
+              'targetType': row['target_type'],
+              'targetId': row['target_id'],
+              'reason': row['reason'],
+              'requestId': row['request_id'],
+              'ip': row['ip'],
+              'outcome': row['outcome'],
+              'metadataJson': row['metadata_json'],
+              'createdAt': row['created_at'],
+            })
+        .toList();
+  }
+
+  AdminUserRecord _rowToAdminUser(Row row) {
+    String? strOpt(String col) {
+      try {
+        final v = row[col];
+        return v is String && v.isNotEmpty ? v : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    int? intOpt(String col) {
+      try {
+        final v = row[col];
+        if (v is int) return v;
+        if (v is num) return v.toInt();
+        return null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    DateTime? dtOpt(String col) {
+      try {
+        return _dt(row[col]);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    return AdminUserRecord(
+      id: row['id'] as String,
+      username: row['username'] as String,
+      passwordHash: row['password_hash'] as String,
+      role: row['role'] as String,
+      createdAt: _dt(row['created_at']) ?? DateTime.now().toUtc(),
+      disabledAt: _dt(row['disabled_at']),
+      lastLoginAt: _dt(row['last_login_at']),
+      mfaSecret: strOpt('mfa_secret'),
+      mfaEnabledAt: _dt(row['mfa_enabled_at']),
+      mfaPendingSecret: strOpt('mfa_pending_secret'),
+      mfaLastUsedStep: intOpt('mfa_last_used_step'),
+      mfaFailedAttempts: intOpt('mfa_failed_attempts') ?? 0,
+      mfaLockedUntil: dtOpt('mfa_locked_until'),
+    );
+  }
+
+  AdminSessionRecord _rowToAdminSession(Row row) {
+    return AdminSessionRecord(
+      tokenHash: row['token_hash'] as String,
+      id: row['id'] as String,
+      adminUserId: row['admin_user_id'] as String,
+      createdAt: _dt(row['created_at']) ?? DateTime.now().toUtc(),
+      expiresAt: _dt(row['expires_at']) ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      lastSeenAt: _dt(row['last_seen_at']),
+      revokedAt: _dt(row['revoked_at']),
+    );
+  }
+
   // --- encryptboxes (ciphertext-only) ---
   List<EncryptBoxDto> listActive({required String userId}) {
     final rows = db.select(
@@ -719,9 +1551,11 @@ class AppDb {
     try {
       db.select('SELECT 1 AS ok');
       final rows = db.select(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('users','sessions','refresh_tokens','encryptboxes','user_key_bundles')",
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ("
+        "'users','sessions','refresh_tokens','encryptboxes','user_key_bundles',"
+        "'admin_users','admin_sessions','admin_audit_log','admin_mfa_recovery_codes')",
       );
-      return rows.length == 5;
+      return rows.length == 9;
     } catch (_) {
       return false;
     }
