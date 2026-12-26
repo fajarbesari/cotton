@@ -34,7 +34,7 @@ GitHub Actions workflow: `.github/workflows/cd.yml`
 Triggers:
 - push to `main`/`master`/`prod` (build + push images + upload deploy bundle artifact)
 - push tag `v*` (build + push semver/tag images + attach Android APK to GitHub Release)
-- manual `workflow_dispatch` (build + push; optional SSH deploy job when `deploy=true`)
+- manual `workflow_dispatch` (build + push; optional Cloudflare route config when `configure_tunnel_route=true`). No SSH deploy job (token-only runtime).
 
 Images pushed to GHCR:
 - `ghcr.io/<owner>/cotton-backend`
@@ -225,15 +225,15 @@ Keep off-host encrypted backups and run restore drills (see infra decisions doc)
 | Name | Used by | Required | Purpose |
 |---|---|---:|---|
 | `GITHUB_TOKEN` | build job | auto | GHCR login/push (built-in; no manual secret needed). |
-| `DEPLOY_SSH_HOST` | manual deploy job | only for SSH deploy | Production VPS host/IP. |
-| `DEPLOY_SSH_USER` | manual deploy job | only for SSH deploy | SSH user. |
-| `DEPLOY_SSH_KEY` | manual deploy job | only for SSH deploy | Private SSH key (secret). |
-| `DEPLOY_SSH_PORT` | manual deploy job | no | SSH port if not 22 (workflow currently uses default 22). |
-| `DEPLOY_DIR` | manual deploy job | only for SSH deploy | Absolute path on host (e.g. `/opt/cotton`). |
-| `GHCR_NAMESPACE` | manual deploy job | only for SSH deploy | GHCR owner/org (lowercase). |
+| `DEPLOY_SSH_HOST` | not used | no | Not required (no SSH deploy; host pulls images and runs docker cloudflared token). |
+| `DEPLOY_SSH_USER` | not used | no | Not required. |
+| `DEPLOY_SSH_KEY` | not used | no | Not required. |
+| `DEPLOY_SSH_PORT` | not used | no | Not required. |
+| `DEPLOY_DIR` | not used | no | Not required by GitHub Actions (host-local path only). |
+| `GHCR_NAMESPACE` | host runtime / optional | recommended | GHCR owner/org (lowercase) for host deploy.env. |
 | `GHCR_USERNAME` | manual deploy job | only for private GHCR pull | Username for GHCR login on host. |
 | `GHCR_READ_TOKEN` | manual deploy job | only for private GHCR pull | PAT with `read:packages` (secret). |
-| `CF_TUNNEL_TOKEN_ID_PLUNG` | manual deploy job (prod) | yes for prod tunnel deploy | Cloudflare Tunnel *run* token for `plung.squidward.fly` (secret value; mapped by CD to host `TUNNEL_TOKEN` during deploy). **Not** the API token. |
+| `CF_TUNNEL_TOKEN_ID_PLUNG` | host runtime reference | yes (host) | Cloudflare Tunnel *run* token value for `plung.squidward.fly`. Set as host `TUNNEL_TOKEN` in `deploy/.env` (docker cloudflared). **Not** the API token. No SSH injection. |
 | `CF_API_TOKEN_PLUNG` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare API token (permissions: Account `Cloudflare Tunnel:Edit`, Zone `DNS:Edit` for the plung zone). Used only to configure tunnel ingress/DNS; never printed. |
 | `CF_ACCOUNT_ID` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Account ID that owns the tunnel. |
 | `CF_TUNNEL_ID_PLUNG` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Tunnel UUID for `plung.squidward.fly` (the tunnel whose run token is `CF_TUNNEL_TOKEN_ID_PLUNG`). |
@@ -244,7 +244,7 @@ Keep off-host encrypted backups and run restore drills (see infra decisions doc)
 - Create **`production`** environment for the optional deploy job.
 - Require reviewers for production deploys (recommended).
 - Store production Cloudflare secrets in the `production` environment (preferred) or as repo secrets. Never commit secret values.
-- Required for tunnel runtime (cloudflared on host): `CF_TUNNEL_TOKEN_ID_PLUNG`.
+- Required for tunnel runtime (cloudflared on host): `TUNNEL_TOKEN` (same value as GitHub secret reference `CF_TUNNEL_TOKEN_ID_PLUNG`).
 - Required for automated route/public-hostname config (CD API job): `CF_API_TOKEN_PLUNG`, `CF_ACCOUNT_ID`, `CF_TUNNEL_ID_PLUNG`, `CF_ZONE_ID`.
 
 ### Prod branch / routing
