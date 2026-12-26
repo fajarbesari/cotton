@@ -1,4 +1,4 @@
-# Admin Console / Backend Deployment (Docker + GHCR + Cloudflare Tunnel)
+﻿# Admin Console / Backend Deployment (Docker + GHCR + Cloudflare Tunnel)
 
 - **Status:** Implementation-ready (deployment runbook)
 - **Date:** 2026-12-26
@@ -74,7 +74,7 @@ The CD workflow (`.github/workflows/cd.yml`, job `configure-tunnel-route`) confi
 
 What it does (via Cloudflare API, script: `deploy/cloudflare/configure-tunnel-route.sh`):
 - **Tunnel ingress (public hostname):** upserts `plung.squidward.fly` -> `http://landing_page:8080` in the tunnel configuration (keeps unrelated ingress rules; ensures catch-all `http_status:404`).
-- **DNS:** upserts proxied CNAME `plung.squidward.fly` -> `<CF_TUNNEL_ID_PLUNG>.cfargotunnel.com` in `CF_ZONE_ID_PLUNG`.
+- **DNS:** upserts proxied CNAME `plung.squidward.fly` -> `<CF_TUNNEL_ID_PLUNG>.cfargotunnel.com` in `CF_ZONE_ID`.
 - **Idempotent:** safe to re-run; makes changes only when config differs. Fails fast on missing secrets or conflicting non-CNAME DNS records (no blind overwrite).
 
 Route (single domain, path-based; handled by `landing_page` nginx inside the Docker network):
@@ -234,10 +234,10 @@ Keep off-host encrypted backups and run restore drills (see infra decisions doc)
 | `GHCR_USERNAME` | manual deploy job | only for private GHCR pull | Username for GHCR login on host. |
 | `GHCR_READ_TOKEN` | manual deploy job | only for private GHCR pull | PAT with `read:packages` (secret). |
 | `CF_TUNNEL_TOKEN_ID_PLUNG` | manual deploy job (prod) | yes for prod tunnel deploy | Cloudflare Tunnel *run* token for `plung.squidward.fly` (secret value; mapped by CD to host `TUNNEL_TOKEN` during deploy). **Not** the API token. |
-| `CF_API_TOKEN` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare API token (permissions: Account `Cloudflare Tunnel:Edit`, Zone `DNS:Edit` for the plung zone). Used only to configure tunnel ingress/DNS; never printed. |
+| `CF_API_TOKEN_PLUNG` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare API token (permissions: Account `Cloudflare Tunnel:Edit`, Zone `DNS:Edit` for the plung zone). Used only to configure tunnel ingress/DNS; never printed. |
 | `CF_ACCOUNT_ID` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Account ID that owns the tunnel. |
 | `CF_TUNNEL_ID_PLUNG` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Tunnel UUID for `plung.squidward.fly` (the tunnel whose run token is `CF_TUNNEL_TOKEN_ID_PLUNG`). |
-| `CF_ZONE_ID_PLUNG` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Zone ID for the DNS zone containing `plung.squidward.fly` (used to upsert proxied CNAME). |
+| `CF_ZONE_ID` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Zone ID for the DNS zone containing `plung.squidward.fly` (used to upsert proxied CNAME). |
 
 ### GitHub Environment
 
@@ -245,7 +245,7 @@ Keep off-host encrypted backups and run restore drills (see infra decisions doc)
 - Require reviewers for production deploys (recommended).
 - Store production Cloudflare secrets in the `production` environment (preferred) or as repo secrets. Never commit secret values.
 - Required for tunnel runtime (cloudflared on host): `CF_TUNNEL_TOKEN_ID_PLUNG`.
-- Required for automated route/public-hostname config (CD API job): `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `CF_TUNNEL_ID_PLUNG`, `CF_ZONE_ID_PLUNG`.
+- Required for automated route/public-hostname config (CD API job): `CF_API_TOKEN_PLUNG`, `CF_ACCOUNT_ID`, `CF_TUNNEL_ID_PLUNG`, `CF_ZONE_ID`.
 
 ### Prod branch / routing
 
@@ -259,7 +259,7 @@ Keep off-host encrypted backups and run restore drills (see infra decisions doc)
   - `/admin/v1/*` -> backend admin API (`backend:3000`, same-origin)
   - `/api/*` -> backend public API (`backend:3000`)
   - `/v1/*` -> backend public API (`backend:3000`, optional)
-- CD automation (preferred, no manual dashboard step): `configure-tunnel-route` job runs `deploy/cloudflare/configure-tunnel-route.sh` to idempotently upsert the tunnel ingress + DNS CNAME for `plung.squidward.fly`. Requires `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `CF_TUNNEL_ID_PLUNG`, `CF_ZONE_ID_PLUNG`.
+- CD automation (preferred, no manual dashboard step): `configure-tunnel-route` job runs `deploy/cloudflare/configure-tunnel-route.sh` to idempotently upsert the tunnel ingress + DNS CNAME for `plung.squidward.fly`. Requires `CF_API_TOKEN_PLUNG`, `CF_ACCOUNT_ID`, `CF_TUNNEL_ID_PLUNG`, `CF_ZONE_ID`.
 - Manual fallback: configure the single hostname route in Cloudflare Zero Trust for the tunnel whose run token is stored as `CF_TUNNEL_TOKEN_ID_PLUNG`.
 
 ## 9. Runtime env vars (host `deploy/.env`, NOT GitHub secrets)
@@ -290,3 +290,4 @@ See `deploy/.env.example` for the full list. Key ones:
 - Set `ADMIN_MFA_REQUIRED=true` after owner MFA enrollment.
 - Pin `IMAGE_TAG` for deterministic releases/rollbacks; avoid floating `latest` in production.
 - Take/verify a DB backup before deploys that may affect data.
+

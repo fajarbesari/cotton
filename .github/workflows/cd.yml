@@ -1,4 +1,4 @@
-name: CD
+﻿name: CD
 
 on:
   push:
@@ -252,10 +252,10 @@ jobs:
 
       - name: Configure public hostname route (idempotent)
         env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_API_TOKEN_PLUNG: ${{ secrets.CF_API_TOKEN_PLUNG }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_TUNNEL_ID: ${{ secrets.CF_TUNNEL_ID_PLUNG }}
-          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID_PLUNG }}
+          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
           TUNNEL_PUBLIC_HOSTNAME: plung.squidward.fly
           TUNNEL_SERVICE: http://landing_page:8080
         shell: bash
@@ -269,7 +269,7 @@ jobs:
             echo "- Hostname: \`plung.squidward.fly\`"
             echo "- Service: \`http://landing_page:8080\`"
             echo "- Mode: idempotent (create/update tunnel ingress + DNS CNAME)"
-            echo "- Secrets used (names only): \`CF_API_TOKEN\`, \`CF_ACCOUNT_ID\`, \`CF_TUNNEL_ID_PLUNG\`, \`CF_ZONE_ID_PLUNG\`"
+            echo "- Secrets used (names only): \`CF_API_TOKEN_PLUNG\`, \`CF_ACCOUNT_ID\`, \`CF_TUNNEL_ID_PLUNG\`, \`CF_ZONE_ID\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
@@ -387,3 +387,4 @@ jobs:
             echo "- Tunnel token secret name: \`${{ steps.cfg.outputs.tunnel_secret_name }}\` (value not shown)"
             echo "- Rollback: re-run workflow with previous \`image_tag\` or set IMAGE_TAG on host and run compose up -d"
           } >> "$GITHUB_STEP_SUMMARY"
+

@@ -1,9 +1,9 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 set -euo pipefail
 
 # Idempotently configure a Cloudflare Tunnel public hostname (ingress) + DNS CNAME.
 # No secret values are printed. Required env vars (names only; values come from CI secrets):
-#   CF_API_TOKEN      - Cloudflare API token (Account: Cloudflare Tunnel Edit; Zone: DNS Edit)
+#   CF_API_TOKEN_PLUNG      - Cloudflare API token (Account: Cloudflare Tunnel Edit; Zone: DNS Edit)
 #   CF_ACCOUNT_ID     - Cloudflare account ID
 #   CF_TUNNEL_ID      - Cloudflare Tunnel UUID
 #   CF_ZONE_ID        - Cloudflare Zone ID for the public hostname
@@ -22,7 +22,7 @@ require() {
   fi
 }
 
-require CF_API_TOKEN
+require CF_API_TOKEN_PLUNG
 require CF_ACCOUNT_ID
 require CF_TUNNEL_ID
 require CF_ZONE_ID
@@ -43,7 +43,7 @@ api() {
     -sS
     -X "$method"
     "$url"
-    -H "Authorization: Bearer ${CF_API_TOKEN}"
+    -H "Authorization: Bearer ${CF_API_TOKEN_PLUNG}"
     -H "Content-Type: application/json"
   )
   if [ -n "$data" ]; then
