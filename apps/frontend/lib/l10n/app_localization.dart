@@ -1860,6 +1860,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Profile: {name}'**
   String profileSemantics(String name);
+
+  /// Entry point label, tooltip and picker title for changing the profile avatar
+  ///
+  /// In en, this message translates to:
+  /// **'Change profile photo'**
+  String get changeProfilePhoto;
+
+  /// Avatar source option that opens the camera
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get takePhoto;
+
+  /// Avatar source option that opens the photo gallery
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get chooseFromGallery;
+
+  /// Avatar source option that opens the file picker
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a file'**
+  String get chooseFile;
+
+  /// Avatar option that opens the preset avatar grid
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a preset'**
+  String get choosePreset;
+
+  /// Avatar action that restores the default preset avatar
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get resetAvatar;
+
+  /// Title of the avatar preview before saving
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get avatarPreviewTitle;
+
+  /// Caption under the avatar preview
+  ///
+  /// In en, this message translates to:
+  /// **'This is how your avatar will look.'**
+  String get avatarPreviewHint;
+
+  /// Confirm button that saves the picked avatar
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get saveAvatar;
+
+  /// Snackbar shown after the avatar was saved or a preset applied
+  ///
+  /// In en, this message translates to:
+  /// **'Profile photo updated.'**
+  String get avatarUpdated;
+
+  /// Snackbar shown after resetting the avatar
+  ///
+  /// In en, this message translates to:
+  /// **'Profile photo reset to default.'**
+  String get avatarReset;
+
+  /// Snackbar shown when the gallery/camera/file picker fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the image picker. Try again.'**
+  String get avatarPickFailed;
+
+  /// Error shown when saving the avatar fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update profile photo. Try again.'**
+  String get avatarUpdateFailed;
+
+  /// Error shown when the camera or gallery permission was denied
+  ///
+  /// In en, this message translates to:
+  /// **'Access denied. Allow photo access in your settings to continue.'**
+  String get avatarErrorPermission;
+
+  /// Error shown when the picked file cannot be used as an avatar
+  ///
+  /// In en, this message translates to:
+  /// **'This file type isn\'t supported. Choose a JPG, PNG, or WebP image.'**
+  String get avatarErrorUnsupported;
+
+  /// Error shown when the picked image exceeds the size limit
+  ///
+  /// In en, this message translates to:
+  /// **'This image is too large. Choose a smaller one.'**
+  String get avatarErrorTooLarge;
+
+  /// Semantics label for each preset avatar in the grid
+  ///
+  /// In en, this message translates to:
+  /// **'Preset avatar {index}'**
+  String avatarPresetSemantics(int index);
 }
 
 class _AppLocalizationsDelegate

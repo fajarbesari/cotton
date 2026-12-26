@@ -823,5 +823,22 @@
         "type": "String"
       }
     }
-  }
+  },
+  "changeProfilePhoto": "Changer la photo de profil",
+  "takePhoto": "Prendre une photo",
+  "chooseFromGallery": "Choisir dans la galerie",
+  "chooseFile": "Choisir un fichier",
+  "choosePreset": "Choisir un avatar",
+  "resetAvatar": "Réinitialiser par défaut",
+  "avatarPreviewTitle": "Aperçu",
+  "avatarPreviewHint": "Voici à quoi ressemblera votre avatar.",
+  "saveAvatar": "Enregistrer",
+  "avatarUpdated": "Photo de profil mise à jour.",
+  "avatarReset": "Photo de profil réinitialisée.",
+  "avatarPickFailed": "Impossible d'ouvrir le sélecteur d'images. Réessayez.",
+  "avatarUpdateFailed": "Impossible de mettre à jour la photo de profil. Réessayez.",
+  "avatarErrorPermission": "Accès refusé. Autorisez l'accès aux photos dans vos réglages pour continuer.",
+  "avatarErrorUnsupported": "Ce type de fichier n'est pas pris en charge. Choisissez une image JPG, PNG ou WebP.",
+  "avatarErrorTooLarge": "Cette image est trop grande. Choisissez-en une plus petite.",
+  "avatarPresetSemantics": "Avatar prédéfini {index}"
 }

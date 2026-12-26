@@ -60,5 +60,12 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Package visibility for the camera capture intent used by
+             image_picker when taking a profile avatar photo (Android 11+
+             package visibility). Not a runtime permission: no camera or
+             storage permission is requested by this app. -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE"/>
+        </intent>
     </queries>
 </manifest>

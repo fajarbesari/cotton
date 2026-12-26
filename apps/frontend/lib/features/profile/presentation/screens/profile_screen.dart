@@ -1,9 +1,9 @@
 ﻿import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
 import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/current_cipher_controller.dart';
-import 'package:cotton/features/profile/providers/current_profile_image.dart';
 import 'package:cotton/features/profile/providers/current_theme_controller.dart';
 import 'package:cotton/core/usesCase/theme_model.dart';
+import 'package:cotton/features/profile/presentation/widgets/change_profile_image.dart';
 import 'package:cotton/features/profile/presentation/widgets/setting_action_button.dart';
 import 'package:cotton/features/profile/presentation/widgets/theme_toggle.dart';
 import 'package:cotton/features/profile/presentation/widgets/username_profile.dart';
@@ -177,135 +177,6 @@ class _Row extends StatelessWidget {
         Text(value,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: p.textPrimary, fontWeight: FontWeight.w600)),
-      ],
-    );
-  }
-}
-
-class ChangeProfileImage extends ConsumerWidget {
-  const ChangeProfileImage({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final notifier = ref.read(currentProfileImageProvider.notifier);
-    final state = ref.watch(currentProfileImageProvider);
-    final l10n = AppLocalizations.of(context);
-
-    Future<void> openPicker() async {
-      final width = MediaQuery.sizeOf(context).width;
-      final isDesktop = width >= CottonBreakpoints.medium;
-      final title = l10n?.profileTitle ?? 'Profile';
-
-      if (isDesktop) {
-        await showDialog<void>(
-          context: context,
-          builder: (context) => Dialog(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520, maxHeight: 520),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(title,
-                              style: Theme.of(context).textTheme.titleMedium),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.close_rounded),
-                          tooltip: l10n?.close ?? 'Close',
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Expanded(
-                      child: ImageGridSelector(
-                        initialItem: state,
-                        items: notifier.assets,
-                        onSelected: (p0) => notifier.changeProfile(p0),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-        return;
-      }
-
-      await showModalBottomSheet(
-        context: context,
-        showDragHandle: true,
-        builder: (context) => SizedBox(
-          height: 360,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: ImageGridSelector(
-                    initialItem: state,
-                    items: notifier.assets,
-                    onSelected: (p0) => notifier.changeProfile(p0),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(9999),
-      onTap: openPicker,
-      child: CircleAvatar(radius: 48, backgroundImage: state),
-    );
-  }
-}
-
-class ImageGridSelector extends HookConsumerWidget {
-  const ImageGridSelector(
-      {super.key,
-      required this.initialItem,
-      required this.items,
-      required this.onSelected});
-  final AssetImage initialItem;
-  final List<AssetImage> items;
-  final void Function(AssetImage) onSelected;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selected = useState<AssetImage>(initialItem);
-    final p = CottonPalette.of(context);
-    return GridView.count(
-      crossAxisCount: 3,
-      children: [
-        for (var av in items)
-          GestureDetector(
-            onTap: () {
-              selected.value = av;
-              onSelected(av);
-            },
-            child: Container(
-              margin: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                border: av == selected.value
-                    ? Border.all(color: p.primaryOnSurface, width: 2)
-                    : Border.all(color: p.borderSubtle),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              padding: const EdgeInsets.all(8),
-              child: CircleAvatar(backgroundImage: av),
-            ),
-          ),
       ],
     );
   }

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:cotton/services/preferences.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/exceptions/cotton_exception.dart';
 import '../../../../core/utils/logging.dart';
@@ -17,7 +16,6 @@ class UserModel {
   final _secureStorage = locator<SecureStorage>();
   final _language = locator<LanguageModel>();
   final _auth = locator<AuthModel>();
-  final _preferences = locator<Preferences>();
 
   // User get user => _auth.currentUser;
 
@@ -136,30 +134,10 @@ class UserModel {
     }
   }
 
-  final _profileImageKey = 'PROFILE_IMAGE_KEY';
-
+  /// The 9 bundled preset avatars. Custom (user-picked) avatars are handled
+  /// by `AvatarStore`; this list never changes.
   List<AssetImage> getProfileImages() => List.generate(
     9,
     (index) => AssetImage('assets/avatars/avatar_${index + 1}.png'),
   );
-
-  Future<AssetImage?> initializeProfile() async {
-    final imageString = await _preferences.get(_profileImageKey);
-
-    if (imageString == null) return null;
-
-    return AssetImage(imageString);
-  }
-
-  Future<AssetImage> modifiyProfile(AssetImage updatedImage) async {
-    final sended = await _preferences.send(
-      _profileImageKey,
-      updatedImage.assetName,
-    );
-
-    if (!sended) {
-      throw cottonException('Could not send updated avatar');
-    }
-    return updatedImage;
-  }
 }

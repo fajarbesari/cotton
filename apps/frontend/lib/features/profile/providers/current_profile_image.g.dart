@@ -8,12 +8,27 @@ part of 'current_profile_image.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Current profile avatar.
+///
+/// The avatar is stored 100% locally: either a bundled preset asset or a
+/// compressed file picked by the user (see [AvatarStore]). Nothing here is
+/// uploaded or included in any sync payload.
 
 @ProviderFor(CurrentProfileImage)
 final currentProfileImageProvider = CurrentProfileImageProvider._();
 
+/// Current profile avatar.
+///
+/// The avatar is stored 100% locally: either a bundled preset asset or a
+/// compressed file picked by the user (see [AvatarStore]). Nothing here is
+/// uploaded or included in any sync payload.
 final class CurrentProfileImageProvider
-    extends $NotifierProvider<CurrentProfileImage, AssetImage> {
+    extends $NotifierProvider<CurrentProfileImage, ImageProvider<Object>> {
+  /// Current profile avatar.
+  ///
+  /// The avatar is stored 100% locally: either a bundled preset asset or a
+  /// compressed file picked by the user (see [AvatarStore]). Nothing here is
+  /// uploaded or included in any sync payload.
   CurrentProfileImageProvider._()
     : super(
         from: null,
@@ -33,28 +48,34 @@ final class CurrentProfileImageProvider
   CurrentProfileImage create() => CurrentProfileImage();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(AssetImage value) {
+  Override overrideWithValue(ImageProvider<Object> value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<AssetImage>(value),
+      providerOverride: $SyncValueProvider<ImageProvider<Object>>(value),
     );
   }
 }
 
 String _$currentProfileImageHash() =>
-    r'f672a480fd29e787e0dcc3fb0f43ee831ee57ef6';
+    r'7bacd9046132d124a483ba2cc874ed15a7e0794b';
 
-abstract class _$CurrentProfileImage extends $Notifier<AssetImage> {
-  AssetImage build();
+/// Current profile avatar.
+///
+/// The avatar is stored 100% locally: either a bundled preset asset or a
+/// compressed file picked by the user (see [AvatarStore]). Nothing here is
+/// uploaded or included in any sync payload.
+
+abstract class _$CurrentProfileImage extends $Notifier<ImageProvider<Object>> {
+  ImageProvider<Object> build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<AssetImage, AssetImage>;
+    final ref = this.ref as $Ref<ImageProvider<Object>, ImageProvider<Object>>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<AssetImage, AssetImage>,
-              AssetImage,
+              AnyNotifier<ImageProvider<Object>, ImageProvider<Object>>,
+              ImageProvider<Object>,
               Object?,
               Object?
             >;

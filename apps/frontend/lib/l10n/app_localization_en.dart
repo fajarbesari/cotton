@@ -1050,4 +1050,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String profileSemantics(String name) {
     return 'Profile: $name';
   }
+
+  @override
+  String get changeProfilePhoto => 'Change profile photo';
+
+  @override
+  String get takePhoto => 'Take a photo';
+
+  @override
+  String get chooseFromGallery => 'Choose from gallery';
+
+  @override
+  String get chooseFile => 'Choose a file';
+
+  @override
+  String get choosePreset => 'Choose a preset';
+
+  @override
+  String get resetAvatar => 'Reset to default';
+
+  @override
+  String get avatarPreviewTitle => 'Preview';
+
+  @override
+  String get avatarPreviewHint => 'This is how your avatar will look.';
+
+  @override
+  String get saveAvatar => 'Save';
+
+  @override
+  String get avatarUpdated => 'Profile photo updated.';
+
+  @override
+  String get avatarReset => 'Profile photo reset to default.';
+
+  @override
+  String get avatarPickFailed => 'Couldn\'t open the image picker. Try again.';
+
+  @override
+  String get avatarUpdateFailed => 'Couldn\'t update profile photo. Try again.';
+
+  @override
+  String get avatarErrorPermission =>
+      'Access denied. Allow photo access in your settings to continue.';
+
+  @override
+  String get avatarErrorUnsupported =>
+      'This file type isn\'t supported. Choose a JPG, PNG, or WebP image.';
+
+  @override
+  String get avatarErrorTooLarge =>
+      'This image is too large. Choose a smaller one.';
+
+  @override
+  String avatarPresetSemantics(int index) {
+    return 'Preset avatar $index';
+  }
 }

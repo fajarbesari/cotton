@@ -823,5 +823,78 @@
         "type": "String"
       }
     }
+  },
+  "changeProfilePhoto": "Change profile photo",
+  "@changeProfilePhoto": {
+    "description": "Entry point label, tooltip and picker title for changing the profile avatar"
+  },
+  "takePhoto": "Take a photo",
+  "@takePhoto": {
+    "description": "Avatar source option that opens the camera"
+  },
+  "chooseFromGallery": "Choose from gallery",
+  "@chooseFromGallery": {
+    "description": "Avatar source option that opens the photo gallery"
+  },
+  "chooseFile": "Choose a file",
+  "@chooseFile": {
+    "description": "Avatar source option that opens the file picker"
+  },
+  "choosePreset": "Choose a preset",
+  "@choosePreset": {
+    "description": "Avatar option that opens the preset avatar grid"
+  },
+  "resetAvatar": "Reset to default",
+  "@resetAvatar": {
+    "description": "Avatar action that restores the default preset avatar"
+  },
+  "avatarPreviewTitle": "Preview",
+  "@avatarPreviewTitle": {
+    "description": "Title of the avatar preview before saving"
+  },
+  "avatarPreviewHint": "This is how your avatar will look.",
+  "@avatarPreviewHint": {
+    "description": "Caption under the avatar preview"
+  },
+  "saveAvatar": "Save",
+  "@saveAvatar": {
+    "description": "Confirm button that saves the picked avatar"
+  },
+  "avatarUpdated": "Profile photo updated.",
+  "@avatarUpdated": {
+    "description": "Snackbar shown after the avatar was saved or a preset applied"
+  },
+  "avatarReset": "Profile photo reset to default.",
+  "@avatarReset": {
+    "description": "Snackbar shown after resetting the avatar"
+  },
+  "avatarPickFailed": "Couldn't open the image picker. Try again.",
+  "@avatarPickFailed": {
+    "description": "Snackbar shown when the gallery/camera/file picker fails"
+  },
+  "avatarUpdateFailed": "Couldn't update profile photo. Try again.",
+  "@avatarUpdateFailed": {
+    "description": "Error shown when saving the avatar fails"
+  },
+  "avatarErrorPermission": "Access denied. Allow photo access in your settings to continue.",
+  "@avatarErrorPermission": {
+    "description": "Error shown when the camera or gallery permission was denied"
+  },
+  "avatarErrorUnsupported": "This file type isn't supported. Choose a JPG, PNG, or WebP image.",
+  "@avatarErrorUnsupported": {
+    "description": "Error shown when the picked file cannot be used as an avatar"
+  },
+  "avatarErrorTooLarge": "This image is too large. Choose a smaller one.",
+  "@avatarErrorTooLarge": {
+    "description": "Error shown when the picked image exceeds the size limit"
+  },
+  "avatarPresetSemantics": "Preset avatar {index}",
+  "@avatarPresetSemantics": {
+    "description": "Semantics label for each preset avatar in the grid",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
   }
 }
