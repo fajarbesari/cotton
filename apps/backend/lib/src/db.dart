@@ -520,6 +520,21 @@ class AppDb {
         'CREATE INDEX IF NOT EXISTS idx_admin_audit_created_at ON admin_audit_log(created_at DESC);');
     db.execute(
         'CREATE INDEX IF NOT EXISTS idx_admin_audit_actor ON admin_audit_log(actor_admin_id, created_at DESC);');
+    // Tamper guard (best-effort): audit log is append-only.
+    db.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_admin_audit_log_no_update
+      BEFORE UPDATE ON admin_audit_log
+      BEGIN
+        SELECT RAISE(ABORT, 'admin_audit_log is append-only');
+      END;
+    ''');
+    db.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_admin_audit_log_no_delete
+      BEFORE DELETE ON admin_audit_log
+      BEGIN
+        SELECT RAISE(ABORT, 'admin_audit_log is append-only');
+      END;
+    ''');
 
     // Recovery codes for admin MFA (store hashes only; codes shown once).
     db.execute('''
@@ -1338,6 +1353,135 @@ class AppDb {
     }).toList();
   }
 
+  int countActiveOwners() {
+    final row = db.select(
+        "SELECT COUNT(*) AS c FROM admin_users WHERE role = 'owner' AND disabled_at IS NULL")
+        .first;
+    return (row['c'] as int?) ?? 0;
+  }
+
+  Map<String, int> getAdminConsoleCounts() {
+    int scalar(String sql, [List<Object?> args = const []]) {
+      final row = db.select(sql, args).first;
+      final v = row['c'];
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      return 0;
+    }
+
+    final now = DateTime.now().toUtc().toIso8601String();
+    return <String, int>{
+      'adminUsers': scalar('SELECT COUNT(*) AS c FROM admin_users'),
+      'adminUsersDisabled':
+          scalar('SELECT COUNT(*) AS c FROM admin_users WHERE disabled_at IS NOT NULL'),
+      'endUsers': scalar('SELECT COUNT(*) AS c FROM users'),
+      'endUsersDisabled':
+          scalar('SELECT COUNT(*) AS c FROM users WHERE disabled_at IS NOT NULL'),
+      'activeEndUserSessions': scalar(
+        'SELECT COUNT(*) AS c FROM sessions WHERE revoked_at IS NULL AND expires_at > ?',
+        [now],
+      ),
+      'activeAdminSessions': scalar(
+        'SELECT COUNT(*) AS c FROM admin_sessions WHERE revoked_at IS NULL AND expires_at > ?',
+        [now],
+      ),
+    };
+  }
+
+  void setAdminUserDisabled(String adminUserId, {required bool disabled}) {
+    if (disabled) {
+      db.execute(
+        'UPDATE admin_users SET disabled_at = ? WHERE id = ? AND disabled_at IS NULL',
+        [DateTime.now().toUtc().toIso8601String(), adminUserId],
+      );
+    } else {
+      db.execute(
+        'UPDATE admin_users SET disabled_at = NULL WHERE id = ?',
+        [adminUserId],
+      );
+    }
+  }
+
+  void updateAdminUserRole(String adminUserId, String role) {
+    db.execute(
+        'UPDATE admin_users SET role = ? WHERE id = ?', [role, adminUserId]);
+  }
+
+  void updateAdminUserPasswordHash(String adminUserId, String passwordHash) {
+    db.execute('UPDATE admin_users SET password_hash = ? WHERE id = ?',
+        [passwordHash, adminUserId]);
+  }
+
+  List<Map<String, dynamic>> listAdminSessionsForAdminUser(String adminUserId) {
+    final rows = db.select(
+      '''SELECT id, admin_user_id, created_at, expires_at, last_seen_at, revoked_at
+         FROM admin_sessions
+         WHERE admin_user_id = ?
+         ORDER BY created_at DESC''',
+      [adminUserId],
+    );
+    final byId = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final createdAt = _dt(row['created_at']);
+      final expiresAt = _dt(row['expires_at']);
+      final lastSeenAt = _dt(row['last_seen_at']);
+      final revokedAt = _dt(row['revoked_at']);
+      final isRevoked = revokedAt != null;
+      final isExpired =
+          expiresAt != null && expiresAt.isBefore(DateTime.now().toUtc());
+      final map = <String, dynamic>{
+        'id': row['id'],
+        'adminUserId': row['admin_user_id'],
+        'createdAt': createdAt?.toIso8601String(),
+        'expiresAt': expiresAt?.toIso8601String(),
+        'lastSeenAt': lastSeenAt?.toIso8601String(),
+        'revokedAt': revokedAt?.toIso8601String(),
+        'isActive': !isRevoked && !isExpired,
+      };
+      final id = (map['id'] as String?) ?? '';
+      final existing = byId[id];
+      if (existing == null) {
+        byId[id] = map;
+      } else {
+        final existingActive = existing['isActive'] == true ? 1 : 0;
+        final newActive = map['isActive'] == true ? 1 : 0;
+        final existingSeen = DateTime.tryParse(
+                (existing['lastSeenAt'] ?? existing['createdAt'] ?? '')
+                    as String) ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        final newSeen = DateTime.tryParse(
+                (map['lastSeenAt'] ?? map['createdAt'] ?? '') as String) ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        if (newActive > existingActive ||
+            (newActive == existingActive && newSeen.isAfter(existingSeen))) {
+          byId[id] = map;
+        }
+      }
+    }
+    final list = byId.values.toList();
+    list.sort((a, b) {
+      final as = DateTime.tryParse(
+              (a['lastSeenAt'] ?? a['createdAt'] ?? '') as String) ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      final bs = DateTime.tryParse(
+              (b['lastSeenAt'] ?? b['createdAt'] ?? '') as String) ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      return bs.compareTo(as);
+    });
+    return list;
+  }
+
+  bool revokeAdminSessionById(String sessionId,
+      {required String adminUserId}) {
+    db.execute(
+      '''UPDATE admin_sessions SET revoked_at = ?
+         WHERE id = ? AND admin_user_id = ? AND revoked_at IS NULL''',
+      [DateTime.now().toUtc().toIso8601String(), sessionId, adminUserId],
+    );
+    final changed = db.select('SELECT changes() AS c').first['c'] as int? ?? 0;
+    return changed > 0;
+  }
+
   void createAdminSession({
     required String sessionId,
     required String tokenHash,
@@ -1405,6 +1549,18 @@ class AppDb {
     }
   }
 
+  /// Clears ephemeral passkey pending logins/challenges for an admin (metadata only).
+  /// Used on disable/reset/role-change to prevent completion of stale ceremonies.
+  void clearAdminPendingLoginsForUser(String adminUserId) {
+    db.execute('DELETE FROM admin_pending_logins WHERE admin_user_id = ?',
+        [adminUserId]);
+  }
+
+  void clearAdminWebAuthnChallengesForUser(String adminUserId) {
+    db.execute('DELETE FROM admin_webauthn_challenges WHERE admin_user_id = ?',
+        [adminUserId]);
+  }
+
   void insertAdminAuditLog(AdminAuditRecord record) {
     db.execute(
       '''INSERT INTO admin_audit_log
@@ -1428,29 +1584,154 @@ class AppDb {
   }
 
   List<Map<String, dynamic>> listAdminAuditLogs({int limit = 100, int offset = 0}) {
+    return listAdminAuditLogsFiltered(limit: limit, offset: offset);
+  }
+
+  List<Map<String, dynamic>> listAdminAuditLogsFiltered({
+    int limit = 100,
+    int offset = 0,
+    String? action,
+    String? actorAdminId,
+    String? targetType,
+    String? targetId,
+    String? outcome,
+    DateTime? from,
+    DateTime? to,
+  }) {
+    final where = <String>[];
+    final args = <Object?>[];
+
+    void addEq(String col, String? value) {
+      if (value == null) return;
+      where.add('$col = ?');
+      args.add(value);
+    }
+
+    addEq('action', action);
+    addEq('actor_admin_id', actorAdminId);
+    addEq('target_type', targetType);
+    addEq('target_id', targetId);
+    addEq('outcome', outcome);
+    if (from != null) {
+      where.add('created_at >= ?');
+      args.add(from.toUtc().toIso8601String());
+    }
+    if (to != null) {
+      where.add('created_at <= ?');
+      args.add(to.toUtc().toIso8601String());
+    }
+
+    final whereSql = where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}';
     final rows = db.select(
       '''SELECT id, actor_admin_id, actor_role, action, target_type, target_id, reason, request_id, ip, outcome, metadata_json, created_at
          FROM admin_audit_log
+         $whereSql
          ORDER BY created_at DESC
          LIMIT ? OFFSET ?''',
-      [limit, offset],
+      [...args, limit, offset],
     );
+    return rows.map(_rowToAdminAuditJson).toList();
+  }
+
+  /// Controlled audit-log prune. Deletes rows older than [cutoff] ONLY.
+  ///
+  /// The audit table is append-only via triggers; this method temporarily drops
+  /// the delete/update guards inside a single IMMEDIATE transaction, performs the
+  /// delete, recreates the guards, then commits. It returns the number of deleted
+  /// rows. Callers MUST audit the result (counts only) as a normal audit insert
+  /// after this returns (insert is allowed by triggers).
+  ///
+  /// If [retentionDays] <= 0, this is a no-op and returns 0.
+  int pruneAdminAuditLogs({required int retentionDays}) {
+    if (retentionDays <= 0) return 0;
+    final cutoff = DateTime.now()
+        .toUtc()
+        .subtract(Duration(days: retentionDays))
+        .toIso8601String();
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      db.execute('DROP TRIGGER IF EXISTS trg_admin_audit_log_no_update');
+      db.execute('DROP TRIGGER IF EXISTS trg_admin_audit_log_no_delete');
+      db.execute('DELETE FROM admin_audit_log WHERE created_at < ?', [cutoff]);
+      final deleted =
+          db.select('SELECT changes() AS c').first['c'] as int? ?? 0;
+      db.execute('''
+        CREATE TRIGGER IF NOT EXISTS trg_admin_audit_log_no_update
+        BEFORE UPDATE ON admin_audit_log
+        BEGIN
+          SELECT RAISE(ABORT, 'admin_audit_log is append-only');
+        END;
+      ''');
+      db.execute('''
+        CREATE TRIGGER IF NOT EXISTS trg_admin_audit_log_no_delete
+        BEFORE DELETE ON admin_audit_log
+        BEGIN
+          SELECT RAISE(ABORT, 'admin_audit_log is append-only');
+        END;
+      ''');
+      db.execute('COMMIT');
+      return deleted;
+    } catch (_) {
+      try {
+        // Best-effort restore guards before rollback/after failure.
+        db.execute('''
+          CREATE TRIGGER IF NOT EXISTS trg_admin_audit_log_no_update
+          BEFORE UPDATE ON admin_audit_log
+          BEGIN
+            SELECT RAISE(ABORT, 'admin_audit_log is append-only');
+          END;
+        ''');
+        db.execute('''
+          CREATE TRIGGER IF NOT EXISTS trg_admin_audit_log_no_delete
+          BEFORE DELETE ON admin_audit_log
+          BEGIN
+            SELECT RAISE(ABORT, 'admin_audit_log is append-only');
+          END;
+        ''');
+      } catch (_) {}
+      try {
+        db.execute('ROLLBACK');
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  /// Safe aggregate counts for abuse/rate-limit summary (metadata only).
+  /// Returns action/outcome counts from audit log since [since].
+  List<Map<String, dynamic>> countAdminAuditActionsSince(DateTime since,
+      {int limit = 200}) {
+    final rows = db.select('''
+      SELECT action, outcome, COUNT(*) AS c
+      FROM admin_audit_log
+      WHERE created_at >= ?
+      GROUP BY action, outcome
+      ORDER BY c DESC, action ASC, outcome ASC
+      LIMIT ?
+    ''', [since.toUtc().toIso8601String(), limit]);
     return rows
-        .map((row) => <String, dynamic>{
-              'id': row['id'],
-              'actorAdminId': row['actor_admin_id'],
-              'actorRole': row['actor_role'],
-              'action': row['action'],
-              'targetType': row['target_type'],
-              'targetId': row['target_id'],
-              'reason': row['reason'],
-              'requestId': row['request_id'],
-              'ip': row['ip'],
-              'outcome': row['outcome'],
-              'metadataJson': row['metadata_json'],
-              'createdAt': row['created_at'],
+        .map((r) => <String, dynamic>{
+              'action': r['action'],
+              'outcome': r['outcome'],
+              'count': (r['c'] as int?) ?? 0,
             })
         .toList();
+  }
+
+  Map<String, dynamic> _rowToAdminAuditJson(Row row) {
+    return <String, dynamic>{
+      'id': row['id'],
+      'actorAdminId': row['actor_admin_id'],
+      'actorRole': row['actor_role'],
+      'action': row['action'],
+      'targetType': row['target_type'],
+      'targetId': row['target_id'],
+      'reason': row['reason'],
+      'requestId': row['request_id'],
+      'ip': row['ip'],
+      'outcome': row['outcome'],
+      'metadataJson': row['metadata_json'],
+      'createdAt': row['created_at'],
+    };
   }
 
   AdminUserRecord _rowToAdminUser(Row row) {

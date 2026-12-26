@@ -82,6 +82,10 @@
           </div>
           <pre id="health-json" class="json">Loading...</pre>
         </div>
+        <div class="card">
+          <div class="card-head"><h3>Metrics & config (safe)</h3><button id="refresh-metrics" class="btn ghost">Refresh</button></div>
+          <pre id="metrics-json" class="json">Loading...</pre>
+        </div>
       </section>
 
       <section id="view-users" class="view hidden">
@@ -108,9 +112,10 @@
           <pre id="user-detail" class="json">Select a user.</pre>
           <div class="row actions">
             <input id="reason" type="text" placeholder="Reason (required for actions)" />
+            <input id="session-id" type="text" placeholder="Session id (optional, selective revoke)" />
             <button id="disable-user" class="btn danger">Disable access</button>
             <button id="enable-user" class="btn">Enable access</button>
-            <button id="revoke-user" class="btn warn">Revoke sessions</button>
+            <button id="revoke-user" class="btn warn">Revoke session(s)</button>
           </div>
           <div id="user-action-msg" class="muted small"></div>
         </div>
@@ -120,7 +125,21 @@
         <div class="card">
           <div class="card-head">
             <h3>Audit log</h3>
-            <button id="refresh-audit" class="btn ghost">Refresh</button>
+            <div class="row">
+              <button id="refresh-audit" class="btn ghost">Refresh</button>
+              <button id="export-audit" class="btn">Export JSONL</button>
+            </div>
+          </div>
+          <div class="row actions">
+            <input id="audit-action" type="text" placeholder="Action" />
+            <input id="audit-actor" type="text" placeholder="Actor admin id" />
+            <input id="audit-target-type" type="text" placeholder="Target type" />
+            <input id="audit-target-id" type="text" placeholder="Target id" />
+            <input id="audit-outcome" type="text" placeholder="Outcome" />
+          </div>
+          <div class="row actions">
+            <input id="audit-prune-reason" type="text" placeholder="Prune reason (owner, retention must be enabled)" />
+            <button id="prune-audit" class="btn danger">Prune old audit</button>
           </div>
           <div class="table-wrap">
             <table class="table">
@@ -128,31 +147,65 @@
               <tbody id="audit-body"><tr><td colspan="6" class="muted">No data.</td></tr></tbody>
             </table>
           </div>
+          <div id="audit-msg" class="muted small"></div>
         </div>
       </section>
 
       <section id="view-admins" class="view hidden">
         <div class="card">
           <div class="card-head">
-            <h3>Admin users (owner)</h3>
+            <h3>Admin users</h3>
             <button id="refresh-admins" class="btn ghost">Refresh</button>
           </div>
           <div class="table-wrap">
             <table class="table">
               <thead><tr><th>ID</th><th>Username</th><th>Role</th><th>MFA</th><th>Last login</th><th></th></tr></thead>
-              <tbody id="admins-body"><tr><td colspan="6" class="muted">Owner only.</td></tr></tbody>
+              <tbody id="admins-body"><tr><td colspan="6" class="muted">No data.</td></tr></tbody>
             </table>
           </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Create / manage admin (owner)</h3></div>
           <div class="row actions">
-            <input id="reset-target" type="text" placeholder="Target admin id" />
-            <input id="reset-reason" type="text" placeholder="Reason (required)" />
-            <button id="reset-mfa" class="btn danger">Reset target MFA</button>
+            <input id="new-admin-username" type="text" placeholder="New admin username" />
+            <input id="new-admin-password" type="password" placeholder="New admin password" />
+            <select id="new-admin-role"><option value="ops">ops</option><option value="support_readonly">support_readonly</option><option value="auditor">auditor</option><option value="owner">owner</option></select>
+            <button id="create-admin" class="btn primary">Create admin</button>
+          </div>
+          <div class="row actions">
+            <input id="admin-target" type="text" placeholder="Target admin id" />
+            <input id="admin-reason" type="text" placeholder="Reason (required)" />
+          </div>
+          <div class="row actions">
+            <select id="admin-role"><option value="ops">ops</option><option value="support_readonly">support_readonly</option><option value="auditor">auditor</option><option value="owner">owner</option></select>
+            <button id="set-admin-role" class="btn">Set role</button>
+            <button id="disable-admin" class="btn danger">Disable admin</button>
+            <button id="enable-admin" class="btn">Enable admin</button>
+          </div>
+          <div class="row actions">
+            <input id="admin-new-password" type="password" placeholder="New password (for reset)" />
+            <button id="reset-admin-password" class="btn warn">Reset password</button>
+            <button id="reset-mfa" class="btn danger">Reset MFA</button>
+            <button id="revoke-admin-sessions" class="btn warn">Revoke sessions</button>
+            <button id="view-admin-sessions" class="btn ghost">View sessions</button>
           </div>
           <div id="admins-msg" class="muted small"></div>
+          <pre id="admin-sessions" class="json">Select admin to view sessions.</pre>
         </div>
       </section>
 
       <section id="view-settings" class="view hidden">
+        <div class="card">
+          <div class="card-head"><h3>My sessions</h3><button id="refresh-my-sessions" class="btn ghost">Refresh</button></div>
+          <p class="muted">Active admin sessions for this account (metadata only).</p>
+          <div class="row actions">
+            <input id="my-session-id" type="text" placeholder="Session id (optional for selective revoke)" />
+            <button id="revoke-my-session" class="btn warn">Revoke selected/all-except-current</button>
+          </div>
+          <pre id="my-sessions" class="json">Loading...</pre>
+          <div id="my-sessions-msg" class="muted small"></div>
+        </div>
+
         <div class="card">
           <div class="card-head"><h3>My security (MFA)</h3><span id="mfa-state" class="pill">-</span></div>
           <p class="muted">Enroll TOTP, confirm to enable, or regenerate recovery codes. Secrets are shown once.</p>

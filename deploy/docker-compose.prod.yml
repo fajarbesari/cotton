@@ -1,0 +1,98 @@
+# Production deployment (single VPS) behind Cloudflare Tunnel.
+# No secrets in this file. Copy deploy/.env.example to deploy/.env and fill values.
+#
+# Images are published to GHCR by .github/workflows/cd.yml.
+# Pin IMAGE_TAG to a release tag or commit SHA for deterministic rollouts/rollbacks.
+
+name: cotton
+
+services:
+  backend:
+    image: ghcr.io/${GHCR_NAMESPACE:?Set GHCR_NAMESPACE (e.g. your-github-user-or-org)}/cotton-backend:${IMAGE_TAG:-latest}
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      PORT: "3000"
+      DB_PATH: /data/cotton_backend.db
+      LOG_FORMAT: json
+      TRUST_PROXY: "true"
+    volumes:
+      - backend_data:/data
+      - backend_backups:/backups
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    networks:
+      - cotton_internal
+
+  admin_web:
+    image: ghcr.io/${GHCR_NAMESPACE:?Set GHCR_NAMESPACE (e.g. your-github-user-or-org)}/cotton-admin-web:${IMAGE_TAG:-latest}
+    environment:
+      # Nginx proxies /admin/v1/* to this origin (same-origin admin topology).
+      BACKEND_ORIGIN: http://backend:3000
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+    networks:
+      - cotton_internal
+
+  landing_page:
+    image: ghcr.io/${GHCR_NAMESPACE:?Set GHCR_NAMESPACE (e.g. your-github-user-or-org)}/cotton-landing-page:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+    networks:
+      - cotton_internal
+
+  cloudflared:
+    image: ${CLOUDFLARED_IMAGE:-cloudflare/cloudflared:latest}
+    command: tunnel --no-autoupdate run
+    environment:
+      # Set TUNNEL_TOKEN in deploy/.env (Cloudflare Zero Trust dashboard).
+      # Passed explicitly so the tunnel container does not receive backend secrets.
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in deploy/.env}
+    depends_on:
+      admin_web:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+      landing_page:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - cotton_internal
+
+volumes:
+  backend_data:
+    name: cotton_backend_data
+  backend_backups:
+    name: cotton_backend_backups
+
+networks:
+  cotton_internal:
+    name: cotton_internal
+    driver: bridge

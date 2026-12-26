@@ -83,6 +83,12 @@ class AppConfig {
   final String adminPasskeyRpName;
   final List<String> adminPasskeyOrigins;
   final int adminPasskeyChallengeTtlSeconds;
+  // Minimal passwordless passkey login (phase 2 preview). Disabled by default.
+  // When false, password step-up remains required for passkey login.
+  final bool adminPasskeyPasswordlessEnabled;
+
+  // Audit retention. 0 disables pruning (default).
+  final int adminAuditRetentionDays;
 
   const AppConfig({
     required this.port,
@@ -121,6 +127,8 @@ class AppConfig {
     required this.adminPasskeyRpName,
     required this.adminPasskeyOrigins,
     required this.adminPasskeyChallengeTtlSeconds,
+    required this.adminPasskeyPasswordlessEnabled,
+    required this.adminAuditRetentionDays,
   });
 
   // Backward-compat getters used by existing code/tests if any.
@@ -426,6 +434,10 @@ class AppConfig {
     final adminPasskeyChallengeTtlSeconds = readInt(
         'ADMIN_PASSKEY_CHALLENGE_TTL_SECONDS', '300',
         min: 60, max: 600);
+    final adminPasskeyPasswordlessEnabled =
+        readBool('ADMIN_PASSKEY_PASSWORDLESS_ENABLED', false);
+    final adminAuditRetentionDays =
+        readInt('ADMIN_AUDIT_RETENTION_DAYS', '0', min: 0, max: 36500);
     if (adminPasskeysEnabled) {
       if (adminPasskeyRpId.isEmpty) {
         throw const FormatException(
@@ -486,6 +498,8 @@ class AppConfig {
       adminPasskeyRpName: adminPasskeyRpName,
       adminPasskeyOrigins: adminPasskeyOrigins,
       adminPasskeyChallengeTtlSeconds: adminPasskeyChallengeTtlSeconds,
+      adminPasskeyPasswordlessEnabled: adminPasskeyPasswordlessEnabled,
+      adminAuditRetentionDays: adminAuditRetentionDays,
     );
   }
 }
