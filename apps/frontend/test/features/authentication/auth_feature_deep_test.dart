@@ -119,22 +119,22 @@ void main() {
     setUp(() => model = RegisterModel());
 
     test('happy path: valid username/password returns null', () {
-      expect(model.usernameValidator('validUser', 'empty', 'short'), isNull);
+      expect(model.emailValidator('user@example.com', 'empty', 'invalid'), isNull);
       expect(model.passwordValidator('validPass1', 'empty', 'short'), isNull);
     });
 
     test('negative: null or empty returns empty message', () {
-      expect(model.usernameValidator(null, 'empty', 'short'), 'empty');
-      expect(model.usernameValidator('', 'empty', 'short'), 'empty');
+      expect(model.emailValidator(null, 'empty', 'invalid'), 'empty');
+      expect(model.emailValidator('  ', 'empty', 'invalid'), 'empty');
       expect(model.passwordValidator(null, 'empty', 'short'), 'empty');
       expect(model.passwordValidator('', 'empty', 'short'), 'empty');
     });
 
-    test('edge case: length boundary (<= 5 username, <= 8 password is invalid)', () {
-      expect(model.usernameValidator('12345', 'empty', 'short'), 'short');
-      expect(model.usernameValidator('123456', 'empty', 'short'), isNull);
-      expect(model.passwordValidator('12345678', 'empty', 'short'), 'short');
-      expect(model.passwordValidator('123456789', 'empty', 'short'), isNull);
+    test('edge case: malformed email and password shorter than 8 are invalid', () {
+      expect(model.emailValidator('alice', 'empty', 'invalid'), 'invalid');
+      expect(model.emailValidator('alice@example', 'empty', 'invalid'), 'invalid');
+      expect(model.passwordValidator('1234567', 'empty', 'short'), 'short');
+      expect(model.passwordValidator('12345678', 'empty', 'short'), isNull);
     });
 
     test('regression: obsecureModify toggles value', () {
@@ -192,14 +192,35 @@ void main() {
       expect(again?.id, user.id);
     });
 
+    test('registration refuses an invalid email and creates nothing', () async {
+      for (final email in ['alice01', 'alice01@example', 'a..b@example.com']) {
+        await expectLater(
+          AuthModel().registration(Login(username: email, password: 'password123')),
+          throwsA(isA<AuthException>().having((e) => e.code, 'code', 'auth.email_invalid')),
+        );
+      }
+      expect(userRepo.users, isEmpty);
+    });
+
+    test('login ignores letter case in the email', () async {
+      final auth = AuthModel();
+      final user = await auth.registration(
+        const Login(username: 'alice01@example.com', password: 'password123'),
+      );
+      final again = await auth.authentication(
+        const Login(username: 'Alice01@Example.com', password: 'password123'),
+      );
+      expect(again?.id, user.id);
+    });
+
     test('happy path: registration creates user only (no session persisted)', () async {
       final auth = AuthModel();
-      final login = const Login(username: 'alice01', password: 'password123');
+      final login = const Login(username: ' Alice01@Example.com ', password: 'password123');
 
       final user = await auth.registration(login);
 
       expect(user.firstname, 'alice01');
-      expect(user.login.username, 'alice01');
+      expect(user.login.username, 'alice01@example.com');
       expect(user.login.password, isNot('password123'));
       expect(Tokenize.isV2(user.login.password), isTrue);
 
@@ -209,12 +230,12 @@ void main() {
       expect(secure.store.containsKey(user.login.password), isFalse);
 
       expect(userRepo.users.length, 1);
-      expect(userRepo.users.first.login.username, 'alice01');
+      expect(userRepo.users.first.login.username, 'alice01@example.com');
     });
 
     test('negative: registration fails when username already exists', () async {
       final auth = AuthModel();
-      const login = Login(username: 'alice01', password: 'password123');
+      const login = Login(username: 'alice01@example.com', password: 'password123');
       userRepo.users.add(User(id: 1, login: login, firstname: 'alice01'));
 
       await expectLater(() => auth.registration(login), throwsA(anything));
@@ -222,7 +243,7 @@ void main() {
 
     test('edge case: registration uses salted v2 hash (not deterministic)', () async {
       final auth = AuthModel();
-      const login = Login(username: 'alice01', password: 'password123');
+      const login = Login(username: 'alice01@example.com', password: 'password123');
 
       final user = await auth.registration(login);
       final other = await Tokenize.create('password123');
@@ -279,7 +300,7 @@ void main() {
       locator.registerSingleton<SecureStorage>(secure);
 
       final auth = AuthModel();
-      const login = Login(username: 'alice01', password: 'password123');
+      const login = Login(username: 'alice01@example.com', password: 'password123');
       final hashed = (await Tokenize.create('password123')).encoded;
       final user = User(id: 10, login: Login(username: 'alice01', password: hashed), firstname: 'alice01');
       userRepo.users.add(user);
@@ -372,23 +393,23 @@ void main() {
 
     test('integration: register then authenticate then restore session', () async {
       final auth = AuthModel();
-      const login = Login(username: 'bobuser', password: 'password123');
+      const login = Login(username: 'bobuser@example.com', password: 'password123');
 
       final registered = await auth.registration(login);
-      expect(registered.login.username, 'bobuser');
+      expect(registered.login.username, 'bobuser@example.com');
 
       // simulate repo having the registered user (repo.createUser was fire-and-forget)
       final hashed = registered.login.password;
       userRepo.users
         ..clear()
-        ..add(User(id: 1, login: Login(username: 'bobuser', password: hashed), firstname: 'bobuser'));
+        ..add(User(id: 1, login: Login(username: 'bobuser@example.com', password: hashed), firstname: 'bobuser'));
 
       final authed = await auth.authentication(login);
       expect(authed, isNotNull);
 
       final restored = await auth.get();
       expect(restored, isNotNull);
-      expect(restored!.login.username, 'bobuser');
+      expect(restored!.login.username, 'bobuser@example.com');
     });
   });
 }

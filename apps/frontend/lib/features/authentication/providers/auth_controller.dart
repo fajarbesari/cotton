@@ -80,12 +80,20 @@ class AuthStateController extends _$AuthStateController {
 
   Future<void> register(Login login) async {
     try {
-      state = state.copyWith(isLoading: true);
+      state = state.copyWith(isLoading: true, error: null);
 
-      final user = await _auth.registration(login);
+      // The backend goes first, so an email it refuses never becomes an account
+      // that exists on this device only.
+      final checked = await _auth.checkRegistration(login);
+      final sync = ref.read(cottonSyncServiceProvider);
+      final registered = await sync.registerBackend(
+        username: checked.username,
+        password: checked.password,
+      );
+      final user = await _auth.registration(checked);
 
       state = state.copyWith(user: user, isLoading: false);
-      unawaited(_backendSignInAndSync(login, user));
+      if (registered) unawaited(_finishBackendSignIn(sync, checked, user));
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false, user: null);
     }
@@ -121,10 +129,10 @@ class AuthStateController extends _$AuthStateController {
     );
     final user = await _auth.adoptVerified(login);
     state = state.copyWith(isAuthenticated: true, user: user, isLoading: false);
-    unawaited(_finishNewDeviceSignIn(sync, login, user));
+    unawaited(_finishBackendSignIn(sync, login, user));
   }
 
-  Future<void> _finishNewDeviceSignIn(
+  Future<void> _finishBackendSignIn(
     CottonSyncService sync,
     Login login,
     User user,

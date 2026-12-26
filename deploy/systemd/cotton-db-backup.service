@@ -1,0 +1,12 @@
+[Unit]
+Description=Back up the Cotton SQLite database
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# This user needs Docker access and must own the backup directory.
+User=fujitsu
+ExecStart=/usr/bin/env bash /opt/cotton/deploy/backup-db.sh
+Nice=10
+TimeoutStartSec=10min

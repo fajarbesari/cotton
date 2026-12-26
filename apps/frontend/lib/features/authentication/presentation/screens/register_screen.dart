@@ -22,7 +22,11 @@ class RegisterScreen extends HookConsumerWidget {
     final lang = ref.watch(currentLanguageControllerProvider);
     final l10n = AppLocalizations.of(context);
     useEffect(() {
-      unawaited(Future.microtask(() => ref.read(authStateControllerProvider.notifier).clearError()));
+      unawaited(
+        Future.microtask(
+          () => ref.read(authStateControllerProvider.notifier).clearError(),
+        ),
+      );
       return null;
     }, const []);
     final authState = ref.watch(authStateControllerProvider);
@@ -36,7 +40,9 @@ class RegisterScreen extends HookConsumerWidget {
 
     ref.listen(authStateControllerProvider, (_, value) {
       if (value.user != null) {
-        context.showSnackBar(l10n?.registersuccessful ?? lang?.registersuccessful ?? '');
+        context.showSnackBar(
+          l10n?.registersuccessful ?? lang?.registersuccessful ?? '',
+        );
         username.clear();
         password.clear();
         context.pop();
@@ -51,38 +57,57 @@ class RegisterScreen extends HookConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const HeadlineRegister(),
-                  const SizedBox(height: 32),
-                  if (authState.error != null) ...[
-                    CottonInlineAlert(
-                      type: CottonInlineAlertType.error,
-                      title: l10n?.registerErrorGeneric ?? "Couldn't create account. Try again.",
-                      message: authState.error!,
-                    ),
+              child: Form(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const HeadlineRegister(),
+                    const SizedBox(height: 32),
+                    if (authState.error != null) ...[
+                      CottonInlineAlert(
+                        type: CottonInlineAlertType.error,
+                        title:
+                            l10n?.registerErrorGeneric ??
+                            "Couldn't create account. Try again.",
+                        message: _friendlyError(authState.error!, l10n),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    const FormRegister(),
+                    const SizedBox(height: 20),
+                    const RegisterButton(),
                     const SizedBox(height: 16),
-                  ],
-                  const FormRegister(),
-                  const SizedBox(height: 20),
-                  const RegisterButton(),
-                  const SizedBox(height: 16),
-                  Center(
-                    child: Text(
-                      l10n?.trustLocalEncrypted ?? 'Encrypted and stored on this device.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: CottonPalette.of(context).textSecondary,
-                          ),
+                    Center(
+                      child: Text(
+                        l10n?.trustLocalEncrypted ??
+                            'Encrypted and stored on this device.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: CottonPalette.of(context).textSecondary,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  String _friendlyError(String error, AppLocalizations? l10n) {
+    if (error.contains('auth.email_taken')) {
+      return l10n?.registerErrorEmailTaken ??
+          'This email is already registered. Sign in instead.';
+    }
+    if (error.contains('auth.email_invalid')) {
+      return l10n?.emailInvalidValidation ??
+          'Enter a valid email address, like name@example.com.';
+    }
+    return l10n?.registerErrorRejected ??
+        "The server didn't accept this registration. Try again later.";
   }
 }

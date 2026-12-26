@@ -179,6 +179,36 @@ class CottonSyncService {
     );
   }
 
+  /// Registers a new backend account. Returns false when the backend cannot be
+  /// reached, so the account can start offline and register at a later login.
+  Future<bool> registerBackend({
+    required String username,
+    required String password,
+  }) async {
+    await _inFlight; // never switch accounts in the middle of a sync
+    try {
+      await _api.register(username: username, password: password);
+      return true;
+    } on CottonApiException catch (e) {
+      if (e.isServerError) return false;
+      throw switch (e) {
+        _ when e.isConflict => AuthException(
+          'Email is already registered',
+          null,
+          'auth.email_taken',
+        ),
+        _ when e.errorCode == 'invalid_email' => AuthException(
+          'Email is not valid',
+          null,
+          'auth.email_invalid',
+        ),
+        _ => AuthException('Registration refused', null, 'auth.register_refused'),
+      };
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Signs in to an account that must already exist on the backend, for a device
   /// that does not know it yet. Never registers. Follow it with
   /// [finishBackendSignIn] once the local user exists.

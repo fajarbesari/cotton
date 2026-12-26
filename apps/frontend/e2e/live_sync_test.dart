@@ -247,7 +247,7 @@ class Device {
 void main() {
   late Backend backend;
   var users = 0;
-  String newUser() => 'e2e-user-${users++}';
+  String newUser() => 'e2e-user-${users++}@example.com';
 
   setUpAll(() async {
     // Desktop code path: file databases through FFI instead of a plugin.

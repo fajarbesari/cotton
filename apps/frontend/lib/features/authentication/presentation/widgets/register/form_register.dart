@@ -13,7 +13,7 @@ class FormRegister extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(currentLanguageControllerProvider);
     final l10n = AppLocalizations.of(context);
-    final notifier = ref.read(registerControllerProvider.notifier);
+    final notifier = ref.watch(registerControllerProvider.notifier);
 
     final username = ref.watch(
       textEditingControllerProvider(label: lang?.username ?? ''),
@@ -27,12 +27,18 @@ class FormRegister extends HookConsumerWidget {
       children: [
         CottonTextField(
           controller: username,
-          label: l10n?.username ?? 'Username',
-          hintText: l10n?.registerUsernameHint ?? 'Choose a username',
-          helperText: l10n?.registerUsernameHelper ?? 'At least 3 characters.',
-          prefixIcon: Icons.person_outline_rounded,
+          label: l10n?.emailLabel ?? 'Email',
+          hintText: l10n?.emailHint ?? 'name@example.com',
+          helperText: l10n?.emailHelper ?? "You'll use it to sign in on any device.",
+          prefixIcon: Icons.mail_outline_rounded,
+          keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
-          validator: (value) => notifier.usernameValidator(value),
+          validator: (value) => notifier.emailValidator(
+            value,
+            empty: l10n?.emailEmptyValidation ?? "Email can't be empty.",
+            invalid: l10n?.emailInvalidValidation ??
+                'Enter a valid email address, like name@example.com.',
+          ),
         ),
         const SizedBox(height: 16),
         CottonTextField(

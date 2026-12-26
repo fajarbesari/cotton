@@ -55,7 +55,7 @@ Forbidden fields (e.g. `secretKey`, `plaintext`/`note`, `pin`, `key`, `amk`, `de
 - `GET /health` (liveness)
 - `GET /ready` (readiness: DB open + required schema present)
 - `GET /metrics` (safe counters only; optional bearer token via `METRICS_TOKEN`)
-- `POST /api/auth/register`
+- `POST /api/auth/register` (`username` must be a valid email address: 400 `invalid_email`, 409 `email_taken`; login also accepts older plain usernames)
 - `POST /api/auth/login`
 - `POST /api/auth/refresh`
 - `POST /api/auth/logout`

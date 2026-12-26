@@ -3,6 +3,7 @@ import 'package:shelf_router/shelf_router.dart';
 
 import '../auth.dart';
 import '../db.dart';
+import '../email.dart';
 import '../http.dart';
 
 /// Auth routes (DB-backed).
@@ -71,6 +72,14 @@ void registerAuthRoutes(Router router, AppDb db) {
     if (username is! String || username.trim().isEmpty) {
       return badRequest('username is required');
     }
+    // New accounts are identified by email. Login still accepts older usernames.
+    final normalized = normalizeEmail(username);
+    if (normalized == null) {
+      return jsonResponse(
+        {'error': 'A valid email address is required', 'code': 'invalid_email'},
+        statusCode: 400,
+      );
+    }
     if (password is! String || password.length < 8) {
       return badRequest('password is required (min 8 chars)');
     }
@@ -83,9 +92,9 @@ void registerAuthRoutes(Router router, AppDb db) {
       return badRequest(e.message);
     }
 
-    final normalized = username.trim().toLowerCase();
     if (db.findUserByUsername(normalized) != null) {
-      return jsonResponse({'error': 'Username already exists'},
+      return jsonResponse(
+          {'error': 'Email already registered', 'code': 'email_taken'},
           statusCode: 409);
     }
 

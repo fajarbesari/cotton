@@ -1,13 +1,9 @@
-class RegisterModel {
-  final int _usernameLength = 5;
+import '../../../../core/utils/email.dart';
 
-  String? usernameValidator(String? value, String empty, String char) {
-    if (value == null || value.isEmpty) {
-      return empty;
-    } else if (value.length <= _usernameLength) {
-      return char;
-    }
-    return null;
+class RegisterModel {
+  String? emailValidator(String? value, String empty, String invalid) {
+    if (value == null || value.trim().isEmpty) return empty;
+    return normalizeEmail(value) == null ? invalid : null;
   }
 
   final int _passwordLength = 8;
@@ -15,7 +11,7 @@ class RegisterModel {
     if (value == null || value.isEmpty) {
       return empty;
     }
-    if (value.length <= _passwordLength) {
+    if (value.length < _passwordLength) {
       return char;
     }
     return null;

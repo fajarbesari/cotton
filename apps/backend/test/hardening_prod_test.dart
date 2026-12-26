@@ -62,7 +62,7 @@ void main() {
       addTearDown(app.close);
 
       final reg = await app.requestJson('POST', '/api/auth/register', body: {
-        'username': 'met_user',
+        'username': 'met_user@example.com',
         'password': 'password123',
       });
       final token =
@@ -124,9 +124,9 @@ void main() {
 
       // Would be limited by policy if store worked; but store throws => fail open.
       final r1 = await app.requestJson('POST', '/api/auth/login',
-          body: {'username': 'nobody', 'password': 'wrongpass1'});
+          body: {'username': 'nobody@example.com', 'password': 'wrongpass1'});
       final r2 = await app.requestJson('POST', '/api/auth/login',
-          body: {'username': 'nobody', 'password': 'wrongpass1'});
+          body: {'username': 'nobody@example.com', 'password': 'wrongpass1'});
       expect(r1['status'], 401);
       expect(r2['status'], 401);
     });
@@ -146,7 +146,7 @@ void main() {
       addTearDown(app.close);
 
       final res = await app.requestJson('POST', '/api/auth/login',
-          body: {'username': 'nobody', 'password': 'wrongpass1'});
+          body: {'username': 'nobody@example.com', 'password': 'wrongpass1'});
       expect(res['status'], 503);
       expect((res['body'] as Map<String, dynamic>)['code'],
           'rate_limiter_unavailable');

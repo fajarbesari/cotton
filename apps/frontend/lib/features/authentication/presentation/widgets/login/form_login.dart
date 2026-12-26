@@ -26,9 +26,10 @@ class FormLogin extends HookConsumerWidget {
       children: [
         CottonTextField(
           controller: usernameController,
-          label: l10n?.username ?? 'Username',
-          hintText: l10n?.loginUsernameHint ?? 'Enter your username',
+          label: l10n?.loginIdentifierLabel ?? 'Email or username',
+          hintText: l10n?.loginIdentifierHint ?? 'Enter your email or username',
           prefixIcon: Icons.person_outline_rounded,
+          keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
         ),
         const SizedBox(height: 16),
