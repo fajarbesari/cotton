@@ -42,6 +42,8 @@ class TestApp {
     String adminPasskeyRpName = 'Cotton Admin',
     List<String> adminPasskeyOrigins = const ['http://localhost:5174'],
     int adminPasskeyChallengeTtlSeconds = 300,
+    bool adminPasskeyPasswordlessEnabled = false,
+    int adminAuditRetentionDays = 0,
     AppConfig? config,
   }) {
     Uint8List? keyBytes;
@@ -90,6 +92,8 @@ class TestApp {
       adminPasskeyRpName: adminPasskeyRpName,
       adminPasskeyOrigins: adminPasskeyOrigins,
       adminPasskeyChallengeTtlSeconds: adminPasskeyChallengeTtlSeconds,
+      adminPasskeyPasswordlessEnabled: adminPasskeyPasswordlessEnabled,
+      adminAuditRetentionDays: adminAuditRetentionDays,
       config: config,
     );
     return TestApp(db, handler, metrics);
@@ -113,6 +117,8 @@ class TestApp {
     String adminPasskeyRpName = 'Cotton Admin',
     List<String> adminPasskeyOrigins = const ['http://localhost:5174'],
     int adminPasskeyChallengeTtlSeconds = 300,
+    bool adminPasskeyPasswordlessEnabled = false,
+    int adminAuditRetentionDays = 0,
     AppConfig? config,
   }) {
     final router = Router(
@@ -153,6 +159,9 @@ class TestApp {
             'ADMIN_MFA_MAX_ATTEMPTS': '$adminMfaMaxAttempts',
             'ADMIN_MFA_LOCK_MINUTES': '$adminMfaLockMinutes',
             'ADMIN_PASSKEYS_ENABLED': adminPasskeysEnabled ? 'true' : 'false',
+            'ADMIN_PASSKEY_PASSWORDLESS_ENABLED':
+                adminPasskeyPasswordlessEnabled ? 'true' : 'false',
+            'ADMIN_AUDIT_RETENTION_DAYS': '$adminAuditRetentionDays',
             if (adminPasskeysEnabled) 'ADMIN_RP_ID': adminPasskeyRpId,
             if (adminPasskeysEnabled) 'ADMIN_RP_NAME': adminPasskeyRpName,
             if (adminPasskeysEnabled)

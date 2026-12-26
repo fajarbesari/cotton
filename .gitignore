@@ -2,3 +2,12 @@
 .opencode/
 .DS_Store
 Thumbs.db
+
+# local backend sqlite db
+apps/backend/cotton_backend.db
+apps/backend/cotton_backend.db-shm
+apps/backend/cotton_backend.db-wal
+cotton_backend.db
+cotton_backend.db-shm
+cotton_backend.db-wal
+

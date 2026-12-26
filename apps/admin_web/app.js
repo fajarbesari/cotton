@@ -240,14 +240,27 @@ async function exportAudit() {
     msg.textContent = 'Export downloaded.';
   } catch (e) { msg.textContent = e.data?.error || e.message; handleAuthError(e); }
 }
+async function pruneAudit() {
+  const msg = $('audit-msg'); msg.textContent = '';
+  const reason = $('audit-prune-reason').value.trim();
+  if (!reason) { msg.textContent = 'Prune reason is required.'; return; }
+  if (!confirm('Prune old audit rows per retention config? This is controlled but destructive.')) return;
+  try {
+    const data = await api('/admin/v1/audit/prune', { method:'POST', body: JSON.stringify({ reason }) });
+    msg.textContent = 'Pruned. deleted=' + (data.deletedCount ?? '-') + ' cutoff=' + (data.cutoff ?? '-');
+    await loadAudit();
+  } catch (e) { msg.textContent = e.data?.error || e.message; handleAuthError(e); }
+}
 async function loadMetrics() {
   const el = $('metrics-json'); if(!el) return;
   try {
-    const [metrics, config] = await Promise.all([
+    const [metrics, config, featureFlags, abuse] = await Promise.all([
       api('/admin/v1/metrics').catch(e=>({error:e.message, detail:e.data})),
       api('/admin/v1/config').catch(e=>({error:e.message, detail:e.data})),
+      api('/admin/v1/feature-flags').catch(e=>({error:e.message, detail:e.data})),
+      api('/admin/v1/abuse/summary').catch(e=>({error:e.message, detail:e.data})),
     ]);
-    el.textContent = JSON.stringify({metrics, config}, null, 2);
+    el.textContent = JSON.stringify({metrics, config, featureFlags, abuse}, null, 2);
   } catch (e) { el.textContent = JSON.stringify({error:e.message}, null, 2); }
 }
 
@@ -570,6 +583,7 @@ function bind() {
   $('revoke-user').addEventListener('click', () => userAction('revoke-sessions'));
   $('refresh-audit').addEventListener('click', loadAudit);
   $('export-audit').addEventListener('click', exportAudit);
+  $('prune-audit').addEventListener('click', pruneAudit);
   $('refresh-metrics').addEventListener('click', loadMetrics);
   $('refresh-admins').addEventListener('click', loadAdmins);
   $('create-admin').addEventListener('click', createAdminUser);

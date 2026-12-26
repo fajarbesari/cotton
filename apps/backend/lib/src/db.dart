@@ -1549,6 +1549,18 @@ class AppDb {
     }
   }
 
+  /// Clears ephemeral passkey pending logins/challenges for an admin (metadata only).
+  /// Used on disable/reset/role-change to prevent completion of stale ceremonies.
+  void clearAdminPendingLoginsForUser(String adminUserId) {
+    db.execute('DELETE FROM admin_pending_logins WHERE admin_user_id = ?',
+        [adminUserId]);
+  }
+
+  void clearAdminWebAuthnChallengesForUser(String adminUserId) {
+    db.execute('DELETE FROM admin_webauthn_challenges WHERE admin_user_id = ?',
+        [adminUserId]);
+  }
+
   void insertAdminAuditLog(AdminAuditRecord record) {
     db.execute(
       '''INSERT INTO admin_audit_log
@@ -1619,6 +1631,90 @@ class AppDb {
       [...args, limit, offset],
     );
     return rows.map(_rowToAdminAuditJson).toList();
+  }
+
+  /// Controlled audit-log prune. Deletes rows older than [cutoff] ONLY.
+  ///
+  /// The audit table is append-only via triggers; this method temporarily drops
+  /// the delete/update guards inside a single IMMEDIATE transaction, performs the
+  /// delete, recreates the guards, then commits. It returns the number of deleted
+  /// rows. Callers MUST audit the result (counts only) as a normal audit insert
+  /// after this returns (insert is allowed by triggers).
+  ///
+  /// If [retentionDays] <= 0, this is a no-op and returns 0.
+  int pruneAdminAuditLogs({required int retentionDays}) {
+    if (retentionDays <= 0) return 0;
+    final cutoff = DateTime.now()
+        .toUtc()
+        .subtract(Duration(days: retentionDays))
+        .toIso8601String();
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      db.execute('DROP TRIGGER IF EXISTS trg_admin_audit_log_no_update');
+      db.execute('DROP TRIGGER IF EXISTS trg_admin_audit_log_no_delete');
+      db.execute('DELETE FROM admin_audit_log WHERE created_at < ?', [cutoff]);
+      final deleted =
+          db.select('SELECT changes() AS c').first['c'] as int? ?? 0;
+      db.execute('''
+        CREATE TRIGGER IF NOT EXISTS trg_admin_audit_log_no_update
+        BEFORE UPDATE ON admin_audit_log
+        BEGIN
+          SELECT RAISE(ABORT, 'admin_audit_log is append-only');
+        END;
+      ''');
+      db.execute('''
+        CREATE TRIGGER IF NOT EXISTS trg_admin_audit_log_no_delete
+        BEFORE DELETE ON admin_audit_log
+        BEGIN
+          SELECT RAISE(ABORT, 'admin_audit_log is append-only');
+        END;
+      ''');
+      db.execute('COMMIT');
+      return deleted;
+    } catch (_) {
+      try {
+        // Best-effort restore guards before rollback/after failure.
+        db.execute('''
+          CREATE TRIGGER IF NOT EXISTS trg_admin_audit_log_no_update
+          BEFORE UPDATE ON admin_audit_log
+          BEGIN
+            SELECT RAISE(ABORT, 'admin_audit_log is append-only');
+          END;
+        ''');
+        db.execute('''
+          CREATE TRIGGER IF NOT EXISTS trg_admin_audit_log_no_delete
+          BEFORE DELETE ON admin_audit_log
+          BEGIN
+            SELECT RAISE(ABORT, 'admin_audit_log is append-only');
+          END;
+        ''');
+      } catch (_) {}
+      try {
+        db.execute('ROLLBACK');
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  /// Safe aggregate counts for abuse/rate-limit summary (metadata only).
+  /// Returns action/outcome counts from audit log since [since].
+  List<Map<String, dynamic>> countAdminAuditActionsSince(DateTime since,
+      {int limit = 200}) {
+    final rows = db.select('''
+      SELECT action, outcome, COUNT(*) AS c
+      FROM admin_audit_log
+      WHERE created_at >= ?
+      GROUP BY action, outcome
+      ORDER BY c DESC, action ASC, outcome ASC
+      LIMIT ?
+    ''', [since.toUtc().toIso8601String(), limit]);
+    return rows
+        .map((r) => <String, dynamic>{
+              'action': r['action'],
+              'outcome': r['outcome'],
+              'count': (r['c'] as int?) ?? 0,
+            })
+        .toList();
   }
 
   Map<String, dynamic> _rowToAdminAuditJson(Row row) {

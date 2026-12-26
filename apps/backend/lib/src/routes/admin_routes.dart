@@ -271,8 +271,12 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
       );
 
   // POST /admin/v1/auth/passkey/login/options
-  // Verifies password (step-up after password) and returns passkey assertion options.
-  // Generic failures avoid account enumeration.
+  // Default: verifies password (step-up after password) and returns passkey assertion options.
+  // Minimal passwordless mode (feature-flagged): when mode=="passwordless" and
+  // ADMIN_PASSKEY_PASSWORDLESS_ENABLED=true, accepts username without password and
+  // issues options only if the admin has an active passkey. Generic failures avoid
+  // obvious account enumeration; limitations are documented in code/spec (no
+  // discoverable/usernameless flow, username still required).
   router.post('/auth/passkey/login/options', (Request request) async {
     if (!config.adminPasskeysEnabled) return passkeysDisabled();
     if (config.adminPasskeyRpId.isEmpty || config.adminPasskeyOrigins.isEmpty) {
@@ -287,18 +291,34 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     }
     final username = body['username'];
     final password = body['password'];
+    final mode = body['mode'];
+    final wantsPasswordless = mode == 'passwordless';
     if (username is! String || username.trim().isEmpty) {
       return badRequest('username is required');
     }
-    if (password is! String || password.isEmpty) {
-      return badRequest('password is required');
+    if (wantsPasswordless && !config.adminPasskeyPasswordlessEnabled) {
+      return jsonResponse(
+        {
+          'error': 'Passwordless passkey login is not enabled',
+          'code': 'passkey_passwordless_disabled',
+        },
+        statusCode: 400,
+      );
+    }
+    if (!wantsPasswordless) {
+      if (password is! String || password.isEmpty) {
+        return badRequest('password is required');
+      }
+    } else {
+      // Passwordless mode: password must not be required/provided as the factor.
+      if (password is String && password.isNotEmpty) {
+        return badRequest('password must not be provided in passwordless mode');
+      }
     }
 
     final normalized = username.trim().toLowerCase();
     final admin = db.findAdminUserByUsername(normalized);
-    if (admin == null ||
-        admin.isDisabled ||
-        !verifyAdminPassword(password, admin.passwordHash)) {
+    if (admin == null || admin.isDisabled) {
       writeAdminAuditLog(
         db,
         request,
@@ -308,13 +328,34 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
         targetType: 'admin_user',
         targetId: admin?.id,
         outcome: 'failure',
-        metadata: {'username': normalized},
+        metadata: {'username': normalized, 'mode': wantsPasswordless ? 'passwordless' : 'password_stepup'},
       );
       incAdminMetric(request, 'admin_login_failures');
       return jsonResponse(
         {'error': 'Invalid credentials', 'code': 'invalid_credentials'},
         statusCode: 401,
       );
+    }
+
+    if (!wantsPasswordless) {
+      if (password is! String || !verifyAdminPassword(password, admin.passwordHash)) {
+        writeAdminAuditLog(
+          db,
+          request,
+          actorAdminId: admin.id,
+          actorRole: admin.role,
+          action: 'admin.passkey.login_options.failure',
+          targetType: 'admin_user',
+          targetId: admin.id,
+          outcome: 'failure',
+          metadata: {'username': normalized, 'mode': 'password_stepup'},
+        );
+        incAdminMetric(request, 'admin_login_failures');
+        return jsonResponse(
+          {'error': 'Invalid credentials', 'code': 'invalid_credentials'},
+          statusCode: 401,
+        );
+      }
     }
 
     final credentials = db.listAdminWebAuthnCredentials(admin.id);
@@ -1641,6 +1682,8 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     }
     db.setAdminUserDisabled(id, disabled: true);
     db.revokeAllAdminSessionsForUser(id);
+    db.clearAdminPendingLoginsForUser(id);
+    db.clearAdminWebAuthnChallengesForUser(id);
     writeAdminAuditLog(db, request,
         actorAdminId: actorId,
         actorRole: actorRole,
@@ -1762,6 +1805,8 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     db.updateAdminUserRole(id, role);
     // Role change revokes target sessions (privilege change).
     db.revokeAllAdminSessionsForUser(id);
+    db.clearAdminPendingLoginsForUser(id);
+    db.clearAdminWebAuthnChallengesForUser(id);
     writeAdminAuditLog(db, request,
         actorAdminId: actorId,
         actorRole: actorRole,
@@ -1831,6 +1876,8 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     }
     db.updateAdminUserPasswordHash(id, hashAdminPassword(password));
     db.revokeAllAdminSessionsForUser(id);
+    db.clearAdminPendingLoginsForUser(id);
+    db.clearAdminWebAuthnChallengesForUser(id);
     writeAdminAuditLog(db, request,
         actorAdminId: actorId,
         actorRole: actorRole,
@@ -1891,6 +1938,8 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
 
     db.resetAdminMfaState(target.id);
     db.revokeAllAdminSessionsForUser(target.id);
+    db.clearAdminPendingLoginsForUser(target.id);
+    db.clearAdminWebAuthnChallengesForUser(target.id);
 
     writeAdminAuditLog(db, request,
         actorAdminId: actorId,
@@ -2280,6 +2329,74 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     );
   });
 
+  authed.post('/audit/prune', (Request request) async {
+    final role = currentAdminRole(request) ?? '';
+    final adminId = currentAdminId(request);
+    if (adminId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    // Destructive retention operation: owner-only (admin.users.manage).
+    if (!AdminPermissions.allows(role, AdminPermissions.adminUsersManage)) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: adminId,
+          actorRole: role,
+          action: 'admin.authz.denied',
+          outcome: 'denied',
+          metadata: {
+            'permission': AdminPermissions.adminUsersManage,
+            'action': 'admin.audit.prune',
+          });
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final String reason;
+    try {
+      reason = requireReason(body);
+    } on FormatException catch (e) {
+      return badRequest(e.message);
+    }
+
+    final retentionDays = config.adminAuditRetentionDays;
+    if (retentionDays <= 0) {
+      return jsonResponse({
+        'error': 'Audit retention pruning is disabled',
+        'code': 'audit_prune_disabled',
+      }, statusCode: 409);
+    }
+
+    final cutoff = DateTime.now().toUtc().subtract(Duration(days: retentionDays));
+    final deleted = db.pruneAdminAuditLogs(retentionDays: retentionDays);
+
+    // Audit the prune result (metadata/counts only). This is a normal insert.
+    writeAdminAuditLog(db, request,
+        actorAdminId: adminId,
+        actorRole: role,
+        action: 'admin.audit.prune',
+        targetType: 'admin_audit_log',
+        targetId: null,
+        reason: reason,
+        outcome: 'success',
+        metadata: {
+          'deletedCount': deleted,
+          'retentionDays': retentionDays,
+          'cutoff': cutoff.toIso8601String(),
+        });
+
+    return jsonResponse({
+      'ok': true,
+      'deletedCount': deleted,
+      'retentionDays': retentionDays,
+      'cutoff': cutoff.toIso8601String(),
+    });
+  });
+
   authed.get('/metrics', (Request request) async {
     final role = currentAdminRole(request) ?? '';
     if (!AdminPermissions.allows(role, AdminPermissions.metricsRead)) {
@@ -2297,6 +2414,98 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     });
   });
 
+  authed.get('/abuse/summary', (Request request) async {
+    final role = currentAdminRole(request) ?? '';
+    if (!AdminPermissions.allows(role, AdminPermissions.metricsRead)) {
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+    final now = DateTime.now().toUtc();
+    final since24h = now.subtract(const Duration(hours: 24));
+    final metrics = request.context[metricsContextKey];
+    final metricsJson =
+        metrics is AppMetrics ? metrics.toJson() : <String, Object?>{};
+
+    // Safe aggregate audit counts (metadata only) for auth/admin failures.
+    final grouped = db.countAdminAuditActionsSince(since24h, limit: 500);
+    bool isFailureOutcome(String? outcome) {
+      final o = (outcome ?? '').toLowerCase();
+      return o == 'failure' || o == 'denied' || o == 'error';
+    }
+    bool isAuthOrAbuseAction(String? action) {
+      final a = action ?? '';
+      return a.contains('login') ||
+          a.contains('mfa') ||
+          a.contains('passkey') ||
+          a.contains('authz') ||
+          a.contains('rate') ||
+          a.contains('disable') ||
+          a.contains('revoke') ||
+          a.contains('reset');
+    }
+
+    final failures = <Map<String, dynamic>>[];
+    var totalFailures24h = 0;
+    var authFailures24h = 0;
+    for (final row in grouped) {
+      final action = row['action'] as String?;
+      final outcome = row['outcome'] as String?;
+      final count = (row['count'] as int?) ?? 0;
+      if (isFailureOutcome(outcome)) {
+        totalFailures24h += count;
+        if (isAuthOrAbuseAction(action)) authFailures24h += count;
+        if (isAuthOrAbuseAction(action)) {
+          failures.add({
+            'action': action,
+            'outcome': outcome,
+            'count': count,
+          });
+        }
+      }
+    }
+
+    // Small named-metric extraction (safe counters only).
+    final named = (metricsJson['named'] is Map)
+        ? Map<String, dynamic>.from(metricsJson['named'] as Map)
+        : <String, dynamic>{};
+    int namedInt(String key) {
+      final v = named[key];
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      return 0;
+    }
+
+    return jsonResponse({
+      'window': {
+        'since': since24h.toIso8601String(),
+        'until': now.toIso8601String(),
+        'hours': 24,
+      },
+      'metrics': {
+        'requestsTotal': metricsJson['requests_total'] ?? 0,
+        'responses4xx': metricsJson['responses_4xx'] ?? 0,
+        'responses5xx': metricsJson['responses_5xx'] ?? 0,
+        'responses401': metricsJson['responses_401'] ?? 0,
+        'responses403': metricsJson['responses_403'] ?? 0,
+        'responses429': metricsJson['responses_429'] ?? 0,
+        'rateLimitStoreErrors': metricsJson['rate_limit_store_errors'] ?? 0,
+        'requestTimeouts': metricsJson['request_timeouts'] ?? 0,
+        'adminLoginFailures': namedInt('admin_login_failures'),
+        'adminLoginSuccess': namedInt('admin_login_success'),
+        'adminPasskeyRegisterFailures':
+            namedInt('admin_passkey_register_failure'),
+        'adminPasskeyRegisterSuccess':
+            namedInt('admin_passkey_register_success'),
+      },
+      'auditFailures24h': {
+        'totalFailures': totalFailures24h,
+        'authRelatedFailures': authFailures24h,
+        'items': failures.take(100).toList(),
+      },
+      // Metadata only. No IPs, no tokens, no secrets, no ciphertext.
+    });
+  });
+
   authed.get('/config', (Request request) async {
     final role = currentAdminRole(request) ?? '';
     if (!AdminPermissions.allows(role, AdminPermissions.adminConfigRead)) {
@@ -2308,12 +2517,14 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
       'adminMfaRequired': config.adminMfaRequired,
       'adminMfaIssuerSet': config.adminMfaIssuer.trim().isNotEmpty,
       'adminPasskeysEnabled': config.adminPasskeysEnabled,
+      'adminPasskeyPasswordlessEnabled': config.adminPasskeyPasswordlessEnabled,
       'adminPasskeyRpIdSet': config.adminPasskeyRpId.trim().isNotEmpty,
       'adminPasskeyRpNameSet': config.adminPasskeyRpName.trim().isNotEmpty,
       'adminPasskeyOriginsConfigured': config.adminPasskeyOrigins.isNotEmpty,
       'adminPasskeyOriginsCount': config.adminPasskeyOrigins.length,
       'adminPasskeyChallengeTtlSeconds': config.adminPasskeyChallengeTtlSeconds,
       'adminAccessTokenTtlSeconds': config.adminAccessTokenTtlSeconds,
+      'adminAuditRetentionDays': config.adminAuditRetentionDays,
       'rateLimit': {
         'adminAuth': {
           'maxRequests': config.adminAuthRateLimit.maxRequests,
@@ -2333,6 +2544,25 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
         'lockMinutes': config.adminMfaLockMinutes,
       },
       // Explicitly no secrets: no passwords, keys, tokens, origins values, RP ID value.
+    });
+  });
+
+  authed.get('/feature-flags', (Request request) async {
+    final role = currentAdminRole(request) ?? '';
+    if (!AdminPermissions.allows(role, AdminPermissions.adminConfigRead)) {
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+    return jsonResponse({
+      'flags': {
+        'adminConsoleEnabled': config.adminConsoleEnabled,
+        'adminMfaRequired': config.adminMfaRequired,
+        'adminPasskeysEnabled': config.adminPasskeysEnabled,
+        'adminPasskeyPasswordlessEnabled': config.adminPasskeyPasswordlessEnabled,
+        'adminAuditRetentionDays': config.adminAuditRetentionDays,
+        'adminAuditRetentionEnabled': config.adminAuditRetentionDays > 0,
+      },
+      // Safe runtime flags only; no secrets.
     });
   });
 

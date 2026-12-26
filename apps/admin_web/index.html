@@ -137,6 +137,10 @@
             <input id="audit-target-id" type="text" placeholder="Target id" />
             <input id="audit-outcome" type="text" placeholder="Outcome" />
           </div>
+          <div class="row actions">
+            <input id="audit-prune-reason" type="text" placeholder="Prune reason (owner, retention must be enabled)" />
+            <button id="prune-audit" class="btn danger">Prune old audit</button>
+          </div>
           <div class="table-wrap">
             <table class="table">
               <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Outcome</th><th>Reason</th></tr></thead>
