@@ -217,30 +217,43 @@ Notes:
 
 ### DB backup / restore (SQLite volume)
 
-Backup (while running; uses sqlite3 `.backup`):
+`deploy/backup-db.sh` takes a WAL-safe snapshot while the backend runs, checks its integrity, and writes `cotton_backend_<UTC time>.db.gz` to `/var/backups/cotton`. The systemd timer runs it every 6 hours. Backups older than 30 days are deleted, but the newest 10 always stay.
+
+Install once on the host. The service runs as `fujitsu`; change `User=` if the host has another Docker user:
 
 ```bash
 cd /opt/cotton
-mkdir -p ./backups
-TS=$(date -u +%Y%m%d-%H%M%S)
-docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T backend \
-  sqlite3 /data/cotton_backend.db ".backup '/backups/cotton_backend_${TS}.db'"
-docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T backend \
-  sqlite3 "/backups/cotton_backend_${TS}.db" "PRAGMA integrity_check;"
+sudo install -d -m 700 -o fujitsu -g fujitsu /var/backups/cotton
+sudo cp deploy/systemd/cotton-db-backup.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now cotton-db-backup.timer
 ```
 
-Restore (destructive; STOP backend first):
+Back up now, and check the result:
+
+```bash
+sudo systemctl start cotton-db-backup.service
+journalctl -u cotton-db-backup.service -n 20 --no-pager
+systemctl list-timers cotton-db-backup.timer
+```
+
+Restore (destructive: replaces every change made since the backup):
 
 ```bash
 cd /opt/cotton
-docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env stop backend
-# copy known-good backup over /data/cotton_backend.db inside the volume (operator-controlled)
-# then remove stale WAL/SHM if present and start:
-docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env start backend
-docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T backend wget -qO- http://127.0.0.1:3000/ready
+BACKUP=/var/backups/cotton/cotton_backend_<UTC time>.db.gz
+COMPOSE="docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env"
+gzip -t "$BACKUP"
+sudo systemctl start cotton-db-backup.service   # keep the current state, if it is still readable
+$COMPOSE stop backend
+gzip -dc "$BACKUP" | $COMPOSE run --rm -T --no-deps --entrypoint sh backend -c \
+  'cat > /data/restore.db && sqlite3 /data/restore.db "PRAGMA integrity_check;" | grep -qx ok &&
+   rm -f /data/cotton_backend.db-wal /data/cotton_backend.db-shm && mv /data/restore.db /data/cotton_backend.db'
+$COMPOSE start backend
+$COMPOSE exec -T backend wget -qO- http://127.0.0.1:3000/ready
 ```
 
-Keep off-host encrypted backups and run restore drills (see infra decisions doc).
+These backups are on the same disk as the database. Keep off-host encrypted backups and run restore drills (see infra decisions doc).
 
 ## 8. GitHub Secrets / Variables (CD)
 
