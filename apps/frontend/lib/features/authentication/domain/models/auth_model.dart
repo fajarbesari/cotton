@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../../core/exceptions/cotton_exception.dart';
 import '../../../../core/locator_service.dart';
+import '../../../../core/utils/email.dart';
 import '../../../../core/utils/tokenize.dart';
 import '../../../../repositories/user_repository.dart';
 import '../../../../services/preferences.dart';
@@ -52,7 +53,9 @@ class AuthModel {
       throw AuthException('No registered users found', null, 'auth.no_users');
     }
 
-    final usernameMatches = users.where((e) => e.login.username == username).toList();
+    final usernameMatches = users
+        .where((e) => e.login.username.toLowerCase() == username.toLowerCase())
+        .toList();
     if (usernameMatches.isEmpty) {
       throw AuthException('Invalid username or password', null, 'auth.invalid_credentials');
     }
@@ -108,48 +111,42 @@ class AuthModel {
     final user = await _userRepository.createUser(
       User(
         login: login.copyWith(username: username, password: passwordHash.encoded),
-        firstname: username,
+        firstname: _displayName(username),
       ),
     );
     await _persistSession(user, user.login.password);
     return user;
   }
 
-  Future<User> registration(Login login) async {
-    final username = login.username.trim();
-    final password = login.password;
-
-    if (username.isEmpty) {
-      throw AuthException('Username is required', null, 'auth.username_required');
+  /// Checks a registration before anything is created, here or on the backend.
+  /// Returns [login] with the email in its stored form.
+  Future<Login> checkRegistration(Login login) async {
+    final email = normalizeEmail(login.username);
+    if (email == null) {
+      throw AuthException('Email is not valid', null, 'auth.email_invalid');
     }
-    if (username.length <= 5) {
-      throw AuthException('Username is too short', null, 'auth.username_too_short');
-    }
-    if (password.isEmpty) {
-      throw AuthException('Password is required', null, 'auth.password_required');
-    }
-    if (password.length <= 8) {
+    if (login.password.length < 8) {
       throw AuthException('Password is too short', null, 'auth.password_too_short');
     }
-
-    final users = await _userRepository.get();
-
-    final usernameExists = users.any((e) => e.login.username == username);
-    if (usernameExists) {
-      throw AuthException('Username "$username" is already taken', null, 'auth.username_taken');
+    if (await existsLocally(email)) {
+      throw AuthException('Email is already registered', null, 'auth.email_taken');
     }
-
-    final passwordHash = await Tokenize.create(password);
-    final hashedLogin = login.copyWith(username: username, password: passwordHash.encoded);
-
-    final newUser = User(
-      login: hashedLogin,
-      firstname: username,
-    );
-
-    final created = await _userRepository.createUser(newUser);
-    return created;
+    return login.copyWith(username: email);
   }
+
+  Future<User> registration(Login login) async {
+    final checked = await checkRegistration(login);
+    final passwordHash = await Tokenize.create(checked.password);
+    return _userRepository.createUser(
+      User(
+        login: checked.copyWith(password: passwordHash.encoded),
+        firstname: _displayName(checked.username),
+      ),
+    );
+  }
+
+  /// The part of an email before the @, or the whole username.
+  String _displayName(String username) => username.split('@').first;
 
   Future<bool> deletation() async {
     try {

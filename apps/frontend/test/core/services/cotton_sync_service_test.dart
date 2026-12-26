@@ -205,6 +205,15 @@ void main() {
         expect(paths, ['/api/auth/login']);
       });
 
+      test('registerBackend reports refusals and tolerates an outage', () async {
+        Future<bool> register(int status) => serviceAnswering(status, [])
+            .registerBackend(username: 'a@example.com', password: 'password123');
+
+        await expectLater(register(409), authError('auth.email_taken'));
+        await expectLater(register(429), authError('auth.register_refused'));
+        expect(await register(503), isFalse);
+      });
+
       test('reports a server failure separately', () async {
         await expectLater(
           serviceAnswering(503, [])

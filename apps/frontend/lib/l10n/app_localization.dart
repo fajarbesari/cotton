@@ -1111,6 +1111,60 @@ abstract class AppLocalizations {
   /// **'At least 8 characters. Use something you can remember.'**
   String get registerPasswordHelper;
 
+  /// No description provided for @emailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get emailLabel;
+
+  /// No description provided for @emailHint.
+  ///
+  /// In en, this message translates to:
+  /// **'name@example.com'**
+  String get emailHint;
+
+  /// No description provided for @emailHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll use it to sign in on any device.'**
+  String get emailHelper;
+
+  /// No description provided for @emailEmptyValidation.
+  ///
+  /// In en, this message translates to:
+  /// **'Email can\'t be empty.'**
+  String get emailEmptyValidation;
+
+  /// No description provided for @emailInvalidValidation.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address, like name@example.com.'**
+  String get emailInvalidValidation;
+
+  /// No description provided for @loginIdentifierLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email or username'**
+  String get loginIdentifierLabel;
+
+  /// No description provided for @loginIdentifierHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your email or username'**
+  String get loginIdentifierHint;
+
+  /// No description provided for @registerErrorEmailTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'This email is already registered. Sign in instead.'**
+  String get registerErrorEmailTaken;
+
+  /// No description provided for @registerErrorRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The server didn\'t accept this registration. Try again later.'**
+  String get registerErrorRejected;
+
   /// No description provided for @registerErrorExists.
   ///
   /// In en, this message translates to:

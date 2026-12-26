@@ -1,6 +1,5 @@
 import 'package:cotton/core/controllers/current_language_controller.dart';
 import 'package:cotton/features/authentication/providers/auth_controller.dart';
-import 'package:cotton/features/authentication/providers/register_controller.dart';
 import 'package:cotton/features/authentication/domain/entities/login.dart';
 import 'package:cotton/core/providers/text_editing_provider.dart';
 import 'package:cotton/l10n/app_localization.dart';
@@ -26,10 +25,7 @@ class RegisterButton extends ConsumerWidget {
 
     Future<void> onRegister() async {
       ref.read(authStateControllerProvider.notifier).clearError();
-      final registerNotifier = ref.read(registerControllerProvider.notifier);
-      final usernameError = registerNotifier.usernameValidator(username.text);
-      final passwordError = registerNotifier.passwordValidator(password.text);
-      if (usernameError != null || passwordError != null) return;
+      if (!Form.of(context).validate()) return;
 
       final login = Login(
         username: username.text.trim(),

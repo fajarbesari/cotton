@@ -87,7 +87,7 @@ void main() {
       final adminToken =
           (adminRes['body'] as Map<String, dynamic>)['accessToken'] as String;
 
-      final userRes = await registerUser('alice', 'password123');
+      final userRes = await registerUser('alice@example.com', 'password123');
       final userToken = ((userRes['body'] as Map<String, dynamic>)['accessToken']
           as String);
 
@@ -125,7 +125,7 @@ void main() {
       expect(health['status'], 403);
 
       // But support can read users.
-      await registerUser('bob', 'password123');
+      await registerUser('bob@example.com', 'password123');
       final users = await app.requestJson('GET', '/admin/v1/users',
           bearerToken: token);
       expect(users['status'], 200);
@@ -138,7 +138,7 @@ void main() {
           (adminLoginRes['body'] as Map<String, dynamic>)['accessToken']
               as String;
 
-      final reg = await registerUser('carol', 'password123');
+      final reg = await registerUser('carol@example.com', 'password123');
       final regBody = reg['body'] as Map<String, dynamic>;
       final userId = (regBody['user'] as Map<String, dynamic>)['id'] as String;
       final userToken = regBody['accessToken'] as String;
@@ -163,7 +163,7 @@ void main() {
       expect(syncBody['code'], anyOf('unauthorized', 'account_disabled'));
 
       // Login blocked.
-      final login = await loginUser('carol', 'password123');
+      final login = await loginUser('carol@example.com', 'password123');
       expect(login['status'], 403);
       expect((login['body'] as Map<String, dynamic>)['code'], 'account_disabled');
 
@@ -182,7 +182,7 @@ void main() {
         body: {'reason': 'resolved'},
       );
       expect(enable['status'], 200);
-      final login2 = await loginUser('carol', 'password123');
+      final login2 = await loginUser('carol@example.com', 'password123');
       expect(login2['status'], 200);
     });
 
@@ -192,14 +192,14 @@ void main() {
           ((await adminLogin())['body'] as Map<String, dynamic>)['accessToken']
               as String;
 
-      final reg = await registerUser('dave', 'password123');
+      final reg = await registerUser('dave@example.com', 'password123');
       final regBody = reg['body'] as Map<String, dynamic>;
       final userId = (regBody['user'] as Map<String, dynamic>)['id'] as String;
       final access1 = regBody['accessToken'] as String;
       final refresh1 = regBody['refreshToken'] as String;
 
       // Second session
-      final login2 = await loginUser('dave', 'password123');
+      final login2 = await loginUser('dave@example.com', 'password123');
       final login2Body = login2['body'] as Map<String, dynamic>;
       final access2 = login2Body['accessToken'] as String;
 
@@ -227,7 +227,7 @@ void main() {
           401);
 
       // User can login again (not disabled, just sessions revoked).
-      final login3 = await loginUser('dave', 'password123');
+      final login3 = await loginUser('dave@example.com', 'password123');
       expect(login3['status'], 200);
     });
 
@@ -238,7 +238,7 @@ void main() {
           ((await adminLogin())['body'] as Map<String, dynamic>)['accessToken']
               as String;
 
-      final reg = await registerUser('eve', 'password123');
+      final reg = await registerUser('eve@example.com', 'password123');
       final regBody = reg['body'] as Map<String, dynamic>;
       final userId = (regBody['user'] as Map<String, dynamic>)['id'] as String;
       final userToken = regBody['accessToken'] as String;
@@ -327,7 +327,7 @@ void main() {
       final detailBody = detail['body'] as Map<String, dynamic>;
       final user = detailBody['user'] as Map<String, dynamic>;
       expect(user['id'], userId);
-      expect(user['username'], 'eve');
+      expect(user['username'], 'eve@example.com');
       expect(user['hasKeyBundle'], isTrue);
       expect(user['keyBundleVersion'], 1);
       expect(user['encryptboxCount'], 1);
@@ -346,7 +346,7 @@ void main() {
           ((await adminLogin())['body'] as Map<String, dynamic>)['accessToken']
               as String;
 
-      final reg = await registerUser('frank', 'password123');
+      final reg = await registerUser('frank@example.com', 'password123');
       final userId =
           ((reg['body'] as Map<String, dynamic>)['user']
               as Map<String, dynamic>)['id'] as String;
@@ -2188,7 +2188,7 @@ void main() {
       final ownerToken = await loginToken(username: 'owner');
 
       // Generate some audit rows by doing actions.
-      final reg = await registerUser('alice', 'password123');
+      final reg = await registerUser('alice@example.com', 'password123');
       final userId = ((reg['body'] as Map<String, dynamic>)['user']
           as Map<String, dynamic>)['id'] as String;
       final disable = await app.requestJson(
@@ -2274,7 +2274,7 @@ void main() {
       seedAdmin(id: 'owner-1', username: 'owner');
       final ownerToken = await loginToken(username: 'owner');
 
-      final reg = await registerUser('bob', 'password123');
+      final reg = await registerUser('bob@example.com', 'password123');
       final userId = ((reg['body'] as Map<String, dynamic>)['user']
           as Map<String, dynamic>)['id'] as String;
       await app.requestJson(
@@ -2356,7 +2356,7 @@ void main() {
     test('metrics endpoint returns safe counters and counts', () async {
       seedAdmin(id: 'owner-1', username: 'owner');
       final ownerToken = await loginToken(username: 'owner');
-      await registerUser('carol', 'password123');
+      await registerUser('carol@example.com', 'password123');
 
       final res = await app.requestJson('GET', '/admin/v1/metrics', bearerToken: ownerToken);
       expect(res['status'], 200);

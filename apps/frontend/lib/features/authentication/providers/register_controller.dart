@@ -35,32 +35,21 @@ class RegisterController extends _$RegisterController {
   Lang? get lang =>
       ref.read(currentLanguageControllerProvider.notifier).current;
 
-  String? usernameValidator(String? value) {
-    final currentLang = lang;
-    final result = _register.usernameValidator(
-      value,
-      currentLang?.emptyUsernameValidation ?? 'Username is required',
-      currentLang?.charUsernameValidation ?? 'Username is too short',
-    );
-    // ignore: discarded_futures
-    Future.microtask(() {
-      state = state.copyWith(usernameValidation: result);
-    });
-    return result;
+  String? emailValidator(
+    String? value, {
+    required String empty,
+    required String invalid,
+  }) {
+    return _register.emailValidator(value, empty, invalid);
   }
 
   String? passwordValidator(String? value) {
     final currentLang = lang;
-    final result = _register.passwordValidator(
+    return _register.passwordValidator(
       value,
       currentLang?.emptyPasswordValidation ?? 'Password is required',
       currentLang?.charPasswordValidation ?? 'Password is too short',
     );
-    // ignore: discarded_futures
-    Future.microtask(() {
-      state = state.copyWith(passwordValidation: result);
-    });
-    return result;
   }
 
   bool get obsecure => _register.obsecurePassword;
