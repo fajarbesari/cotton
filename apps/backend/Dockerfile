@@ -18,6 +18,7 @@ FROM debian:bookworm-slim AS runtime
 RUN apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates libsqlite3-0 sqlite3 wget && \
     rm -rf /var/lib/apt/lists/* && \
+    ln -s "$(find /usr/lib -name libsqlite3.so.0 | head -n1)" /usr/lib/libsqlite3.so && \
     groupadd --system --gid 10001 cotton && \
     useradd --system --uid 10001 --gid cotton --home /app --shell /usr/sbin/nologin cotton && \
     mkdir -p /app /data /backups && \
