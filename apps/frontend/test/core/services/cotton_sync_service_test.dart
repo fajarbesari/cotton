@@ -1,6 +1,7 @@
 ﻿import 'dart:convert';
 
 import 'package:cotton/core/api/cotton_api_client.dart';
+import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/core/services/cotton_sync_service.dart';
 import 'package:cotton/services/secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -173,6 +174,44 @@ void main() {
       expect(loginCalls, 1);
       expect(registerCalls, 1, reason: '409 tells a wrong password from an unknown user');
       expect(storage.store.containsKey('cotton.backend.accessToken'), isFalse);
+    });
+
+    group('signInExistingBackend (account not on this device)', () {
+      CottonSyncService serviceAnswering(int status, List<String> paths) {
+        final client = MockClient((request) async {
+          paths.add(request.url.path);
+          return http.Response(
+            jsonEncode({'error': 'x'}),
+            status,
+            headers: {'content-type': 'application/json'},
+          );
+        });
+        return CottonSyncService(
+          CottonApiClient(client: client, baseUrl: 'http://localhost:3000'),
+          secureStorage: FakeSecureStorage(),
+        );
+      }
+
+      Matcher authError(String code) =>
+          throwsA(isA<AuthException>().having((e) => e.code, 'code', code));
+
+      test('reports wrong credentials and never registers', () async {
+        final paths = <String>[];
+        await expectLater(
+          serviceAnswering(401, paths)
+              .signInExistingBackend(username: 'alice', password: 'wrong'),
+          authError('auth.invalid_credentials'),
+        );
+        expect(paths, ['/api/auth/login']);
+      });
+
+      test('reports a server failure separately', () async {
+        await expectLater(
+          serviceAnswering(503, [])
+              .signInExistingBackend(username: 'alice', password: 'secret'),
+          authError('auth.backend_failed'),
+        );
+      });
     });
 
     test('signInOrRegisterBackend logs in again when the account appears during registration', () async {

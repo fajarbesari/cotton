@@ -26,6 +26,8 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
+  # Public origin compiled into the web app and the APK.
+  PUBLIC_BASE_URL: https://plung.squidward.fly
 
 jobs:
   build-and-push:
@@ -77,7 +79,7 @@ jobs:
           set -euo pipefail
           flutter --version
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --dart-define=COTTON_API_BASE_URL="$PUBLIC_BASE_URL"
           mkdir -p ../../dist/apk
           cp build/app/outputs/flutter-apk/app-release.apk ../../dist/apk/cotton.apk
           cp build/app/outputs/flutter-apk/app-release.apk "../../dist/apk/cotton-${{ steps.meta_tag.outputs.tag }}.apk"
@@ -108,6 +110,17 @@ jobs:
           cp dist/apk/cotton.apk apps/landing_page/public/downloads/cotton.apk
           echo "Bundled APK for landing page download:"
           ls -lh apps/landing_page/public/downloads/
+
+      - name: Build web app and bundle it into the landing page (/app/)
+        shell: bash
+        working-directory: apps/frontend
+        run: |
+          set -euo pipefail
+          flutter build web --release --csp --base-href /app/ --no-web-resources-cdn \
+            --dart-define=COTTON_API_BASE_URL="$PUBLIC_BASE_URL"
+          rm -rf ../landing_page/public/app
+          cp -r build/web ../landing_page/public/app
+          test -f ../landing_page/public/app/main.dart.js
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -381,6 +394,25 @@ jobs:
           set -euo pipefail
           # Authenticates to Cloudflare Access using the service token.
           # Secret values are never echoed.
+
+          # The dashboard copies tokens as "CF-Access-Client-Id: <value>"; keep the value only.
+          token_value() { printf '%s' "$1" | sed -E 's/^[[:space:]]*CF-Access-Client-(Id|Secret):[[:space:]]*//I' | tr -d '[:space:]"'; }
+          CF_ACCESS_CLIENT_ID="$(token_value "$CF_ACCESS_CLIENT_ID")"
+          CF_ACCESS_CLIENT_SECRET="$(token_value "$CF_ACCESS_CLIENT_SECRET")"
+          echo "::add-mask::$CF_ACCESS_CLIENT_ID"
+          echo "::add-mask::$CF_ACCESS_CLIENT_SECRET"
+
+          # Without this check, a refused token only shows up later as an SSH connection reset.
+          status="$(curl -sS -m 20 -o /dev/null -w '%{http_code}' \
+            -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+            -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+            "https://$CF_ACCESS_SSH_HOST/" || true)"
+          case "$status" in
+            401) echo "::error::Cloudflare Access rejected the service token (401). Check CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SCREET."; exit 1 ;;
+            302|403) echo "::error::Cloudflare Access does not allow this service token ($status). Add a Service Auth policy that includes it to the SSH application."; exit 1 ;;
+            *) echo "Cloudflare Access accepted the service token (HTTP $status from the SSH hostname)." ;;
+          esac
+
           cloudflared access tcp \
             --hostname "$CF_ACCESS_SSH_HOST" \
             --url 127.0.0.1:2222 \
