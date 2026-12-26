@@ -7,27 +7,33 @@
 
 ## 1. Topology (recommended / default)
 
-Single VPS, single backend instance (SQLite), no public inbound ports required.
+Single VPS, single backend instance (SQLite), no public inbound ports required. **Single public domain, path-based routing.**
 
-- **cloudflared**: outbound-only tunnel to Cloudflare; routes public hostnames to internal services.
-- **landing_page** (nginx): serves the public static marketing site (no backend proxy, no secrets).
-- **admin_web** (nginx): serves static admin UI and same-origin proxies `/admin/v1/*` to backend.
-- **backend** (Dart): serves API/admin API; SQLite stored on a Docker volume.
+- **cloudflared**: outbound-only tunnel to Cloudflare; routes `plung.squidward.fly` to the landing page edge container.
+- **landing_page** (nginx, public edge): serves the static marketing site at `/`, serves APK downloads at `/downloads/*`, and reverse-proxies path-based routes to internal services.
+- **admin_web** (nginx): serves static admin UI (proxied behind `/admin/`) and same-origin proxies `/admin/v1/*` to backend.
+- **backend** (Dart): serves admin API + public API; SQLite stored on a Docker volume.
 
-Recommended Cloudflare Tunnel public hostnames:
-- `cotton.example.com` -> `http://landing_page:8080` (public marketing landing page)
-- `admin.example.com` -> `http://admin_web:8080` (admin UI + same-origin `/admin/v1/*`)
-- `api.example.com` -> `http://backend:3000` (end-user API `/api/*`, `/v1/*`)
+Recommended Cloudflare Tunnel public hostname (prod / `plung.squidward.fly`):
+- `plung.squidward.fly` -> `http://landing_page:8080` (single entrypoint)
 
-This keeps the landing page isolated as a static-only container, keeps the admin UI same-origin (no CORS complexity), and keeps the admin surface isolated from the public API hostname. Do not expose admin routes on the public API hostname unless explicitly intended. The landing page does not need backend env/secrets and does not call admin APIs.
+Path-based routing map (handled by `landing_page` nginx):
+- `https://plung.squidward.fly/` -> landing page (static)
+- `https://plung.squidward.fly/downloads/cotton.apk` -> Android APK download (static file, when bundled by CD)
+- `https://plung.squidward.fly/admin/` -> admin web UI (`admin_web:8080`, prefix stripped)
+- `https://plung.squidward.fly/admin/v1/*` -> backend admin API (`backend:3000`, same-origin)
+- `https://plung.squidward.fly/api/*` -> backend public API (`backend:3000`)
+- `https://plung.squidward.fly/v1/*` -> backend public API (`backend:3000`, optional compatibility)
+
+This keeps a single domain (no admin/api subdomains), keeps admin API same-origin, and keeps landing page downloads/static behavior intact. The landing page container becomes the path router; admin_web/backend remain internal-only on the Docker network.
 
 ## 2. What CD builds
 
 GitHub Actions workflow: `.github/workflows/cd.yml`
 
 Triggers:
-- push to `main`/`master` (build + push images + upload deploy bundle artifact)
-- push tag `v*` (build + push semver/tag images)
+- push to `main`/`master`/`prod` (build + push images + upload deploy bundle artifact)
+- push tag `v*` (build + push semver/tag images + attach Android APK to GitHub Release)
 - manual `workflow_dispatch` (build + push; optional SSH deploy job when `deploy=true`)
 
 Images pushed to GHCR:
@@ -40,6 +46,12 @@ Tags:
 - `latest` (default branch only)
 - `vX.Y.Z` / `X.Y` / `X` (tag pushes, semver)
 
+Android APK (release):
+- Built in CD (`apps/frontend`, `flutter build apk --release`) on every build-and-push run.
+- Uploaded as workflow artifact: `cotton-android-apk-<sha>` (contains `cotton.apk` and `cotton-sha-<sha>.apk`).
+- On tag pushes (`v*`), the same APK files are attached to the GitHub Release.
+- Copied into `apps/landing_page/public/downloads/cotton.apk` before the landing page Docker image build, so the deployed landing page serves it at `https://<landing-host>/downloads/cotton.apk` (prod: `https://plung.squidward.fly/downloads/cotton.apk`).
+
 ## 3. Prerequisites
 
 - A Linux VPS with Docker Engine + Docker Compose plugin.
@@ -51,14 +63,29 @@ Tags:
 
 1. Cloudflare Zero Trust -> **Networks** -> **Tunnels** -> **Create a tunnel**.
 2. Choose **Cloudflared** connector, name it (e.g. `cotton-prod`).
-3. Copy the tunnel token (store as secret; do not commit).
-4. Add Public Hostnames:
-   - `cotton.example.com` -> Service `http://landing_page:8080` (public marketing site)
-   - `admin.example.com` -> Service `http://admin_web:8080` (admin UI + same-origin `/admin/v1/*`)
-   - `api.example.com` -> Service `http://backend:3000` (only if the mobile/public API must be reachable)
-5. (Recommended) Protect `admin.example.com` with Cloudflare Access (SSO/MFA/allowlist) in addition to the app's own admin auth.
-6. TLS: use HTTPS hostnames; backend/admin passkeys require HTTPS origins in production.
-7. `landing_page` is static-only (no origin proxy to backend). Keep it on a separate hostname; do not route `/admin/*` or `/api/*` to it.
+3. Copy the tunnel token (store as secret; do not commit). This is the tunnel *run* token used by `cloudflared` on the host (`TUNNEL_TOKEN` / GitHub secret `CF_TUNNEL_TOKEN_ID_PLUNG`).
+4. Note the **Tunnel ID** (UUID) and **Account ID** / **Zone ID** for the DNS zone that serves `plung.squidward.fly` (IDs only; no values in git). These are used by CD automation to configure the public hostname route.
+5. (Recommended) Protect `https://plung.squidward.fly/admin/*` with Cloudflare Access (SSO/MFA/allowlist) in addition to the app's own admin auth. Keep `/admin/v1/*` access policy compatible with admin UI needs.
+6. TLS: use HTTPS hostname; backend/admin passkeys require HTTPS origins in production.
+
+### Automated route/public hostname config (CD, preferred)
+
+The CD workflow (`.github/workflows/cd.yml`, job `configure-tunnel-route`) configures the Cloudflare Tunnel public hostname **idempotently** on prod deploys (push to `prod`) and manual prod deploy dispatch (`workflow_dispatch` with `deploy=true`). No manual Cloudflare dashboard route step is required when the secrets below are configured.
+
+What it does (via Cloudflare API, script: `deploy/cloudflare/configure-tunnel-route.sh`):
+- **Tunnel ingress (public hostname):** upserts `plung.squidward.fly` -> `http://landing_page:8080` in the tunnel configuration (keeps unrelated ingress rules; ensures catch-all `http_status:404`).
+- **DNS:** upserts proxied CNAME `plung.squidward.fly` -> `<CF_TUNNEL_ID_PLUNG>.cfargotunnel.com` in `CF_ZONE_ID_PLUNG`.
+- **Idempotent:** safe to re-run; makes changes only when config differs. Fails fast on missing secrets or conflicting non-CNAME DNS records (no blind overwrite).
+
+Route (single domain, path-based; handled by `landing_page` nginx inside the Docker network):
+- `plung.squidward.fly` -> `http://landing_page:8080` (single entrypoint)
+  - `/` -> landing page
+  - `/downloads/*` -> landing page static download
+  - `/admin/*` -> admin web UI (internal)
+  - `/admin/v1/*` -> backend admin API (internal, same-origin)
+  - `/api/*` and `/v1/*` -> backend public API (internal)
+
+Manual fallback (only if automation is not configured): Cloudflare Zero Trust -> Tunnels -> tunnel -> Public Hostname -> add `plung.squidward.fly` -> `http://landing_page:8080`, and ensure DNS CNAME is proxied to `<tunnel-id>.cfargotunnel.com`.
 
 ## 5. Host setup (first deploy)
 
@@ -85,8 +112,8 @@ chmod 600 deploy/.env
 Required minimum values before first start:
 - `GHCR_NAMESPACE=<your-github-owner-lowercase>`
 - `IMAGE_TAG=sha-<commit>` (or a release tag)
-- `TUNNEL_TOKEN=<cloudflare-tunnel-token>`
-- `CORS_ORIGIN=https://admin.example.com,https://api.example.com` (only origins you actually use)
+- `TUNNEL_TOKEN=<cloudflare-tunnel-token>` (prod CI secret name: `CF_TUNNEL_TOKEN_ID_PLUNG`; value stays secret)
+- `CORS_ORIGIN=https://plung.squidward.fly` (single-domain path-based prod origin)
 - `TRUST_PROXY=true` (behind tunnel/proxy)
 - `METRICS_TOKEN=<random-secret>` (recommended)
 
@@ -95,8 +122,8 @@ Admin console bootstrap (first time only, then remove/rotate):
 - `ADMIN_BOOTSTRAP_USERNAME=owner`
 - `ADMIN_BOOTSTRAP_PASSWORD=<strong-random-password>`
 - `ADMIN_MFA_ENCRYPTION_KEY=<base64-32-bytes>` (generate: `openssl rand -base64 32`)
-- `ADMIN_RP_ID=admin.example.com`
-- `ADMIN_ORIGINS=https://admin.example.com`
+- `ADMIN_RP_ID=plung.squidward.fly`
+- `ADMIN_ORIGINS=https://plung.squidward.fly`
 - `ADMIN_PASSKEYS_ENABLED=true` (only when RP/origin/HTTPS are correct)
 
 Login to GHCR if images are private:
@@ -121,7 +148,7 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T 
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T landing_page wget -qO- http://127.0.0.1:8080/healthz
 ```
 
-Then open `https://admin.example.com`, log in, enroll MFA/passkeys, set `ADMIN_MFA_REQUIRED=true`, restart, and remove bootstrap password from `deploy/.env`. Confirm `https://cotton.example.com` serves the landing page.
+Then open `https://plung.squidward.fly/admin/`, log in, enroll MFA/passkeys, set `ADMIN_MFA_REQUIRED=true`, restart, and remove bootstrap password from `deploy/.env`. Confirm `https://plung.squidward.fly/` serves the landing page and `https://plung.squidward.fly/downloads/cotton.apk` downloads the Android APK (after a CD build that bundled the APK).
 
 ## 6. Update / deploy commands
 
@@ -206,11 +233,34 @@ Keep off-host encrypted backups and run restore drills (see infra decisions doc)
 | `GHCR_NAMESPACE` | manual deploy job | only for SSH deploy | GHCR owner/org (lowercase). |
 | `GHCR_USERNAME` | manual deploy job | only for private GHCR pull | Username for GHCR login on host. |
 | `GHCR_READ_TOKEN` | manual deploy job | only for private GHCR pull | PAT with `read:packages` (secret). |
+| `CF_TUNNEL_TOKEN_ID_PLUNG` | manual deploy job (prod) | yes for prod tunnel deploy | Cloudflare Tunnel *run* token for `plung.squidward.fly` (secret value; mapped by CD to host `TUNNEL_TOKEN` during deploy). **Not** the API token. |
+| `CF_API_TOKEN` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare API token (permissions: Account `Cloudflare Tunnel:Edit`, Zone `DNS:Edit` for the plung zone). Used only to configure tunnel ingress/DNS; never printed. |
+| `CF_ACCOUNT_ID` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Account ID that owns the tunnel. |
+| `CF_TUNNEL_ID_PLUNG` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Tunnel UUID for `plung.squidward.fly` (the tunnel whose run token is `CF_TUNNEL_TOKEN_ID_PLUNG`). |
+| `CF_ZONE_ID_PLUNG` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Zone ID for the DNS zone containing `plung.squidward.fly` (used to upsert proxied CNAME). |
 
 ### GitHub Environment
 
 - Create **`production`** environment for the optional deploy job.
 - Require reviewers for production deploys (recommended).
+- Store production Cloudflare secrets in the `production` environment (preferred) or as repo secrets. Never commit secret values.
+- Required for tunnel runtime (cloudflared on host): `CF_TUNNEL_TOKEN_ID_PLUNG`.
+- Required for automated route/public-hostname config (CD API job): `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `CF_TUNNEL_ID_PLUNG`, `CF_ZONE_ID_PLUNG`.
+
+### Prod branch / routing
+
+- Branch `prod` is the production branch (CD also supports `main`/`master` and manual dispatch).
+- Cloudflare Tunnel route (prod, single domain, path-based):
+  - `plung.squidward.fly` -> `http://landing_page:8080` (single entrypoint)
+- Path routing (handled by landing_page nginx inside compose network):
+  - `/` -> landing page
+  - `/downloads/cotton.apk` -> Android APK download (static)
+  - `/admin/` -> admin web UI (`admin_web:8080`)
+  - `/admin/v1/*` -> backend admin API (`backend:3000`, same-origin)
+  - `/api/*` -> backend public API (`backend:3000`)
+  - `/v1/*` -> backend public API (`backend:3000`, optional)
+- CD automation (preferred, no manual dashboard step): `configure-tunnel-route` job runs `deploy/cloudflare/configure-tunnel-route.sh` to idempotently upsert the tunnel ingress + DNS CNAME for `plung.squidward.fly`. Requires `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `CF_TUNNEL_ID_PLUNG`, `CF_ZONE_ID_PLUNG`.
+- Manual fallback: configure the single hostname route in Cloudflare Zero Trust for the tunnel whose run token is stored as `CF_TUNNEL_TOKEN_ID_PLUNG`.
 
 ## 9. Runtime env vars (host `deploy/.env`, NOT GitHub secrets)
 
@@ -233,9 +283,9 @@ See `deploy/.env.example` for the full list. Key ones:
 ## 10. Security / ops notes
 
 - No secrets in git. `deploy/.env` is host-only (`chmod 600`).
-- Keep backend private; expose only via Cloudflare Tunnel routes.
-- Admin web nginx proxies only `/admin/v1/*` to backend (same-origin). It does not proxy end-user `/api/*` or `/v1/*`.
-- Landing page is static-only (nginx serves built assets). It has no backend proxy, no env file, and no secrets; only expose it via the intended public hostname.
+- Keep backend/admin_web private on the Docker network; only `landing_page` is the Cloudflare Tunnel entrypoint.
+- `landing_page` nginx is the single-domain path router: serves `/` + `/downloads/*`, proxies `/admin/` to admin_web, proxies `/admin/v1/*` + `/api/*` + `/v1/*` to backend.
+- Admin web nginx still proxies `/admin/v1/*` to backend (same-origin) for direct/local container access; the public path is same-origin on `https://plung.squidward.fly`.
 - Backend is a **single instance** because SQLite is local. Do not scale to multiple writers.
 - Set `ADMIN_MFA_REQUIRED=true` after owner MFA enrollment.
 - Pin `IMAGE_TAG` for deterministic releases/rollbacks; avoid floating `latest` in production.

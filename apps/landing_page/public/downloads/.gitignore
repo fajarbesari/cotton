@@ -1,0 +1,4 @@
+# APKs are built by CI/CD and copied here during image build.
+# Keep this directory in git; do not commit APK binaries.
+*.apk
+*.aab
