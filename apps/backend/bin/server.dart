@@ -73,7 +73,12 @@ Future<void> main(List<String> args) async {
       metrics: metrics, metricsToken: config.metricsToken);
 
   final Mailer? mailer = config.resendApiKey != null
-      ? ResendMailer(apiKey: config.resendApiKey!, from: config.emailFrom!)
+      ? ResendMailer(
+          apiKey: config.resendApiKey!,
+          from: config.emailFrom!,
+          onAccepted: (id) =>
+              logger.info('verification_email_accepted', {'resend_id': id}),
+        )
       : config.emailLogCodes
           ? LogMailer(stdout.writeln)
           : null;

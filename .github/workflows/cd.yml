@@ -116,11 +116,11 @@ jobs:
         working-directory: apps/frontend
         run: |
           set -euo pipefail
-          flutter build web --release --csp --base-href /app/ --no-web-resources-cdn \
+          flutter build web --release --csp --base-href /app/ --no-web-resources-cdn --web-content-hash \
             --dart-define=COTTON_API_BASE_URL="$PUBLIC_BASE_URL"
           rm -rf ../landing_page/public/app
           cp -r build/web ../landing_page/public/app
-          test -f ../landing_page/public/app/main.dart.js
+          bash ../../deploy/fingerprint-web.sh ../landing_page/public/app
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3

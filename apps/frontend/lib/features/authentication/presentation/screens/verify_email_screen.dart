@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cotton/core/utils/extensions_build_context.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +10,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../providers/auth_controller.dart';
 import '../utils/auth_error_text.dart';
+import '../widgets/auth_headline.dart';
+import '../widgets/auth_text_link.dart';
+import 'login_screen.dart';
 
 /// Asks for the code emailed to a new account. Opens when
 /// [AuthState.verification] is set.
@@ -20,8 +22,6 @@ class VerifyEmailScreen extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final palette = CottonPalette.of(context);
-    final text = Theme.of(context).textTheme;
     final state = ref.watch(authStateControllerProvider);
     final controller = ref.watch(authStateControllerProvider.notifier);
     final code = useTextEditingController();
@@ -29,6 +29,8 @@ class VerifyEmailScreen extends HookConsumerWidget {
 
     final verification = state.verification;
     final wait = _useSecondsUntil(verification?.resendAt);
+    // Kept while the screen closes, when [verification] is already gone.
+    final email = useMemoized(() => verification?.email ?? '');
 
     Future<void> submit() async {
       if (state.isLoading) return;
@@ -39,10 +41,7 @@ class VerifyEmailScreen extends HookConsumerWidget {
         context.pop();
         return;
       }
-      context.showSnackBar(
-        l10n?.registersuccessful ?? 'Account created successfully.',
-      );
-      context.go('/login');
+      context.go('/login', extra: LoginScreen.accountReady);
     }
 
     return PopScope(
@@ -61,20 +60,13 @@ class VerifyEmailScreen extends HookConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      l10n?.verifyEmailTitle ?? 'Check your email',
-                      style: text.headlineLarge?.copyWith(
-                        color: palette.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n?.verifyEmailSubtitle(verification?.email ?? '') ??
-                          'We sent a 6-digit code to ${verification?.email}.',
-                      style: text.bodyLarge?.copyWith(
-                        color: palette.textSecondary,
-                      ),
+                    AuthHeadline(
+                      icon: Icons.mark_email_unread_outlined,
+                      title: l10n?.verifyEmailTitle ?? 'Check your email',
+                      subtitle:
+                          l10n?.verifyEmailSubtitle(email) ??
+                          'We sent a 6-digit code to $email. '
+                              'Enter it to finish creating your account.',
                     ),
                     const SizedBox(height: 32),
                     if (state.error case final error?) ...[
@@ -91,7 +83,8 @@ class VerifyEmailScreen extends HookConsumerWidget {
                       hintText: '123456',
                       helperText:
                           l10n?.verifyCodeHelper ??
-                          "Can't find it? Check your spam folder.",
+                          "Keep this page open. Can't find the email? "
+                              'Check your spam folder.',
                       errorText: incomplete.value
                           ? l10n?.verifyCodeIncomplete ??
                                 'Enter the 6-digit code.'
@@ -99,6 +92,7 @@ class VerifyEmailScreen extends HookConsumerWidget {
                       prefixIcon: Icons.pin_outlined,
                       keyboardType: TextInputType.number,
                       textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.oneTimeCode],
                       autofocus: true,
                       inputFormatters: [
                         FilteringTextInputFormatter.digitsOnly,
@@ -116,21 +110,32 @@ class VerifyEmailScreen extends HookConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     Center(
-                      child: TextButton(
+                      child: AuthTextLink(
                         onPressed: state.isLoading || wait > 0
                             ? null
                             : () {
                                 code.clear();
                                 unawaited(controller.resendCode());
                               },
-                        child: Text(
-                          wait > 0
-                              ? l10n?.verifyResendIn(wait) ??
-                                    'Send a new code in ${wait}s'
-                              : l10n?.verifyResend ?? 'Send a new code',
-                        ),
+                        label: wait > 0
+                            ? l10n?.verifyResendIn(wait) ??
+                                  'Send a new code in ${wait}s'
+                            : l10n?.verifyResend ?? 'Send a new code',
                       ),
                     ),
+                    // A signed-in user started offline; going back leads to
+                    // the app, not to the form.
+                    if (state.isAuthenticated != true)
+                      Center(
+                        child: AuthTextLink(
+                          label:
+                              l10n?.verifyChangeEmail ??
+                              'Wrong address? Change your email',
+                          onPressed: state.isLoading
+                              ? null
+                              : () => context.pop(),
+                        ),
+                      ),
                   ],
                 ),
               ),
