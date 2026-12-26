@@ -1,5 +1,5 @@
 ﻿const state = {
-  apiBase: localStorage.getItem('cotton_admin_api') || 'http://127.0.0.1:8080',
+  apiBase: localStorage.getItem('cotton_admin_api') || window.location.origin,
   token: localStorage.getItem('cotton_admin_token') || '',
   me: null,
   selectedUserId: null,

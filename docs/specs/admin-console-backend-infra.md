@@ -256,3 +256,19 @@ Rollback:
 - Treat audit as append-only operational evidence: DB triggers help, but exports/backups/access controls are the real immutability boundary; prune is privileged and destructive.
 - Rotate `ADMIN_MFA_ENCRYPTION_KEY` with previous-key overlap and `reencrypt_admin_mfa_secrets.dart --dry-run`/real run; never log secrets.
 - Configure WebAuthn with exact per-environment RP ID/origin pairs (HTTPS in prod), and keep passwordless disabled until fully hardened.
+
+## Appendix A. Container / CD / Cloudflare Tunnel notes (backend)
+
+This appendix is backend-specific deployment guidance for Docker-based CD behind a Cloudflare Tunnel.
+
+- **Env source:** process environment variables take precedence; `.env` is loaded as a local fallback from the working directory (`loadDotEnv()`). In containers, prefer injected env vars / env file mounted by the deploy platform.
+- **Deploy example:** see `deploy/.env.backend.example` (backend container env template). Keep real secrets in GitHub/host secrets, not git.
+- **Listen/bind:** server binds `0.0.0.0:$PORT` (`InternetAddress.anyIPv4`). Set `PORT` (default `3000`).
+- **Healthchecks (no auth):**
+  - Liveness: `GET /health` -> `200` JSON `{"status":"ok","service":"cotton-backend"}` (no DB dependency).
+  - Readiness: `GET /ready` -> `200` when DB is open and required schema is present; `503` otherwise. Suitable for container readiness checks.
+  - `GET /metrics` is safe counters only but may require `Authorization: Bearer $METRICS_TOKEN` when configured.
+- **Cloudflare Tunnel / reverse proxy:** run with `TRUST_PROXY=true` only when tunnel/ingress overwrites forwarded headers; set explicit `CORS_ORIGIN` allowlist (no `*` in production). Cloudflared should target the backend service port (e.g. `http://backend:3000`).
+- **SQLite volume:** `DB_PATH` must point to a persistent mounted volume (recommended `/data/cotton_backend.db`). The parent directory must exist before startup; SQLite will not create missing parent dirs. Back up with `sqlite3 .backup` while quiesced (see `scripts/backup_db.ps1`).
+- **Runtime image:** the `sqlite3` Dart package requires a compatible native SQLite shared library in the runtime image (Dockerfile concern). Ensure graceful shutdown works (SIGTERM handled).
+- **No-key-recovery invariant:** containerization must not add plaintext/ciphertext-key logging or expose DB volumes publicly.

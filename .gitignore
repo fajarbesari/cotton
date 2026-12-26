@@ -11,3 +11,15 @@ cotton_backend.db
 cotton_backend.db-shm
 cotton_backend.db-wal
 
+# local env/secrets (never commit real values)
+.env
+.env.*
+*.env.local
+deploy/.env
+deploy/.env.*
+!deploy/.env.example
+!apps/backend/.env.example
+
+# deploy/build artifacts
+dist/
+
