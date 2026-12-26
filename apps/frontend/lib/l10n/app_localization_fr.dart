@@ -699,6 +699,62 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le serveur n\'a pas accepté cette inscription. Réessayez plus tard.';
 
   @override
+  String get verifyEmailTitle => 'Consultez vos e-mails';
+
+  @override
+  String verifyEmailSubtitle(String email) {
+    return 'Nous avons envoyé un code à 6 chiffres à $email. Saisissez-le pour terminer la création de votre compte.';
+  }
+
+  @override
+  String get verifyCodeLabel => 'Code de vérification';
+
+  @override
+  String get verifyCodeHelper =>
+      'Introuvable ? Regardez dans vos courriers indésirables.';
+
+  @override
+  String get verifyCodeIncomplete => 'Saisissez le code à 6 chiffres.';
+
+  @override
+  String get verifyButton => 'Vérifier l\'e-mail';
+
+  @override
+  String get verifyResend => 'Envoyer un nouveau code';
+
+  @override
+  String verifyResendIn(int seconds) {
+    return 'Envoyer un nouveau code dans $seconds s';
+  }
+
+  @override
+  String get verifyErrorTitle => 'Pas encore vérifié';
+
+  @override
+  String get verifyErrorInvalid =>
+      'Ce code est incorrect. Vérifiez-le et réessayez.';
+
+  @override
+  String get verifyErrorExpired =>
+      'Ce code ne fonctionne plus. Demandez-en un nouveau.';
+
+  @override
+  String get verifyErrorRestart =>
+      'Cette inscription a expiré. Revenez en arrière et recommencez.';
+
+  @override
+  String get verifyErrorTooSoon =>
+      'Un code a été envoyé récemment. Consultez vos e-mails ou réessayez plus tard.';
+
+  @override
+  String get verifyErrorNotSent =>
+      'Impossible d\'envoyer l\'e-mail pour le moment. Réessayez plus tard.';
+
+  @override
+  String get verifyErrorOffline =>
+      'Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.';
+
+  @override
   String get registerErrorExists => 'Ce nom d\'utilisateur est d?j? pris.';
 
   @override

@@ -13,9 +13,10 @@ part of 'auth_controller.dart';
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
-mixin _$AuthState {
+mixin _$AuthState implements DiagnosticableTreeMixin {
 
- bool? get isAuthenticated; User? get user; bool get isLoading; String? get error;
+ bool? get isAuthenticated; User? get user; bool get isLoading; String? get error;/// Set while a new account waits for the code sent to its email.
+ EmailVerification? get verification;
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -23,24 +24,31 @@ mixin _$AuthState {
 $AuthStateCopyWith<AuthState> get copyWith => _$AuthStateCopyWithImpl<AuthState>(this as AuthState, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as AuthState;
+  properties
+    ..add(DiagnosticsProperty('type', 'AuthState'))
+    ..add(DiagnosticsProperty('isAuthenticated', _this.isAuthenticated))..add(DiagnosticsProperty('user', _this.user))..add(DiagnosticsProperty('isLoading', _this.isLoading))..add(DiagnosticsProperty('error', _this.error))..add(DiagnosticsProperty('verification', _this.verification));
+}
 
 @override
 bool operator ==(Object other) {
   final _this = this as AuthState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthState&&(identical(other.isAuthenticated, _this.isAuthenticated) || other.isAuthenticated == _this.isAuthenticated)&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.error, _this.error) || other.error == _this.error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthState&&(identical(other.isAuthenticated, _this.isAuthenticated) || other.isAuthenticated == _this.isAuthenticated)&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.verification, _this.verification) || other.verification == _this.verification));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AuthState;
-  return Object.hash(runtimeType,_this.isAuthenticated,_this.user,_this.isLoading,_this.error);
+  return Object.hash(runtimeType,_this.isAuthenticated,_this.user,_this.isLoading,_this.error,_this.verification);
 }
 
 @override
-String toString() {
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as AuthState;
-  return 'AuthState(isAuthenticated: ${_this.isAuthenticated}, user: ${_this.user}, isLoading: ${_this.isLoading}, error: ${_this.error})';
+  return 'AuthState(isAuthenticated: ${_this.isAuthenticated}, user: ${_this.user}, isLoading: ${_this.isLoading}, error: ${_this.error}, verification: ${_this.verification})';
 }
 
 
@@ -51,7 +59,7 @@ abstract mixin class $AuthStateCopyWith<$Res>  {
   factory $AuthStateCopyWith(AuthState value, $Res Function(AuthState) _then) = _$AuthStateCopyWithImpl;
 @useResult
 $Res call({
- bool? isAuthenticated, User? user, bool isLoading, String? error
+ bool? isAuthenticated, User? user, bool isLoading, String? error, EmailVerification? verification
 });
 
 
@@ -68,13 +76,14 @@ class _$AuthStateCopyWithImpl<$Res>
 
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? isAuthenticated = freezed,Object? user = freezed,Object? isLoading = null,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? isAuthenticated = freezed,Object? user = freezed,Object? isLoading = null,Object? error = freezed,Object? verification = freezed,}) {
   return _then(AuthState(
 isAuthenticated: freezed == isAuthenticated ? _self.isAuthenticated : isAuthenticated // ignore: cast_nullable_to_non_nullable
 as bool?,user: freezed == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
 as User?,isLoading: null == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
 as bool,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,verification: freezed == verification ? _self.verification : verification // ignore: cast_nullable_to_non_nullable
+as EmailVerification?,
   ));
 }
 /// Create a copy of AuthState
@@ -168,10 +177,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool? isAuthenticated,  User? user,  bool isLoading,  String? error)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool? isAuthenticated,  User? user,  bool isLoading,  String? error,  EmailVerification? verification)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AuthState() when $default != null:
-return $default(_that.isAuthenticated,_that.user,_that.isLoading,_that.error);case _:
+return $default(_that.isAuthenticated,_that.user,_that.isLoading,_that.error,_that.verification);case _:
   return orElse();
 
 }
@@ -189,10 +198,10 @@ return $default(_that.isAuthenticated,_that.user,_that.isLoading,_that.error);ca
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool? isAuthenticated,  User? user,  bool isLoading,  String? error)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool? isAuthenticated,  User? user,  bool isLoading,  String? error,  EmailVerification? verification)  $default,) {final _that = this;
 switch (_that) {
 case _AuthState():
-return $default(_that.isAuthenticated,_that.user,_that.isLoading,_that.error);}
+return $default(_that.isAuthenticated,_that.user,_that.isLoading,_that.error,_that.verification);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -206,10 +215,10 @@ return $default(_that.isAuthenticated,_that.user,_that.isLoading,_that.error);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool? isAuthenticated,  User? user,  bool isLoading,  String? error)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool? isAuthenticated,  User? user,  bool isLoading,  String? error,  EmailVerification? verification)?  $default,) {final _that = this;
 switch (_that) {
 case _AuthState() when $default != null:
-return $default(_that.isAuthenticated,_that.user,_that.isLoading,_that.error);case _:
+return $default(_that.isAuthenticated,_that.user,_that.isLoading,_that.error,_that.verification);case _:
   return null;
 
 }
@@ -220,14 +229,16 @@ return $default(_that.isAuthenticated,_that.user,_that.isLoading,_that.error);ca
 /// @nodoc
 
 
-class _AuthState implements AuthState {
-  const _AuthState({this.isAuthenticated, this.user, this.isLoading = false, this.error});
+class _AuthState with DiagnosticableTreeMixin implements AuthState {
+  const _AuthState({this.isAuthenticated, this.user, this.isLoading = false, this.error, this.verification});
   
 
 @override final  bool? isAuthenticated;
 @override final  User? user;
 @override@JsonKey() final  bool isLoading;
 @override final  String? error;
+/// Set while a new account waits for the code sent to its email.
+@override final  EmailVerification? verification;
 
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
@@ -236,21 +247,27 @@ class _AuthState implements AuthState {
 _$AuthStateCopyWith<_AuthState> get copyWith => __$AuthStateCopyWithImpl<_AuthState>(this, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    properties
+    ..add(DiagnosticsProperty('type', 'AuthState'))
+    ..add(DiagnosticsProperty('isAuthenticated', isAuthenticated))..add(DiagnosticsProperty('user', user))..add(DiagnosticsProperty('isLoading', isLoading))..add(DiagnosticsProperty('error', error))..add(DiagnosticsProperty('verification', verification));
+}
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AuthState&&(identical(other.isAuthenticated, isAuthenticated) || other.isAuthenticated == isAuthenticated)&&(identical(other.user, user) || other.user == user)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AuthState&&(identical(other.isAuthenticated, isAuthenticated) || other.isAuthenticated == isAuthenticated)&&(identical(other.user, user) || other.user == user)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error)&&(identical(other.verification, verification) || other.verification == verification));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,isAuthenticated,user,isLoading,error);
+    return Object.hash(runtimeType,isAuthenticated,user,isLoading,error,verification);
 }
 
 @override
-String toString() {
-    return 'AuthState(isAuthenticated: $isAuthenticated, user: $user, isLoading: $isLoading, error: $error)';
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+    return 'AuthState(isAuthenticated: $isAuthenticated, user: $user, isLoading: $isLoading, error: $error, verification: $verification)';
 }
 
 
@@ -261,7 +278,7 @@ abstract mixin class _$AuthStateCopyWith<$Res> implements $AuthStateCopyWith<$Re
   factory _$AuthStateCopyWith(_AuthState value, $Res Function(_AuthState) _then) = __$AuthStateCopyWithImpl;
 @override @useResult
 $Res call({
- bool? isAuthenticated, User? user, bool isLoading, String? error
+ bool? isAuthenticated, User? user, bool isLoading, String? error, EmailVerification? verification
 });
 
 
@@ -278,13 +295,14 @@ class __$AuthStateCopyWithImpl<$Res>
 
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? isAuthenticated = freezed,Object? user = freezed,Object? isLoading = null,Object? error = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? isAuthenticated = freezed,Object? user = freezed,Object? isLoading = null,Object? error = freezed,Object? verification = freezed,}) {
   return _then(_AuthState(
 isAuthenticated: freezed == isAuthenticated ? _self.isAuthenticated : isAuthenticated // ignore: cast_nullable_to_non_nullable
 as bool?,user: freezed == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
 as User?,isLoading: null == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
 as bool,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,verification: freezed == verification ? _self.verification : verification // ignore: cast_nullable_to_non_nullable
+as EmailVerification?,
   ));
 }
 

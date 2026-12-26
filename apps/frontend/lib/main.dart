@@ -1,5 +1,6 @@
 import 'package:cotton/core/controllers/current_language_controller.dart';
 import 'package:cotton/core/router/router_provider.dart';
+import 'package:cotton/features/authentication/providers/auth_controller.dart';
 import 'package:cotton/features/cotton/providers/current_localization_controller.dart';
 import 'package:cotton/features/cotton/providers/os_notification_service_provider.dart';
 import 'package:cotton/l10n/app_localization.dart';
@@ -78,6 +79,15 @@ class _MainApp extends HookConsumerWidget {
     final locale = ref.watch(currentLocalizationControllerProvider);
 
     final route = ref.watch(routerProvider);
+
+    // Registering asks for the emailed code, and so does signing in to an
+    // account that was created offline.
+    ref.listen(authStateControllerProvider.select((s) => s.verification), (
+      previous,
+      next,
+    ) {
+      if (previous == null && next != null) route.push('/verifyEmail');
+    });
 
     useEffect(() {
       final os = ref.read(osNotificationServiceProvider);

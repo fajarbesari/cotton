@@ -1,12 +1,14 @@
 import 'package:cotton/features/cotton/presentation/screens/elapsed_encryptbox.dart';
 import 'package:cotton/features/cotton/presentation/screens/recycle_collection_screen.dart';
 
+import '../../features/authentication/providers/auth_controller.dart';
 import '../../features/authentication/providers/current_auth_notifier.dart';
 import '../../features/cotton/presentation/screens/create_pin_dialog.dart';
 import '../../features/cotton/presentation/screens/decryption_screen.dart';
 import '../../features/authentication/presentation/screens/login_screen.dart';
 import '../../features/cotton/presentation/widgets/encryptbox_collection/pin_dialog.dart';
 import '../../features/authentication/presentation/screens/register_screen.dart';
+import '../../features/authentication/presentation/screens/verify_email_screen.dart';
 import '../../widgets/scaffold_with_navigation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -30,6 +32,15 @@ GoRouter router(Ref ref) {
       GoRoute(path: '/', builder: (context, state) => Scaffold()),
       GoRoute(path: '/login', builder: (context, state) => LoginScreen()),
       GoRoute(path: '/register', builder: (context, state) => RegisterScreen()),
+      GoRoute(
+        path: '/verifyEmail',
+        // Nothing to verify, for example after reloading the page.
+        redirect: (_, _) =>
+            ref.read(authStateControllerProvider).verification == null
+            ? '/'
+            : null,
+        builder: (context, state) => const VerifyEmailScreen(),
+      ),
       GoRoute(
         path: '/createPin',
         builder: (context, state) => CreatePinScreen(),

@@ -12,6 +12,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cotton/core/api/cotton_api_client.dart';
+import 'package:cotton/core/entities/email_verification.dart';
+import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/core/locator_service.dart';
 import 'package:cotton/core/services/cotton_sync_service.dart';
 import 'package:cotton/features/cotton/domain/entities/cotton.dart';
@@ -32,14 +34,19 @@ late Directory tmp;
 late String baseUrl;
 
 class Backend {
-  Backend._(this._process);
+  Backend._(this._process, this.url, this.log);
   final Process _process;
+  final String url;
+  final StringBuffer log;
 
-  static Future<Backend> start() async {
+  static Future<Backend> start({
+    String db = 'server.db',
+    Map<String, String> environment = const {},
+  }) async {
     final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final port = probe.port;
     await probe.close();
-    baseUrl = 'http://127.0.0.1:$port';
+    final url = 'http://127.0.0.1:$port';
 
     final process = await Process.start(
       'dart',
@@ -49,11 +56,12 @@ class Backend {
       environment: {
         'APP_ENV': 'test',
         'PORT': '$port',
-        'DB_PATH': '${tmp.path}/server.db',
+        'DB_PATH': '${tmp.path}/$db',
         'RATE_LIMIT_STORE': 'memory',
         'RATE_LIMIT_MAX': '100000',
         'RATE_LIMIT_AUTH_MAX': '100000',
         'RATE_LIMIT_SYNC_MAX': '100000',
+        ...environment,
       },
     );
     final log = StringBuffer();
@@ -63,13 +71,13 @@ class Backend {
     int? exitCode;
     unawaited(process.exitCode.then((c) => exitCode = c));
 
-    final backend = Backend._(process);
+    final backend = Backend._(process, url, log);
     final client = HttpClient();
     final deadline = DateTime.now().add(const Duration(seconds: 120));
     try {
       while (exitCode == null && DateTime.now().isBefore(deadline)) {
         try {
-          final req = await client.getUrl(Uri.parse('$baseUrl/ready'));
+          final req = await client.getUrl(Uri.parse('$url/ready'));
           final res = await req.close();
           await res.drain<void>();
           if (res.statusCode == 200) return backend;
@@ -255,6 +263,7 @@ void main() {
     sqfliteFfiInit();
     tmp = await Directory.systemTemp.createTemp('cotton_e2e_');
     backend = await Backend.start();
+    baseUrl = backend.url;
   });
 
   tearDownAll(() async {
@@ -298,6 +307,61 @@ void main() {
     );
     expect((await other.sync.syncNow(other.db)).skipped, isTrue);
     await other.signIn(user); // the right password still works
+  });
+
+  test('with email verification an account needs the emailed code', () async {
+    final verifying = await Backend.start(
+      db: 'verifying.db',
+      environment: {'EMAIL_LOG_CODES': 'true'},
+    );
+    addTearDown(verifying.stop);
+    final previousUrl = baseUrl;
+    baseUrl = verifying.url;
+    addTearDown(() => baseUrl = previousUrl);
+    Matcher fails(String code) =>
+        throwsA(isA<AuthException>().having((e) => e.code, 'code', code));
+
+    final user = newUser();
+    final d = await Device.create();
+    EmailVerification? asked;
+    Future<bool> signIn() => d.sync.signInOrRegisterBackend(
+          username: user,
+          password: password,
+          localUserId: 1,
+          onVerificationNeeded: (v) => asked = v,
+        );
+    expect(await signIn(), isFalse);
+    expect(asked!.email, user);
+    expect(d.api.hasSession, isFalse);
+    await expectLater(
+      d.sync.resendRegistrationCode(asked!),
+      fails('auth.code_recently_sent'),
+    );
+
+    String? code;
+    for (var i = 0; code == null && i < 50; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      code = RegExp('code for ${RegExp.escape(user)}: ([0-9]{6})')
+          .firstMatch('${verifying.log}')
+          ?.group(1);
+    }
+    await expectLater(
+      d.sync.verifyRegistration(asked!, code == '000000' ? '1' : '000000'),
+      fails('auth.code_invalid'),
+    );
+    await d.sync.verifyRegistration(asked!, code!);
+    expect(
+      await d.sync.finishBackendSignIn(
+          username: user, password: password, localUserId: 1),
+      isTrue,
+    );
+    await d.add('verified');
+    await d.doSync();
+
+    final other = await Device.create();
+    await other.signIn(user);
+    await other.doSync();
+    expect(await other.notes(), ['verified']);
   });
 
   test('notes reach an empty second device whatever order they arrive in',

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cotton/core/entities/email_verification.dart';
 import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
 import 'package:cotton/core/services/cotton_sync_service.dart';
 import 'package:cotton/features/authentication/domain/entities/user.dart';
@@ -19,12 +20,19 @@ sealed class AuthState with _$AuthState {
     User? user,
     @Default(false) bool isLoading,
     String? error,
+
+    /// Set while a new account waits for the code sent to its email.
+    EmailVerification? verification,
   }) = _AuthState;
 }
 
 @riverpod
 class AuthStateController extends _$AuthStateController {
   final AuthModel _auth = locator<AuthModel>();
+
+  /// The registration being verified. Kept when the screen is left, so going
+  /// back and submitting the same details does not need another email.
+  ({Login login, EmailVerification verification})? _pending;
 
   @override
   AuthState build() {
@@ -69,6 +77,8 @@ class AuthStateController extends _$AuthStateController {
         username: login.username.trim(),
         password: login.password,
         localUserId: localUserId,
+        // The account started offline, so its email was never verified.
+        onVerificationNeeded: (v) => _askForCode(login, v),
       );
       if (ok) {
         await sync.syncNowAuto();
@@ -78,6 +88,17 @@ class AuthStateController extends _$AuthStateController {
     }
   }
 
+  void _askForCode(Login login, EmailVerification verification) {
+    _pending = (login: login, verification: verification);
+    state = state.copyWith(
+      verification: verification,
+      isLoading: false,
+      // Without a session this can only be left over from an earlier
+      // registration.
+      user: state.isAuthenticated == true ? state.user : null,
+    );
+  }
+
   Future<void> register(Login login) async {
     try {
       state = state.copyWith(isLoading: true, error: null);
@@ -85,11 +106,23 @@ class AuthStateController extends _$AuthStateController {
       // The backend goes first, so an email it refuses never becomes an account
       // that exists on this device only.
       final checked = await _auth.checkRegistration(login);
+      if (_pending case final p?
+          when p.login == checked &&
+              p.verification.expiresAt.isAfter(DateTime.now())) {
+        _askForCode(checked, p.verification);
+        return;
+      }
       final sync = ref.read(cottonSyncServiceProvider);
+      var codeSent = false;
       final registered = await sync.registerBackend(
         username: checked.username,
         password: checked.password,
+        onVerificationNeeded: (v) {
+          codeSent = true;
+          _askForCode(checked, v);
+        },
       );
+      if (codeSent) return;
       final user = await _auth.registration(checked);
 
       state = state.copyWith(user: user, isLoading: false);
@@ -99,9 +132,50 @@ class AuthStateController extends _$AuthStateController {
     }
   }
 
+  /// Finishes a registration with the code from the email. Returns whether the
+  /// account now exists.
+  Future<bool> verifyEmail(String code) async {
+    final pending = _pending;
+    if (pending == null || state.isLoading) return false;
+    try {
+      state = state.copyWith(isLoading: true, error: null);
+      final sync = ref.read(cottonSyncServiceProvider);
+      await sync.verifyRegistration(pending.verification, code);
+      _pending = null;
+      // An account that started offline is already on this device.
+      final user = state.isAuthenticated == true
+          ? state.user!
+          : await _auth.registration(pending.login);
+      state = state.copyWith(user: user, verification: null, isLoading: false);
+      unawaited(_finishBackendSignIn(sync, pending.login, user));
+      return true;
+    } catch (e) {
+      state = state.copyWith(error: e.toString(), isLoading: false);
+      return false;
+    }
+  }
+
+  Future<void> resendCode() async {
+    final pending = _pending;
+    if (pending == null || state.isLoading) return;
+    try {
+      state = state.copyWith(isLoading: true, error: null);
+      final verification = await ref
+          .read(cottonSyncServiceProvider)
+          .resendRegistrationCode(pending.verification);
+      _askForCode(pending.login, verification);
+    } catch (e) {
+      state = state.copyWith(error: e.toString(), isLoading: false);
+    }
+  }
+
+  void leaveVerification() =>
+      state = state.copyWith(verification: null, error: null);
+
   Future<void> logout() async {
     try {
-      state = state.copyWith(isLoading: true);
+      _pending = null;
+      state = state.copyWith(isLoading: true, verification: null);
       _auth.deletation();
       unawaited(ref.read(cottonSyncServiceProvider).signOutBackend());
       state = state.copyWith(

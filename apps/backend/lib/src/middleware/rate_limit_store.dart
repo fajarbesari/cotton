@@ -40,7 +40,7 @@ class InMemoryRateLimitStore implements RateLimitStore {
     final now = DateTime.now().toUtc();
     _maybeSweep(now, window);
 
-    final bucket = _buckets.putIfAbsent(key, () => _Bucket(now));
+    final bucket = _buckets.putIfAbsent(key, () => _Bucket(now, window));
     if (now.difference(bucket.windowStart) >= window) {
       bucket.windowStart = now;
       bucket.count = 0;
@@ -52,7 +52,9 @@ class InMemoryRateLimitStore implements RateLimitStore {
   void _maybeSweep(DateTime now, Duration window) {
     if (now.difference(_lastSweep) < window) return;
     _lastSweep = now;
-    _buckets.removeWhere((_, b) => now.difference(b.windowStart) > window * 2);
+    // Windows differ between buckets, so each is judged by its own.
+    _buckets
+        .removeWhere((_, b) => now.difference(b.windowStart) > b.window * 2);
   }
 
   @override
@@ -62,8 +64,9 @@ class InMemoryRateLimitStore implements RateLimitStore {
 }
 
 class _Bucket {
-  _Bucket(this.windowStart);
+  _Bucket(this.windowStart, this.window);
   DateTime windowStart;
+  final Duration window;
   int count = 0;
 }
 

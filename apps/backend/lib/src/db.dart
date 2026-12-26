@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'admin/secret_cipher.dart';
+import 'email_verification.dart';
 import 'models/encryptbox.dart';
 
 class AuthUserRecord {
@@ -307,6 +308,21 @@ class AppDb {
         created_at TEXT NOT NULL
       );
     ''');
+    // Registrations waiting for an email code. Only hashes are stored.
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS pending_registrations (
+        id TEXT PRIMARY KEY,
+        email TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        code_hash TEXT NOT NULL,
+        attempts INTEGER NOT NULL,
+        send_count INTEGER NOT NULL,
+        last_sent_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      );
+    ''');
+    db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_pending_registrations_email ON pending_registrations(email, last_sent_at);');
     db.execute('''
       CREATE TABLE IF NOT EXISTS sessions (
         token_hash TEXT PRIMARY KEY,
@@ -698,6 +714,74 @@ class AppDb {
   void updateUserPasswordHash(String userId, String passwordHash) {
     db.execute('UPDATE users SET password_hash = ? WHERE id = ?',
         [passwordHash, userId]);
+  }
+
+  // --- registrations waiting for an email code ---
+  // Times are epoch milliseconds.
+  PendingRegistration? pendingRegistration(String id) {
+    final rows =
+        db.select('SELECT * FROM pending_registrations WHERE id = ?', [id]);
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    DateTime time(String col) =>
+        DateTime.fromMillisecondsSinceEpoch(row[col] as int, isUtc: true);
+    return PendingRegistration(
+      id: row['id'] as String,
+      email: row['email'] as String,
+      passwordHash: row['password_hash'] as String,
+      codeHash: row['code_hash'] as String,
+      attempts: row['attempts'] as int,
+      sendCount: row['send_count'] as int,
+      lastSentAt: time('last_sent_at'),
+      expiresAt: time('expires_at'),
+    );
+  }
+
+  void savePendingRegistration(PendingRegistration p) => db.execute(
+        '''INSERT OR REPLACE INTO pending_registrations
+           (id, email, password_hash, code_hash, attempts, send_count, last_sent_at, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
+        [
+          p.id,
+          p.email,
+          p.passwordHash,
+          p.codeHash,
+          p.attempts,
+          p.sendCount,
+          p.lastSentAt.millisecondsSinceEpoch,
+          p.expiresAt.millisecondsSinceEpoch,
+        ],
+      );
+
+  void countPendingRegistrationAttempt(String id) => db.execute(
+      'UPDATE pending_registrations SET attempts = attempts + 1 WHERE id = ?',
+      [id]);
+
+  void deletePendingRegistration(String id) =>
+      db.execute('DELETE FROM pending_registrations WHERE id = ?', [id]);
+
+  void deletePendingRegistrationsFor(String email) =>
+      db.execute('DELETE FROM pending_registrations WHERE email = ?', [email]);
+
+  void deletePendingRegistrationsBefore(DateTime time) => db.execute(
+      'DELETE FROM pending_registrations WHERE last_sent_at < ?',
+      [time.millisecondsSinceEpoch]);
+
+  /// Codes sent to [email], across every registration for it.
+  ({int count, DateTime? lastSentAt}) recentVerificationSends(String email,
+      {required DateTime since}) {
+    final row = db.select(
+      '''SELECT COALESCE(SUM(send_count), 0) AS count, MAX(last_sent_at) AS last
+         FROM pending_registrations WHERE email = ? AND last_sent_at > ?''',
+      [email, since.millisecondsSinceEpoch],
+    ).first;
+    final last = row['last'] as int?;
+    return (
+      count: row['count'] as int,
+      lastSentAt: last == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(last, isUtc: true),
+    );
   }
 
   // --- sessions (access tokens) ---

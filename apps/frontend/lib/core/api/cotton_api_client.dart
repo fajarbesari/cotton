@@ -71,9 +71,12 @@ class CottonApiClient {
 
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
 
+  /// With [emailVerification], the backend may answer that it sent a code; see
+  /// [verifyRegistration].
   Future<Map<String, dynamic>> register({
     required String username,
     required String password,
+    bool emailVerification = false,
     String? deviceId,
     String? deviceName,
   }) async {
@@ -83,6 +86,7 @@ class CottonApiClient {
       body: jsonEncode({
         'username': username,
         'password': password,
+        if (emailVerification) 'emailVerification': true,
         'deviceId': ?deviceId,
         'deviceName': ?deviceName,
       }),
@@ -90,6 +94,29 @@ class CottonApiClient {
     final data = _decode(res);
     _captureAuth(data);
     return data;
+  }
+
+  Future<void> verifyRegistration({
+    required String verificationId,
+    required String code,
+  }) async {
+    final res = await _client.post(
+      _uri('/api/auth/register/verify'),
+      headers: _headers(jsonBody: true),
+      body: jsonEncode({'verificationId': verificationId, 'code': code}),
+    );
+    _captureAuth(_decode(res));
+  }
+
+  Future<Map<String, dynamic>> resendRegistrationCode(
+    String verificationId,
+  ) async {
+    final res = await _client.post(
+      _uri('/api/auth/register/resend'),
+      headers: _headers(jsonBody: true),
+      body: jsonEncode({'verificationId': verificationId}),
+    );
+    return _decode(res);
   }
 
   Future<Map<String, dynamic>> login({

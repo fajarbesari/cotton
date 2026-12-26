@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:cotton/core/controllers/current_language_controller.dart';
+import 'package:cotton/core/entities/email_verification.dart';
 import 'package:cotton/core/entities/lang.dart';
 import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/core/locator_service.dart';
@@ -46,6 +47,7 @@ class _Sync implements CottonSyncService {
   Future<bool> registerBackend({
     required String username,
     required String password,
+    required void Function(EmailVerification) onVerificationNeeded,
   }) async {
     attempts.add(username);
     if (refusal case final r?) throw r;

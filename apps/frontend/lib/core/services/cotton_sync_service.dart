@@ -2,6 +2,7 @@
 import 'dart:convert';
 
 import 'package:cotton/core/api/cotton_api_client.dart';
+import 'package:cotton/core/entities/email_verification.dart';
 import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/core/locator_service.dart';
 import 'package:cotton/core/services/key_envelope_service.dart';
@@ -165,13 +166,20 @@ class CottonSyncService {
 
   /// Best-effort backend sign-in; creates the account when it does not exist.
   /// Never throws; local-first flow must continue.
+  ///
+  /// The backend may want the email verified before it creates the account. It
+  /// then calls [onVerificationNeeded] and returns false. Without that callback
+  /// such an account is not created, and no code is sent.
   Future<bool> signInOrRegisterBackend({
     required String username,
     required String password,
     required int localUserId,
+    void Function(EmailVerification)? onVerificationNeeded,
   }) async {
     await _inFlight; // never switch accounts in the middle of a sync
-    if (!await _authenticate(username, password)) return false;
+    if (!await _authenticate(username, password, onVerificationNeeded)) {
+      return false;
+    }
     return finishBackendSignIn(
       username: username,
       password: password,
@@ -181,33 +189,116 @@ class CottonSyncService {
 
   /// Registers a new backend account. Returns false when the backend cannot be
   /// reached, so the account can start offline and register at a later login.
+  ///
+  /// Also returns false after calling [onVerificationNeeded]: the account does
+  /// not exist until [verifyRegistration] succeeds.
   Future<bool> registerBackend({
     required String username,
     required String password,
+    required void Function(EmailVerification) onVerificationNeeded,
   }) async {
     await _inFlight; // never switch accounts in the middle of a sync
     try {
-      await _api.register(username: username, password: password);
-      return true;
+      return await _register(username, password, onVerificationNeeded);
     } on CottonApiException catch (e) {
-      if (e.isServerError) return false;
-      throw switch (e) {
+      if (e.isServerError && e.errorCode != 'email_unavailable') return false;
+      throw _registrationError(e);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _register(
+    String username,
+    String password,
+    void Function(EmailVerification)? onVerificationNeeded,
+  ) async {
+    final data = await _api.register(
+      username: username,
+      password: password,
+      emailVerification: onVerificationNeeded != null,
+    );
+    final verification = EmailVerification.fromResponse(data);
+    if (verification == null) return true;
+    onVerificationNeeded?.call(verification);
+    return false;
+  }
+
+  /// Confirms the emailed [code]; the backend then creates the account and
+  /// signs it in. Follow it with [finishBackendSignIn].
+  Future<void> verifyRegistration(
+    EmailVerification verification,
+    String code,
+  ) async {
+    await _inFlight; // never switch accounts in the middle of a sync
+    await _verificationCall(
+      () => _api.verifyRegistration(
+        verificationId: verification.id,
+        code: code,
+      ),
+    );
+  }
+
+  /// Asks for a new code; the previous one stops working.
+  Future<EmailVerification> resendRegistrationCode(
+    EmailVerification verification,
+  ) async {
+    final data = await _verificationCall(
+      () => _api.resendRegistrationCode(verification.id),
+    );
+    return EmailVerification.fromResponse(data)!;
+  }
+
+  Future<T> _verificationCall<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on CottonApiException catch (e) {
+      throw _registrationError(e);
+    } catch (_) {
+      throw AuthException('Backend unreachable', null, 'auth.backend_unreachable');
+    }
+  }
+
+  static AuthException _registrationError(CottonApiException e) =>
+      switch (e.errorCode) {
         _ when e.isConflict => AuthException(
           'Email is already registered',
           null,
           'auth.email_taken',
         ),
-        _ when e.errorCode == 'invalid_email' => AuthException(
+        'invalid_email' => AuthException(
           'Email is not valid',
           null,
           'auth.email_invalid',
         ),
+        'invalid_code' => AuthException('Wrong code', null, 'auth.code_invalid'),
+        'code_expired' => AuthException(
+          'Code no longer works',
+          null,
+          'auth.code_expired',
+        ),
+        'registration_expired' => AuthException(
+          'Registration expired',
+          null,
+          'auth.registration_expired',
+        ),
+        'code_recently_sent' => AuthException(
+          'Code sent recently',
+          null,
+          'auth.code_recently_sent',
+        ),
+        'email_unavailable' => AuthException(
+          'Email could not be sent',
+          null,
+          'auth.email_unavailable',
+        ),
+        _ when e.isServerError => AuthException(
+          'Backend unavailable',
+          null,
+          'auth.backend_unreachable',
+        ),
         _ => AuthException('Registration refused', null, 'auth.register_refused'),
       };
-    } catch (_) {
-      return false;
-    }
-  }
 
   /// Signs in to an account that must already exist on the backend, for a device
   /// that does not know it yet. Never registers. Follow it with
@@ -250,7 +341,11 @@ class CottonSyncService {
     return true;
   }
 
-  Future<bool> _authenticate(String username, String password) async {
+  Future<bool> _authenticate(
+    String username,
+    String password,
+    void Function(EmailVerification)? onVerificationNeeded,
+  ) async {
     final bool notFound;
     try {
       await _api.login(username: username, password: password);
@@ -266,8 +361,7 @@ class CottonSyncService {
     }
 
     try {
-      await _api.register(username: username, password: password);
-      return true;
+      return await _register(username, password, onVerificationNeeded);
     } on CottonApiException catch (e) {
       // 409 after a 401 means the password was wrong.
       if (!e.isConflict || !notFound) return false;

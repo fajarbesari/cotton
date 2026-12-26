@@ -8,6 +8,7 @@ import 'package:cotton_ui/cotton_ui.dart';
 
 import '../../providers/auth_controller.dart';
 import '../../../../core/utils/extensions_build_context.dart';
+import '../utils/auth_error_text.dart';
 import '../widgets/register/form_register.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -38,8 +39,9 @@ class RegisterScreen extends HookConsumerWidget {
       textEditingControllerProvider(label: lang?.password ?? ''),
     );
 
-    ref.listen(authStateControllerProvider, (_, value) {
-      if (value.user != null) {
+    ref.listen(authStateControllerProvider, (previous, value) {
+      // After a code was asked for, the verification screen takes over.
+      if (value.user != null && previous?.verification == null) {
         context.showSnackBar(
           l10n?.registersuccessful ?? lang?.registersuccessful ?? '',
         );
@@ -70,7 +72,10 @@ class RegisterScreen extends HookConsumerWidget {
                         title:
                             l10n?.registerErrorGeneric ??
                             "Couldn't create account. Try again.",
-                        message: _friendlyError(authState.error!, l10n),
+                        message: registrationErrorText(
+                          authState.error!,
+                          l10n,
+                        ),
                       ),
                       const SizedBox(height: 16),
                     ],
@@ -96,18 +101,5 @@ class RegisterScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
-
-  String _friendlyError(String error, AppLocalizations? l10n) {
-    if (error.contains('auth.email_taken')) {
-      return l10n?.registerErrorEmailTaken ??
-          'This email is already registered. Sign in instead.';
-    }
-    if (error.contains('auth.email_invalid')) {
-      return l10n?.emailInvalidValidation ??
-          'Enter a valid email address, like name@example.com.';
-    }
-    return l10n?.registerErrorRejected ??
-        "The server didn't accept this registration. Try again later.";
   }
 }
