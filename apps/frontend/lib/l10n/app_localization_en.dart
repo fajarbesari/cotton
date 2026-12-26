@@ -657,6 +657,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'At least 8 characters. Use something you can remember.';
 
   @override
+  String get emailLabel => 'Email';
+
+  @override
+  String get emailHint => 'name@example.com';
+
+  @override
+  String get emailHelper => 'You\'ll use it to sign in on any device.';
+
+  @override
+  String get emailEmptyValidation => 'Email can\'t be empty.';
+
+  @override
+  String get emailInvalidValidation =>
+      'Enter a valid email address, like name@example.com.';
+
+  @override
+  String get loginIdentifierLabel => 'Email or username';
+
+  @override
+  String get loginIdentifierHint => 'Enter your email or username';
+
+  @override
+  String get registerErrorEmailTaken =>
+      'This email is already registered. Sign in instead.';
+
+  @override
+  String get registerErrorRejected =>
+      'The server didn\'t accept this registration. Try again later.';
+
+  @override
   String get registerErrorExists => 'This username is already taken.';
 
   @override

@@ -11,11 +11,11 @@ void main() {
     setUp(() async {
       app = TestApp.create();
       final a = await app.requestJson('POST', '/api/auth/register', body: {
-        'username': 'user_a',
+        'username': 'user_a@example.com',
         'password': 'password123',
       });
       final b = await app.requestJson('POST', '/api/auth/register', body: {
-        'username': 'user_b',
+        'username': 'user_b@example.com',
         'password': 'password123',
       });
       tokenA = (a['body'] as Map<String, dynamic>)['accessToken'] as String;
@@ -167,7 +167,7 @@ void main() {
     setUp(() async {
       app = TestApp.create();
       final a = await app.requestJson('POST', '/api/auth/register', body: {
-        'username': 'user_a',
+        'username': 'user_a@example.com',
         'password': 'password123',
       });
       tokenA = (a['body'] as Map<String, dynamic>)['accessToken'] as String;

@@ -75,7 +75,7 @@ void main() {
 
       // Auditor cannot disable end user
       final reg = await app.requestJson('POST', '/api/auth/register', body: {
-        'username': 'eve',
+        'username': 'eve@example.com',
         'password': 'password123',
         'deviceId': 'dev-1',
         'deviceName': 'Pixel',
@@ -245,7 +245,7 @@ void main() {
       final ownerToken = await tokenFor('owner', 'owner-password-123');
 
       final reg = await app.requestJson('POST', '/api/auth/register', body: {
-        'username': 'carol',
+        'username': 'carol@example.com',
         'password': 'password123',
         'deviceId': 'dev-1',
         'deviceName': 'Pixel',
@@ -255,7 +255,7 @@ void main() {
       final access1 = regBody['accessToken'] as String;
 
       final login2 = await app.requestJson('POST', '/api/auth/login', body: {
-        'username': 'carol',
+        'username': 'carol@example.com',
         'password': 'password123',
       });
       final access2 = ((login2['body'] as Map<String, dynamic>)['accessToken'] as String);

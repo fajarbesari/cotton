@@ -46,7 +46,7 @@ void main() {
     }
 
     test('register issues access + refresh + session', () async {
-      final res = await register('alice', 'password123',
+      final res = await register('alice@example.com', 'password123',
           deviceId: 'dev-1', deviceName: 'Pixel');
 
       expect(res['status'], 201);
@@ -58,7 +58,7 @@ void main() {
       final user = body['user'] as Map<String, dynamic>;
       expect(user['id'], isA<String>());
       expect((user['id'] as String).isNotEmpty, isTrue);
-      expect(user['username'], 'alice');
+      expect(user['username'], 'alice@example.com');
 
       final session = body['session'] as Map<String, dynamic>;
       expect(session['id'], isA<String>());
@@ -95,17 +95,17 @@ void main() {
     });
 
     test('login issues access + refresh + session', () async {
-      final reg = await register('bob', 'password123');
+      final reg = await register('bob@example.com', 'password123');
       expect(reg['status'], 201);
 
-      final res = await login('bob', 'password123',
+      final res = await login('bob@example.com', 'password123',
           deviceId: 'dev-2', deviceName: 'iPhone');
       expect(res['status'], 200);
       final body = res['body'] as Map<String, dynamic>;
       expect(body['ok'], isTrue);
       expect(body['tokenType'], 'Bearer');
       expect(body['expiresInSeconds'], 900);
-      expect((body['user'] as Map<String, dynamic>)['username'], 'bob');
+      expect((body['user'] as Map<String, dynamic>)['username'], 'bob@example.com');
       expect((body['session'] as Map<String, dynamic>)['deviceId'], 'dev-2');
       expect(body['accessToken'], isA<String>());
       expect(body['refreshToken'], isA<String>());
@@ -118,7 +118,7 @@ void main() {
     });
 
     test('refresh rotates token (old revoked/replaced, new works)', () async {
-      final reg = await register('carol', 'password123');
+      final reg = await register('carol@example.com', 'password123');
       final regBody = reg['body'] as Map<String, dynamic>;
       final refresh1 = regBody['refreshToken'] as String;
       final sessionId = (regBody['session'] as Map<String, dynamic>)['id'];
@@ -158,7 +158,7 @@ void main() {
     test(
         'refresh replay of rotated token => 401 and revokes session (reuse detection)',
         () async {
-      final reg = await register('dave', 'password123');
+      final reg = await register('dave@example.com', 'password123');
       final regBody = reg['body'] as Map<String, dynamic>;
       final refresh1 = regBody['refreshToken'] as String;
       final sessionId =
@@ -198,7 +198,7 @@ void main() {
     });
 
     test('revoked and expired refresh tokens are rejected', () async {
-      final reg = await register('erin', 'password123');
+      final reg = await register('erin@example.com', 'password123');
       final regBody = reg['body'] as Map<String, dynamic>;
       final userId = (regBody['user'] as Map<String, dynamic>)['id'] as String;
       final sessionId =
@@ -235,7 +235,7 @@ void main() {
     });
 
     test('logout revokes current session and refresh token', () async {
-      final reg = await register('frank', 'password123');
+      final reg = await register('frank@example.com', 'password123');
       final regBody = reg['body'] as Map<String, dynamic>;
       final access = regBody['accessToken'] as String;
       final refresh = regBody['refreshToken'] as String;
@@ -262,7 +262,7 @@ void main() {
 
     test('revoke-current invalidates current access and refresh tokens',
         () async {
-      final reg = await register('gina', 'password123');
+      final reg = await register('gina@example.com', 'password123');
       final body = reg['body'] as Map<String, dynamic>;
       final access = body['accessToken'] as String;
       final refresh = body['refreshToken'] as String;
@@ -288,8 +288,8 @@ void main() {
     });
 
     test('revoke-all invalidates all sessions/tokens for the user', () async {
-      final reg = await register('harry', 'password123', deviceId: 'd1');
-      final login2 = await login('harry', 'password123', deviceId: 'd2');
+      final reg = await register('harry@example.com', 'password123', deviceId: 'd1');
+      final login2 = await login('harry@example.com', 'password123', deviceId: 'd2');
       expect(reg['status'], 201);
       expect(login2['status'], 200);
 
@@ -338,8 +338,8 @@ void main() {
         'revoke-by-id enforces ownership and invalidates target session tokens',
         () async {
       // User A has two sessions.
-      final a1 = await register('alice_a', 'password123', deviceId: 'a1');
-      final a2 = await login('alice_a', 'password123', deviceId: 'a2');
+      final a1 = await register('alice_a@example.com', 'password123', deviceId: 'a1');
+      final a2 = await login('alice_a@example.com', 'password123', deviceId: 'a2');
       final a1Body = a1['body'] as Map<String, dynamic>;
       final a2Body = a2['body'] as Map<String, dynamic>;
       final a1Access = a1Body['accessToken'] as String;
@@ -349,7 +349,7 @@ void main() {
           (a2Body['session'] as Map<String, dynamic>)['id'] as String;
 
       // User B.
-      final bReg = await register('bob_b', 'password123', deviceId: 'b1');
+      final bReg = await register('bob_b@example.com', 'password123', deviceId: 'b1');
       final bBody = bReg['body'] as Map<String, dynamic>;
       final bAccess = bBody['accessToken'] as String;
       final bSessionId =

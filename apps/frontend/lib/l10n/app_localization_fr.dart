@@ -667,6 +667,38 @@ class AppLocalizationsFr extends AppLocalizations {
       'Au moins 8 caract?res. Utilisez quelque chose dont vous vous souviendrez.';
 
   @override
+  String get emailLabel => 'E-mail';
+
+  @override
+  String get emailHint => 'nom@exemple.com';
+
+  @override
+  String get emailHelper =>
+      'Il vous servira à vous connecter sur tous vos appareils.';
+
+  @override
+  String get emailEmptyValidation => 'L\'e-mail ne peut pas être vide.';
+
+  @override
+  String get emailInvalidValidation =>
+      'Saisissez une adresse e-mail valide, par exemple nom@exemple.com.';
+
+  @override
+  String get loginIdentifierLabel => 'E-mail ou nom d\'utilisateur';
+
+  @override
+  String get loginIdentifierHint =>
+      'Saisissez votre e-mail ou nom d\'utilisateur';
+
+  @override
+  String get registerErrorEmailTaken =>
+      'Cet e-mail est déjà enregistré. Connectez-vous.';
+
+  @override
+  String get registerErrorRejected =>
+      'Le serveur n\'a pas accepté cette inscription. Réessayez plus tard.';
+
+  @override
   String get registerErrorExists => 'Ce nom d\'utilisateur est d?j? pris.';
 
   @override

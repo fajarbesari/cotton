@@ -42,6 +42,7 @@ Dokumen kerja untuk TODO 1-3. Keputusan security-critical di bawah sudah diputus
 ### Implementasi saat ini (progress)
 - `apps/backend` (Dart, shelf) + SQLite (`AppDb`, WAL).
 - Auth DB-persisted: register/login/logout/refresh + session records + revocation endpoints.
+- Pendaftaran wajib memakai email dengan format sah, divalidasi di aplikasi dan di backend (field API tetap `username`). Akun lama dengan username biasa tetap bisa login. Aplikasi mendaftar ke backend lebih dulu: bila ditolak, akun lokal tidak dibuat; bila backend tidak terjangkau, akun dibuat lokal dan didaftarkan saat login berikutnya. Kepemilikan email belum diverifikasi (butuh layanan pengirim email).
 - Password hashing: **Argon2id final** + legacy pbkdf2-sha256/sha256 verification & rehash-on-login.
 - Middleware auth Bearer token untuk endpoint protect; ownership per-user enforced.
 - Encryptbox CRUD ciphertext-only + delta sync pull/push + pagination + LWW conflict handling.

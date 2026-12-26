@@ -22,7 +22,7 @@ void main() {
         'POST',
         '/api/auth/register',
         body: {
-          'username': 'alice',
+          'username': 'alice@example.com',
           'password': hugePassword,
         },
       );
@@ -38,7 +38,7 @@ void main() {
         'POST',
         '/api/auth/register',
         body: {
-          'username': 'alice',
+          'username': 'alice@example.com',
           'password': 'password123',
         },
       );
@@ -84,19 +84,19 @@ void main() {
       final r1 = await app.requestJson(
         'POST',
         '/api/auth/login',
-        body: {'username': 'nobody', 'password': 'wrongpass1'},
+        body: {'username': 'nobody@example.com', 'password': 'wrongpass1'},
         headers: login('1.2.3.4'),
       );
       final r2 = await app.requestJson(
         'POST',
         '/api/auth/login',
-        body: {'username': 'nobody', 'password': 'wrongpass1'},
+        body: {'username': 'nobody@example.com', 'password': 'wrongpass1'},
         headers: login('5.6.7.8'),
       );
       final r3 = await app.requestJson(
         'POST',
         '/api/auth/login',
-        body: {'username': 'nobody', 'password': 'wrongpass1'},
+        body: {'username': 'nobody@example.com', 'password': 'wrongpass1'},
         headers: login('9.9.9.9'),
       );
 
@@ -128,7 +128,7 @@ void main() {
         final res = await app.requestJson(
           'POST',
           '/api/auth/login',
-          body: {'username': 'nobody', 'password': 'wrongpass1'},
+          body: {'username': 'nobody@example.com', 'password': 'wrongpass1'},
           headers: {'x-forwarded-for': '$ip, 10.0.0.1'},
         );
         return res['status'] as int;
@@ -163,13 +163,13 @@ void main() {
       final auth1 = await app.requestJson(
         'POST',
         '/api/auth/login',
-        body: {'username': 'nobody', 'password': 'wrongpass1'},
+        body: {'username': 'nobody@example.com', 'password': 'wrongpass1'},
       );
       expect(auth1['status'], 401);
       final auth2 = await app.requestJson(
         'POST',
         '/api/auth/login',
-        body: {'username': 'nobody', 'password': 'wrongpass1'},
+        body: {'username': 'nobody@example.com', 'password': 'wrongpass1'},
       );
       expect(auth2['status'], 429);
 
@@ -203,13 +203,13 @@ void main() {
       final r1 = await app.requestJson(
         'POST',
         '/api/auth/login',
-        body: {'username': 'nobody', 'password': 'wrongpass1'},
+        body: {'username': 'nobody@example.com', 'password': 'wrongpass1'},
         headers: {'x-real-ip': '1.2.3.4'},
       );
       final r2 = await app.requestJson(
         'POST',
         '/api/auth/login',
-        body: {'username': 'nobody', 'password': 'wrongpass1'},
+        body: {'username': 'nobody@example.com', 'password': 'wrongpass1'},
         headers: {'x-real-ip': '9.9.9.9'},
       );
 
