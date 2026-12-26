@@ -1,0 +1,19 @@
+﻿[Unit]
+Description=Cotton auto-deploy watcher (GHCR channel -> compose)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+# Adjust WorkingDirectory/ExecStart to your host path.
+WorkingDirectory=/opt/cotton
+ExecStart=/usr/bin/env bash /opt/cotton/deploy/autodeploy.sh
+# Optional overrides (AUTO_DEPLOY_* / GHCR_*)
+EnvironmentFile=-/opt/cotton/deploy/autodeploy.env
+# Run as a user that can access Docker (root or docker group member).
+User=root
+Group=root
+Nice=10
+TimeoutStartSec=30min
+
+# Overlap is prevented by flock inside deploy/autodeploy.sh.

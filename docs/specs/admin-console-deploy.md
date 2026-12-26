@@ -1,4 +1,4 @@
-﻿# Admin Console / Backend Deployment (Docker + GHCR + Cloudflare Tunnel)
+# Admin Console / Backend Deployment (Docker + GHCR + Cloudflare Tunnel)
 
 - **Status:** Implementation-ready (deployment runbook)
 - **Date:** 2026-12-26
@@ -34,7 +34,7 @@ GitHub Actions workflow: `.github/workflows/cd.yml`
 Triggers:
 - push to `main`/`master`/`prod` (build + push images + upload deploy bundle artifact)
 - push tag `v*` (build + push semver/tag images + attach Android APK to GitHub Release)
-- manual `workflow_dispatch` (build + push; optional Cloudflare route config when `configure_tunnel_route=true`). No SSH deploy job (token-only runtime).
+- manual `workflow_dispatch` (build + push; optional SSH deploy job when `deploy=true`)
 
 Images pushed to GHCR:
 - `ghcr.io/<owner>/cotton-backend`
@@ -74,7 +74,7 @@ The CD workflow (`.github/workflows/cd.yml`, job `configure-tunnel-route`) confi
 
 What it does (via Cloudflare API, script: `deploy/cloudflare/configure-tunnel-route.sh`):
 - **Tunnel ingress (public hostname):** upserts `plung.squidward.fly` -> `http://landing_page:8080` in the tunnel configuration (keeps unrelated ingress rules; ensures catch-all `http_status:404`).
-- **DNS:** upserts proxied CNAME `plung.squidward.fly` -> `<CF_TUNNEL_ID_PLUNG>.cfargotunnel.com` in `CF_ZONE_ID`.
+- **DNS:** upserts proxied CNAME `plung.squidward.fly` -> `<CF_TUNNEL_ID_PLUNG>.cfargotunnel.com` in `CF_ZONE_ID_PLUNG`.
 - **Idempotent:** safe to re-run; makes changes only when config differs. Fails fast on missing secrets or conflicting non-CNAME DNS records (no blind overwrite).
 
 Route (single domain, path-based; handled by `landing_page` nginx inside the Docker network):
@@ -172,16 +172,38 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env logs --t
 
 ## 7. Rollback
 
+### Automatic rollback (GitHub Actions direct deploy)
+
+The `deploy` workflow job ("Deploy to production (Cloudflare Access)") deploys an immutable `sha-*` tag and performs health checks over SSH (through Cloudflare Access). If compose up or health checks fail, it automatically:
+1. restores previous `IMAGE_TAG` in `deploy/.env` on the host
+2. runs `docker compose pull && docker compose up -d --remove-orphans`
+3. re-checks health (`backend /health`, `/ready`, `landing_page /healthz`)
+4. fails the workflow job if rollback cannot be proven healthy (manual intervention required)
+
+The previous tag is read from host `deploy/.env` before the deploy mutates it.
+
+### Automatic rollback (host autodeploy watcher, optional)
+
+`deploy/autodeploy.sh` captures the previous `IMAGE_TAG` before applying a new one. If post-deploy health checks fail, it automatically restores the previous tag, re-runs compose, re-checks health, and records status in `deploy/.autodeploy.state`. If rollback also fails, it exits non-zero for manual intervention.
+
+### Manual rollback
+
 Rollback is tag-based (no rebuild required). Use a previously known-good `sha-*` or release tag.
 
 ```bash
 cd /opt/cotton
-# 1) pick previous tag (from GitHub Actions summary/artifact or git history)
+# If autodeploy watcher is enabled, pause it first to prevent redeploy of the channel tag:
+sudo systemctl stop cotton-autodeploy.timer
+
+# 1) pick previous tag (from deploy/.autodeploy.state, GitHub Actions deploy logs/summary, or git history)
 # 2) set IMAGE_TAG=<previous-tag> in deploy/.env
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env pull
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --remove-orphans
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T backend wget -qO- http://127.0.0.1:3000/ready
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T landing_page wget -qO- http://127.0.0.1:8080/healthz
+
+# Re-enable autodeploy watcher only after the issue is resolved / a fixed prod image is published.
+# sudo systemctl start cotton-autodeploy.timer
 ```
 
 Notes:
@@ -225,27 +247,27 @@ Keep off-host encrypted backups and run restore drills (see infra decisions doc)
 | Name | Used by | Required | Purpose |
 |---|---|---:|---|
 | `GITHUB_TOKEN` | build job | auto | GHCR login/push (built-in; no manual secret needed). |
-| `DEPLOY_SSH_HOST` | not used | no | Not required (no SSH deploy; host pulls images and runs docker cloudflared token). |
-| `DEPLOY_SSH_USER` | not used | no | Not required. |
-| `DEPLOY_SSH_KEY` | not used | no | Not required. |
-| `DEPLOY_SSH_PORT` | not used | no | Not required. |
-| `DEPLOY_DIR` | not used | no | Not required by GitHub Actions (host-local path only). |
-| `GHCR_NAMESPACE` | host runtime / optional | recommended | GHCR owner/org (lowercase) for host deploy.env. |
+| `DEPLOY_SSH_HOST` | manual deploy job | only for SSH deploy | Production VPS host/IP. |
+| `DEPLOY_SSH_USER` | manual deploy job | only for SSH deploy | SSH user. |
+| `DEPLOY_SSH_KEY` | manual deploy job | only for SSH deploy | Private SSH key (secret). |
+| `DEPLOY_SSH_PORT` | manual deploy job | no | SSH port if not 22 (workflow currently uses default 22). |
+| `DEPLOY_DIR` | manual deploy job | only for SSH deploy | Absolute path on host (e.g. `/opt/cotton`). |
+| `GHCR_NAMESPACE` | manual deploy job | only for SSH deploy | GHCR owner/org (lowercase). |
 | `GHCR_USERNAME` | manual deploy job | only for private GHCR pull | Username for GHCR login on host. |
 | `GHCR_READ_TOKEN` | manual deploy job | only for private GHCR pull | PAT with `read:packages` (secret). |
-| `CF_TUNNEL_TOKEN_ID_PLUNG` | host runtime reference | yes (host) | Cloudflare Tunnel *run* token value for `plung.squidward.fly`. Set as host `TUNNEL_TOKEN` in `deploy/.env` (docker cloudflared). **Not** the API token. No SSH injection. |
-| `CF_API_TOKEN_PLUNG` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare API token (permissions: Account `Cloudflare Tunnel:Edit`, Zone `DNS:Edit` for the plung zone). Used only to configure tunnel ingress/DNS; never printed. |
+| `CF_TUNNEL_TOKEN_ID_PLUNG` | manual deploy job (prod) | yes for prod tunnel deploy | Cloudflare Tunnel *run* token for `plung.squidward.fly` (secret value; mapped by CD to host `TUNNEL_TOKEN` during deploy). **Not** the API token. |
+| `CF_API_TOKEN` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare API token (permissions: Account `Cloudflare Tunnel:Edit`, Zone `DNS:Edit` for the plung zone). Used only to configure tunnel ingress/DNS; never printed. |
 | `CF_ACCOUNT_ID` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Account ID that owns the tunnel. |
 | `CF_TUNNEL_ID_PLUNG` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Tunnel UUID for `plung.squidward.fly` (the tunnel whose run token is `CF_TUNNEL_TOKEN_ID_PLUNG`). |
-| `CF_ZONE_ID` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Zone ID for the DNS zone containing `plung.squidward.fly` (used to upsert proxied CNAME). |
+| `CF_ZONE_ID_PLUNG` | configure-tunnel-route job (prod) | yes for automated route config | Cloudflare Zone ID for the DNS zone containing `plung.squidward.fly` (used to upsert proxied CNAME). |
 
 ### GitHub Environment
 
 - Create **`production`** environment for the optional deploy job.
 - Require reviewers for production deploys (recommended).
 - Store production Cloudflare secrets in the `production` environment (preferred) or as repo secrets. Never commit secret values.
-- Required for tunnel runtime (cloudflared on host): `TUNNEL_TOKEN` (same value as GitHub secret reference `CF_TUNNEL_TOKEN_ID_PLUNG`).
-- Required for automated route/public-hostname config (CD API job): `CF_API_TOKEN_PLUNG`, `CF_ACCOUNT_ID`, `CF_TUNNEL_ID_PLUNG`, `CF_ZONE_ID`.
+- Required for tunnel runtime (cloudflared on host): `CF_TUNNEL_TOKEN_ID_PLUNG`.
+- Required for automated route/public-hostname config (CD API job): `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `CF_TUNNEL_ID_PLUNG`, `CF_ZONE_ID_PLUNG`.
 
 ### Prod branch / routing
 
@@ -259,7 +281,7 @@ Keep off-host encrypted backups and run restore drills (see infra decisions doc)
   - `/admin/v1/*` -> backend admin API (`backend:3000`, same-origin)
   - `/api/*` -> backend public API (`backend:3000`)
   - `/v1/*` -> backend public API (`backend:3000`, optional)
-- CD automation (preferred, no manual dashboard step): `configure-tunnel-route` job runs `deploy/cloudflare/configure-tunnel-route.sh` to idempotently upsert the tunnel ingress + DNS CNAME for `plung.squidward.fly`. Requires `CF_API_TOKEN_PLUNG`, `CF_ACCOUNT_ID`, `CF_TUNNEL_ID_PLUNG`, `CF_ZONE_ID`.
+- CD automation (preferred, no manual dashboard step): `configure-tunnel-route` job runs `deploy/cloudflare/configure-tunnel-route.sh` to idempotently upsert the tunnel ingress + DNS CNAME for `plung.squidward.fly`. Requires `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `CF_TUNNEL_ID_PLUNG`, `CF_ZONE_ID_PLUNG`.
 - Manual fallback: configure the single hostname route in Cloudflare Zero Trust for the tunnel whose run token is stored as `CF_TUNNEL_TOKEN_ID_PLUNG`.
 
 ## 9. Runtime env vars (host `deploy/.env`, NOT GitHub secrets)
@@ -288,6 +310,8 @@ See `deploy/.env.example` for the full list. Key ones:
 - Admin web nginx still proxies `/admin/v1/*` to backend (same-origin) for direct/local container access; the public path is same-origin on `https://plung.squidward.fly`.
 - Backend is a **single instance** because SQLite is local. Do not scale to multiple writers.
 - Set `ADMIN_MFA_REQUIRED=true` after owner MFA enrollment.
-- Pin `IMAGE_TAG` for deterministic releases/rollbacks; avoid floating `latest` in production.
+- Pin `IMAGE_TAG` for deterministic releases/rollbacks; avoid floating `latest` in production. Actions direct deploy and autodeploy both resolve/deploy immutable `sha-*` tags.
+- Direct Actions deploy uses Cloudflare Access service token + SSH over `cloudflared access tcp`; no public SSH port exposure is required. Protect the SSH Access app with a Service Auth policy scoped to the CI service token only.
+- Store `CF_ACCESS_CLIENT_SCREET` (exact name as provided) and other deploy secrets in GitHub Environment `production` secrets; never print them in logs.
+- Autodeploy watcher (optional fallback) runs on-host (systemd timer) and requires no SSH/GitHub inbound access. It only pulls from GHCR and runs local Docker Compose commands.
 - Take/verify a DB backup before deploys that may affect data.
-

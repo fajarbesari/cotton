@@ -1,0 +1,13 @@
+﻿[Unit]
+Description=Run Cotton auto-deploy watcher periodically
+
+[Timer]
+# Poll every 5 minutes. Adjust as needed.
+OnBootSec=2min
+OnUnitActiveSec=5min
+Persistent=true
+RandomizedDelaySec=30s
+Unit=cotton-autodeploy.service
+
+[Install]
+WantedBy=timers.target
