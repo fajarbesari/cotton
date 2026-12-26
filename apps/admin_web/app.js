@@ -123,11 +123,12 @@ async function login() {
 
 async function refreshOverview() {
   try {
-    const me = await api('/admin/v1/me');
+    const meRes = await api('/admin/v1/me');
+    const me = meRes.admin || meRes;
     setAuthed(me, state.token);
     const health = await api('/admin/v1/health');
     $('health-json').textContent = JSON.stringify(health, null, 2);
-    $('m-status').textContent = health.ok ? 'ready' : 'not ready';
+    $('m-status').textContent = (health.ok || health.status === 'ready' || health.status === 'ok') ? 'ready' : 'not ready';
   } catch (e) {
     $('health-json').textContent = JSON.stringify({ error: e.message, detail: e.data }, null, 2);
     $('m-status').textContent = 'error';
@@ -321,6 +322,136 @@ async function mfaRemaining() {
   } catch (e) { $('mfa-msg').textContent = e.data?.error || e.message; handleAuthError(e); }
 }
 
+// ---- Passkey / WebAuthn helpers ----
+function b64urlToBuf(b64url) {
+  const pad = '='.repeat((4 - (b64url.length % 4)) % 4);
+  const b64 = (b64url + pad).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+function bufToB64url(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+function publicKeyFromOptions(options) {
+  const pk = JSON.parse(JSON.stringify(options.publicKey || options));
+  pk.challenge = b64urlToBuf(pk.challenge);
+  if (pk.user && pk.user.id) pk.user.id = b64urlToBuf(pk.user.id);
+  if (Array.isArray(pk.excludeCredentials)) pk.excludeCredentials = pk.excludeCredentials.map(c => ({ ...c, id: b64urlToBuf(c.id) }));
+  if (Array.isArray(pk.allowCredentials)) pk.allowCredentials = pk.allowCredentials.map(c => ({ ...c, id: b64urlToBuf(c.id) }));
+  return pk;
+}
+function credentialToJSON(cred) {
+  if (!cred) return null;
+  const obj = { id: cred.id, rawId: bufToB64url(cred.rawId), type: cred.type, authenticatorAttachment: cred.authenticatorAttachment || null };
+  const r = cred.response;
+  obj.response = { clientDataJSON: bufToB64url(r.clientDataJSON) };
+  if (r.attestationObject) obj.response.attestationObject = bufToB64url(r.attestationObject);
+  if (r.authenticatorData) obj.response.authenticatorData = bufToB64url(r.authenticatorData);
+  if (r.signature) obj.response.signature = bufToB64url(r.signature);
+  if (r.userHandle) obj.response.userHandle = bufToB64url(r.userHandle);
+  if (typeof r.getTransports === 'function') obj.response.transports = r.getTransports();
+  return obj;
+}
+function passkeySupported() { return !!(window.PublicKeyCredential && navigator.credentials); }
+
+async function loginWithPasskey() {
+  $('login-error').textContent = '';
+  if (!passkeySupported()) { $('login-error').textContent = 'Passkeys are not supported in this browser.'; return; }
+  state.apiBase = $('api-base').value.trim() || state.apiBase;
+  saveAuth();
+  const username = $('login-username').value.trim();
+  const password = $('login-password').value;
+  if (!username || !password) { $('login-error').textContent = 'Username and password are required for passkey sign-in.'; return; }
+  try {
+    $('login-passkey-btn').disabled = true;
+    const opt = await api('/admin/v1/auth/passkey/login/options', { method: 'POST', body: JSON.stringify({ username, password }) });
+    const assertion = await navigator.credentials.get({ publicKey: publicKeyFromOptions(opt.options) });
+    const data = await api('/admin/v1/auth/passkey/login/verify', { method: 'POST', body: JSON.stringify({ pendingLoginId: opt.pendingLoginId, challengeId: opt.challengeId, credential: credentialToJSON(assertion) }) });
+    state.token = data.accessToken;
+    setAuthed(data.admin, data.accessToken);
+    $('login-password').value = ''; $('login-otp').value = '';
+    showBanner(null);
+    setView('overview');
+    await refreshOverview();
+  } catch (e) {
+    if (e && e.name === 'NotAllowedError') $('login-error').textContent = 'Passkey sign-in was cancelled.';
+    else $('login-error').textContent = e.data?.error || e.message;
+  } finally {
+    $('login-passkey-btn').disabled = false;
+  }
+}
+
+async function loadPasskeys() {
+  const body = $('passkeys-body');
+  if (!body) return;
+  body.innerHTML = '<tr><td colspan="5" class="muted">Loading...</td></tr>';
+  try {
+    const data = await api('/admin/v1/auth/passkey/credentials');
+    const items = data.items || [];
+    $('passkey-state').textContent = items.length ? (items.length + ' passkey(s)') : 'No passkeys';
+    if (!items.length) { body.innerHTML = '<tr><td colspan="5" class="muted">No passkeys registered.</td></tr>'; return; }
+    body.innerHTML = items.map((p) => `
+      <tr>
+        <td>${esc(p.name || '-')}</td>
+        <td class="small">${esc(fmtTs(p.createdAt))}</td>
+        <td class="small">${esc(fmtTs(p.lastUsedAt))}</td>
+        <td>${fmt(p.signCount)}</td>
+        <td><button class="btn danger" data-passkey-del="${esc(p.id)}">Remove</button></td>
+      </tr>`).join('');
+    body.querySelectorAll('[data-passkey-del]').forEach((btn) => btn.addEventListener('click', () => deletePasskey(btn.dataset.passkeyDel)));
+  } catch (e) {
+    body.innerHTML = `<tr><td colspan="5" class="error">${esc(e.data?.error || e.message)}</td></tr>`;
+    $('passkey-state').textContent = 'Unavailable';
+    handleAuthError(e);
+  }
+}
+
+async function registerPasskey() {
+  const msg = $('passkey-msg');
+  msg.textContent = '';
+  if (!passkeySupported()) { msg.textContent = 'Passkeys are not supported in this browser.'; return; }
+  const name = $('passkey-name').value.trim() || 'Passkey';
+  try {
+    $('passkey-register').disabled = true;
+    const opt = await api('/admin/v1/auth/passkey/register/options', { method: 'POST' });
+    const created = await navigator.credentials.create({ publicKey: publicKeyFromOptions(opt.options) });
+    await api('/admin/v1/auth/passkey/register/verify', { method: 'POST', body: JSON.stringify({ challengeId: opt.challengeId, name, credential: credentialToJSON(created) }) });
+    msg.textContent = 'Passkey registered.';
+    $('passkey-name').value = '';
+    await loadPasskeys();
+  } catch (e) {
+    if (e && e.name === 'NotAllowedError') msg.textContent = 'Passkey registration was cancelled.';
+    else msg.textContent = e.data?.error || e.message;
+    handleAuthError(e);
+  } finally {
+    $('passkey-register').disabled = false;
+  }
+}
+
+async function deletePasskey(id) {
+  const reason = $('mfa-reason').value.trim() || prompt('Reason for removing this passkey (required):') || '';
+  const msg = $('passkey-msg');
+  if (!reason.trim()) { msg.textContent = 'Reason is required to remove a passkey.'; return; }
+  if (!confirm('Remove this passkey? This cannot be undone.')) return;
+  try {
+    const res = await fetch(apiUrl('/admin/v1/auth/passkey/credentials/' + encodeURIComponent(id)), {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', ...(state.token ? { Authorization: 'Bearer ' + state.token } : {}) },
+      body: JSON.stringify({ reason })
+    });
+    const text = await res.text();
+    let data; try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
+    if (!res.ok) { const err = new Error((data && (data.error || data.code)) || ('HTTP ' + res.status)); err.status = res.status; err.data = data; throw err; }
+    msg.textContent = 'Passkey removed.';
+    await loadPasskeys();
+  } catch (e) { msg.textContent = e.data?.error || e.message; handleAuthError(e); }
+}
+
 function handleAuthError(e) {
   if (e.status === 401) { clearAuth(); showBanner('Session expired or unauthorized. Sign in again.'); }
   if (e.status === 403 && e.data?.code === 'mfa_required') { showBanner('MFA is required by policy. Enroll and confirm MFA in My security.'); setView('settings'); }
@@ -333,12 +464,13 @@ async function navigate(view) {
   if (view === 'users') await loadUsers();
   if (view === 'audit') await loadAudit();
   if (view === 'admins') await loadAdmins();
-  if (view === 'settings') await refreshOverview();
+  if (view === 'settings') { await refreshOverview(); await loadPasskeys(); }
 }
 
 function bind() {
   $('api-base').value = state.apiBase;
   $('login-btn').addEventListener('click', login);
+  $('login-passkey-btn').addEventListener('click', loginWithPasskey);
   $('logout-btn').addEventListener('click', async () => { try { await api('/admin/v1/auth/logout', { method: 'POST' }); } catch {} clearAuth(); });
   document.querySelectorAll('.nav-item').forEach((btn) => btn.addEventListener('click', () => navigate(btn.dataset.view)));
   $('refresh-health').addEventListener('click', refreshOverview);
@@ -354,6 +486,8 @@ function bind() {
   $('mfa-disable').addEventListener('click', mfaDisable);
   $('mfa-regen').addEventListener('click', mfaRegen);
   $('mfa-remaining').addEventListener('click', mfaRemaining);
+  $('passkey-register').addEventListener('click', registerPasskey);
+  $('passkey-refresh').addEventListener('click', loadPasskeys);
 }
 
 async function boot() {

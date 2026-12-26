@@ -37,6 +37,11 @@ class TestApp {
     List<String> adminMfaEncryptionPreviousKeys = const [],
     int adminMfaMaxAttempts = 5,
     int adminMfaLockMinutes = 15,
+    bool adminPasskeysEnabled = false,
+    String adminPasskeyRpId = 'localhost',
+    String adminPasskeyRpName = 'Cotton Admin',
+    List<String> adminPasskeyOrigins = const ['http://localhost:5174'],
+    int adminPasskeyChallengeTtlSeconds = 300,
     AppConfig? config,
   }) {
     Uint8List? keyBytes;
@@ -80,6 +85,11 @@ class TestApp {
       adminMfaEncryptionPreviousKeys: adminMfaEncryptionPreviousKeys,
       adminMfaMaxAttempts: adminMfaMaxAttempts,
       adminMfaLockMinutes: adminMfaLockMinutes,
+      adminPasskeysEnabled: adminPasskeysEnabled,
+      adminPasskeyRpId: adminPasskeyRpId,
+      adminPasskeyRpName: adminPasskeyRpName,
+      adminPasskeyOrigins: adminPasskeyOrigins,
+      adminPasskeyChallengeTtlSeconds: adminPasskeyChallengeTtlSeconds,
       config: config,
     );
     return TestApp(db, handler, metrics);
@@ -98,6 +108,11 @@ class TestApp {
     List<String> adminMfaEncryptionPreviousKeys = const [],
     int adminMfaMaxAttempts = 5,
     int adminMfaLockMinutes = 15,
+    bool adminPasskeysEnabled = false,
+    String adminPasskeyRpId = 'localhost',
+    String adminPasskeyRpName = 'Cotton Admin',
+    List<String> adminPasskeyOrigins = const ['http://localhost:5174'],
+    int adminPasskeyChallengeTtlSeconds = 300,
     AppConfig? config,
   }) {
     final router = Router(
@@ -137,6 +152,13 @@ class TestApp {
             'ADMIN_MFA_ISSUER': adminMfaIssuer,
             'ADMIN_MFA_MAX_ATTEMPTS': '$adminMfaMaxAttempts',
             'ADMIN_MFA_LOCK_MINUTES': '$adminMfaLockMinutes',
+            'ADMIN_PASSKEYS_ENABLED': adminPasskeysEnabled ? 'true' : 'false',
+            if (adminPasskeysEnabled) 'ADMIN_RP_ID': adminPasskeyRpId,
+            if (adminPasskeysEnabled) 'ADMIN_RP_NAME': adminPasskeyRpName,
+            if (adminPasskeysEnabled)
+              'ADMIN_ORIGINS': adminPasskeyOrigins.join(','),
+            'ADMIN_PASSKEY_CHALLENGE_TTL_SECONDS':
+                '$adminPasskeyChallengeTtlSeconds',
             if (adminMfaEncryptionKey != null)
               'ADMIN_MFA_ENCRYPTION_KEY': adminMfaEncryptionKey,
             if (adminMfaEncryptionPreviousKeys.isNotEmpty)

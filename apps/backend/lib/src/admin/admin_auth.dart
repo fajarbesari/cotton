@@ -303,6 +303,18 @@ const _forbiddenMetadataKeys = {
   'otpauthUri',
   'secret_base32',
   'secretBase32',
+  // WebAuthn/passkey sensitive material (never log/audit).
+  'clientDataJSON',
+  'attestationObject',
+  'authenticatorData',
+  'signature',
+  'publicKey',
+  'public_key',
+  'public_key_cbor',
+  'publicKeyCbor',
+  'credentialPublicKey',
+  'rawId',
+  'challenge',
 };
 
 Map<String, dynamic>? _sanitizeMetadata(Map<String, dynamic>? metadata) {

@@ -209,6 +209,81 @@ class AdminAuditRecord {
   final String? metadataJson;
 }
 
+class AdminWebAuthnCredentialRecord {
+  AdminWebAuthnCredentialRecord({
+    required this.id,
+    required this.adminUserId,
+    required this.credentialIdB64,
+    required this.publicKeyCborB64,
+    required this.publicKeyAlg,
+    required this.signCount,
+    required this.createdAt,
+    this.transportsJson,
+    this.aaguid,
+    this.name,
+    this.lastUsedAt,
+    this.revokedAt,
+  });
+  final String id;
+  final String adminUserId;
+  final String credentialIdB64;
+  final String publicKeyCborB64;
+  final int publicKeyAlg;
+  final int signCount;
+  final String? transportsJson;
+  final String? aaguid;
+  final String? name;
+  final DateTime createdAt;
+  final DateTime? lastUsedAt;
+  final DateTime? revokedAt;
+
+  bool get isRevoked => revokedAt != null;
+}
+
+class AdminWebAuthnChallengeRecord {
+  AdminWebAuthnChallengeRecord({
+    required this.id,
+    required this.sessionPurpose,
+    required this.challengeHash,
+    required this.rpId,
+    required this.userVerification,
+    required this.expiresAt,
+    required this.createdAt,
+    this.adminUserId,
+    this.origin,
+    this.usedAt,
+    this.metadataJson,
+  });
+  final String id;
+  final String? adminUserId;
+  final String sessionPurpose;
+  final String challengeHash;
+  final String rpId;
+  final String? origin;
+  final String userVerification;
+  final DateTime expiresAt;
+  final DateTime? usedAt;
+  final DateTime createdAt;
+  final String? metadataJson;
+}
+
+class AdminPendingLoginRecord {
+  AdminPendingLoginRecord({
+    required this.id,
+    required this.adminUserId,
+    required this.expiresAt,
+    required this.createdAt,
+    this.challengeHash,
+    this.usedAt,
+  });
+  final String id;
+  final String adminUserId;
+  final String? challengeHash;
+  final DateTime expiresAt;
+  final DateTime? usedAt;
+  final DateTime createdAt;
+}
+
 /// SQLite persistence. Ciphertext-only for encryptboxes (no plaintext/PIN/key).
 class AppDb {
   AppDb(this.db, {MaybeAdminSecretCipher? adminSecretCipher})
@@ -459,6 +534,64 @@ class AppDb {
     ''');
     db.execute(
         'CREATE INDEX IF NOT EXISTS idx_admin_mfa_recovery_admin ON admin_mfa_recovery_codes(admin_user_id);');
+
+    // WebAuthn passkey credentials (admin auth only). Public keys are not secrets
+    // but are never exposed in normal API responses.
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS admin_webauthn_credentials (
+        id TEXT PRIMARY KEY,
+        admin_user_id TEXT NOT NULL,
+        credential_id_b64 TEXT NOT NULL UNIQUE,
+        public_key_cbor TEXT NOT NULL,
+        public_key_alg INTEGER NOT NULL,
+        sign_count INTEGER NOT NULL DEFAULT 0,
+        transports_json TEXT,
+        aaguid TEXT,
+        name TEXT,
+        created_at TEXT NOT NULL,
+        last_used_at TEXT,
+        revoked_at TEXT,
+        FOREIGN KEY(admin_user_id) REFERENCES admin_users(id) ON DELETE CASCADE
+      );
+    ''');
+    db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_admin_webauthn_cred_user ON admin_webauthn_credentials(admin_user_id, revoked_at, created_at DESC);');
+
+    // Short-lived WebAuthn challenges. Only challenge_hash is stored (no raw).
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS admin_webauthn_challenges (
+        id TEXT PRIMARY KEY,
+        admin_user_id TEXT,
+        session_purpose TEXT NOT NULL,
+        challenge_hash TEXT NOT NULL,
+        rp_id TEXT NOT NULL,
+        origin TEXT,
+        user_verification TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        used_at TEXT,
+        created_at TEXT NOT NULL,
+        metadata_json TEXT
+      );
+    ''');
+    db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_admin_webauthn_challenges_expires ON admin_webauthn_challenges(expires_at);');
+    db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_admin_webauthn_challenges_user ON admin_webauthn_challenges(admin_user_id, session_purpose, expires_at);');
+
+    // Pending admin login (password verified, passkey step-up pending).
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS admin_pending_logins (
+        id TEXT PRIMARY KEY,
+        admin_user_id TEXT NOT NULL,
+        challenge_hash TEXT,
+        expires_at TEXT NOT NULL,
+        used_at TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(admin_user_id) REFERENCES admin_users(id) ON DELETE CASCADE
+      );
+    ''');
+    db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_admin_pending_logins_user ON admin_pending_logins(admin_user_id, expires_at);');
 
     return AppDb(db, adminSecretCipher: adminSecretCipher);
   }
@@ -1553,9 +1686,10 @@ class AppDb {
       final rows = db.select(
         "SELECT name FROM sqlite_master WHERE type='table' AND name IN ("
         "'users','sessions','refresh_tokens','encryptboxes','user_key_bundles',"
-        "'admin_users','admin_sessions','admin_audit_log','admin_mfa_recovery_codes')",
+        "'admin_users','admin_sessions','admin_audit_log','admin_mfa_recovery_codes',"
+        "'admin_webauthn_credentials','admin_webauthn_challenges','admin_pending_logins')",
       );
-      return rows.length == 9;
+      return rows.length == 12;
     } catch (_) {
       return false;
     }
@@ -1616,6 +1750,233 @@ class AppDb {
       dekWrapNonce: strOpt('dek_wrap_nonce'),
       dekWrapCipherText: strOpt('dek_wrap_cipher_text'),
       dekWrapMac: strOpt('dek_wrap_mac'),
+    );
+  }
+
+  // --- admin WebAuthn/passkeys (admin auth only) ---
+  void insertAdminWebAuthnChallenge({
+    required String id,
+    String? adminUserId,
+    required String sessionPurpose,
+    required String challengeHash,
+    required String rpId,
+    String? origin,
+    required String userVerification,
+    required DateTime expiresAt,
+    String? metadataJson,
+  }) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    db.execute(
+      '''INSERT INTO admin_webauthn_challenges
+         (id, admin_user_id, session_purpose, challenge_hash, rp_id, origin, user_verification, expires_at, used_at, created_at, metadata_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)''',
+      [
+        id,
+        adminUserId,
+        sessionPurpose,
+        challengeHash,
+        rpId,
+        origin,
+        userVerification,
+        expiresAt.toUtc().toIso8601String(),
+        now,
+        metadataJson,
+      ],
+    );
+  }
+
+  AdminWebAuthnChallengeRecord? getAdminWebAuthnChallenge(String id) {
+    final rows = db.select(
+        'SELECT * FROM admin_webauthn_challenges WHERE id = ? LIMIT 1', [id]);
+    if (rows.isEmpty) return null;
+    return _rowToAdminWebAuthnChallenge(rows.first);
+  }
+
+  bool consumeAdminWebAuthnChallenge(String id,
+      {String? adminUserId, String? purpose}) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    final where = StringBuffer(
+        'id = ? AND used_at IS NULL AND expires_at > ?');
+    final args = <Object?>[id, now];
+    if (adminUserId != null) {
+      where.write(' AND admin_user_id = ?');
+      args.add(adminUserId);
+    }
+    if (purpose != null) {
+      where.write(' AND session_purpose = ?');
+      args.add(purpose);
+    }
+    db.execute(
+        'UPDATE admin_webauthn_challenges SET used_at = ? WHERE ${where.toString()}',
+        [now, ...args]);
+    final changed = db.select('SELECT changes() AS c').first['c'] as int? ?? 0;
+    return changed > 0;
+  }
+
+  void insertAdminWebAuthnCredential({
+    required String id,
+    required String adminUserId,
+    required String credentialIdB64,
+    required String publicKeyCborB64,
+    required int publicKeyAlg,
+    required int signCount,
+    String? transportsJson,
+    String? aaguid,
+    String? name,
+  }) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    db.execute(
+      '''INSERT INTO admin_webauthn_credentials
+         (id, admin_user_id, credential_id_b64, public_key_cbor, public_key_alg, sign_count, transports_json, aaguid, name, created_at, last_used_at, revoked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)''',
+      [
+        id,
+        adminUserId,
+        credentialIdB64,
+        publicKeyCborB64,
+        publicKeyAlg,
+        signCount,
+        transportsJson,
+        aaguid,
+        name,
+        now,
+      ],
+    );
+  }
+
+  AdminWebAuthnCredentialRecord? getAdminWebAuthnCredentialByCredentialId(
+      String credentialIdB64) {
+    final rows = db.select(
+        'SELECT * FROM admin_webauthn_credentials WHERE credential_id_b64 = ? LIMIT 1',
+        [credentialIdB64]);
+    if (rows.isEmpty) return null;
+    return _rowToAdminWebAuthnCredential(rows.first);
+  }
+
+  AdminWebAuthnCredentialRecord? getAdminWebAuthnCredentialById(String id,
+      {String? adminUserId}) {
+    final rows = adminUserId == null
+        ? db.select(
+            'SELECT * FROM admin_webauthn_credentials WHERE id = ? LIMIT 1', [id])
+        : db.select(
+            'SELECT * FROM admin_webauthn_credentials WHERE id = ? AND admin_user_id = ? LIMIT 1',
+            [id, adminUserId]);
+    if (rows.isEmpty) return null;
+    return _rowToAdminWebAuthnCredential(rows.first);
+  }
+
+  List<AdminWebAuthnCredentialRecord> listAdminWebAuthnCredentials(
+      String adminUserId,
+      {bool includeRevoked = false}) {
+    final rows = db.select(
+      includeRevoked
+          ? 'SELECT * FROM admin_webauthn_credentials WHERE admin_user_id = ? ORDER BY created_at DESC'
+          : 'SELECT * FROM admin_webauthn_credentials WHERE admin_user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC',
+      [adminUserId],
+    );
+    return rows.map(_rowToAdminWebAuthnCredential).toList();
+  }
+
+  bool revokeAdminWebAuthnCredential(String id, {required String adminUserId}) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    db.execute(
+      'UPDATE admin_webauthn_credentials SET revoked_at = ? WHERE id = ? AND admin_user_id = ? AND revoked_at IS NULL',
+      [now, id, adminUserId],
+    );
+    final changed = db.select('SELECT changes() AS c').first['c'] as int? ?? 0;
+    return changed > 0;
+  }
+
+  void updateAdminWebAuthnCredentialUse(String id, {required int signCount}) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    db.execute(
+      'UPDATE admin_webauthn_credentials SET sign_count = ?, last_used_at = ? WHERE id = ?',
+      [signCount, now, id],
+    );
+  }
+
+  void createAdminPendingLogin({
+    required String id,
+    required String adminUserId,
+    required DateTime expiresAt,
+    String? challengeHash,
+  }) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    db.execute(
+      '''INSERT INTO admin_pending_logins (id, admin_user_id, challenge_hash, expires_at, used_at, created_at)
+         VALUES (?, ?, ?, ?, NULL, ?)''',
+      [id, adminUserId, challengeHash, expiresAt.toUtc().toIso8601String(), now],
+    );
+  }
+
+  AdminPendingLoginRecord? getAdminPendingLogin(String id) {
+    final rows = db
+        .select('SELECT * FROM admin_pending_logins WHERE id = ? LIMIT 1', [id]);
+    if (rows.isEmpty) return null;
+    return _rowToAdminPendingLogin(rows.first);
+  }
+
+  bool consumeAdminPendingLogin(String id, {String? adminUserId}) {
+    final now = DateTime.now().toUtc().toIso8601String();
+    if (adminUserId == null) {
+      db.execute(
+          'UPDATE admin_pending_logins SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?',
+          [now, id, now]);
+    } else {
+      db.execute(
+          'UPDATE admin_pending_logins SET used_at = ? WHERE id = ? AND admin_user_id = ? AND used_at IS NULL AND expires_at > ?',
+          [now, id, adminUserId, now]);
+    }
+    final changed = db.select('SELECT changes() AS c').first['c'] as int? ?? 0;
+    return changed > 0;
+  }
+
+  void setAdminPendingLoginChallengeHash(String id, String challengeHash) {
+    db.execute('UPDATE admin_pending_logins SET challenge_hash = ? WHERE id = ?',
+        [challengeHash, id]);
+  }
+
+  AdminWebAuthnCredentialRecord _rowToAdminWebAuthnCredential(Row row) {
+    return AdminWebAuthnCredentialRecord(
+      id: row['id'] as String,
+      adminUserId: row['admin_user_id'] as String,
+      credentialIdB64: row['credential_id_b64'] as String,
+      publicKeyCborB64: row['public_key_cbor'] as String,
+      publicKeyAlg: (row['public_key_alg'] as int?) ?? -7,
+      signCount: (row['sign_count'] as int?) ?? 0,
+      transportsJson: row['transports_json'] as String?,
+      aaguid: row['aaguid'] as String?,
+      name: row['name'] as String?,
+      createdAt: _dt(row['created_at']) ?? DateTime.now().toUtc(),
+      lastUsedAt: _dt(row['last_used_at']),
+      revokedAt: _dt(row['revoked_at']),
+    );
+  }
+
+  AdminWebAuthnChallengeRecord _rowToAdminWebAuthnChallenge(Row row) {
+    return AdminWebAuthnChallengeRecord(
+      id: row['id'] as String,
+      adminUserId: row['admin_user_id'] as String?,
+      sessionPurpose: row['session_purpose'] as String,
+      challengeHash: row['challenge_hash'] as String,
+      rpId: row['rp_id'] as String,
+      origin: row['origin'] as String?,
+      userVerification: row['user_verification'] as String,
+      expiresAt: _dt(row['expires_at']) ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      usedAt: _dt(row['used_at']),
+      createdAt: _dt(row['created_at']) ?? DateTime.now().toUtc(),
+      metadataJson: row['metadata_json'] as String?,
+    );
+  }
+
+  AdminPendingLoginRecord _rowToAdminPendingLogin(Row row) {
+    return AdminPendingLoginRecord(
+      id: row['id'] as String,
+      adminUserId: row['admin_user_id'] as String,
+      challengeHash: row['challenge_hash'] as String?,
+      expiresAt: _dt(row['expires_at']) ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      usedAt: _dt(row['used_at']),
+      createdAt: _dt(row['created_at']) ?? DateTime.now().toUtc(),
     );
   }
 

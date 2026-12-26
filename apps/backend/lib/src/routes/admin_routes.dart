@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import '../admin/admin_auth.dart';
+import '../admin/passkey_service.dart';
 import '../admin/totp.dart';
 import '../auth.dart' show randomHex, hashToken;
 import '../config.dart';
@@ -224,6 +227,356 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
       }
     }
     return jsonResponse({'ok': true});
+  });
+
+  final passkeyService = AdminPasskeyService(db);
+
+  List<String> decodeStringList(String? jsonStr) {
+    if (jsonStr == null || jsonStr.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(jsonStr);
+      if (decoded is! List) return const [];
+      return decoded.whereType<String>().toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Uint8List b64urlDecodeForRoute(String input) {
+    final normalized = base64Url.normalize(input.trim());
+    return Uint8List.fromList(base64Url.decode(normalized));
+  }
+
+  Map<String, dynamic> passkeyCredentialJson(AdminWebAuthnCredentialRecord c) {
+    return {
+      'id': c.id,
+      'name': c.name,
+      'createdAt': c.createdAt.toUtc().toIso8601String(),
+      'lastUsedAt': c.lastUsedAt?.toUtc().toIso8601String(),
+      'revokedAt': c.revokedAt?.toUtc().toIso8601String(),
+      'transports': decodeStringList(c.transportsJson),
+      'aaguid': c.aaguid,
+      'signCount': c.signCount,
+    };
+  }
+
+  Response passkeysDisabled() => jsonResponse(
+        {'error': 'Passkeys are not enabled', 'code': 'passkeys_disabled'},
+        statusCode: 404,
+      );
+
+  Response passkeyConfigError(String message) => jsonResponse(
+        {'error': message, 'code': 'passkey_config_error'},
+        statusCode: 503,
+      );
+
+  // POST /admin/v1/auth/passkey/login/options
+  // Verifies password (step-up after password) and returns passkey assertion options.
+  // Generic failures avoid account enumeration.
+  router.post('/auth/passkey/login/options', (Request request) async {
+    if (!config.adminPasskeysEnabled) return passkeysDisabled();
+    if (config.adminPasskeyRpId.isEmpty || config.adminPasskeyOrigins.isEmpty) {
+      return passkeyConfigError('Passkey RP/origin is not configured');
+    }
+
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final username = body['username'];
+    final password = body['password'];
+    if (username is! String || username.trim().isEmpty) {
+      return badRequest('username is required');
+    }
+    if (password is! String || password.isEmpty) {
+      return badRequest('password is required');
+    }
+
+    final normalized = username.trim().toLowerCase();
+    final admin = db.findAdminUserByUsername(normalized);
+    if (admin == null ||
+        admin.isDisabled ||
+        !verifyAdminPassword(password, admin.passwordHash)) {
+      writeAdminAuditLog(
+        db,
+        request,
+        actorAdminId: admin?.id,
+        actorRole: admin?.role,
+        action: 'admin.passkey.login_options.failure',
+        targetType: 'admin_user',
+        targetId: admin?.id,
+        outcome: 'failure',
+        metadata: {'username': normalized},
+      );
+      incAdminMetric(request, 'admin_login_failures');
+      return jsonResponse(
+        {'error': 'Invalid credentials', 'code': 'invalid_credentials'},
+        statusCode: 401,
+      );
+    }
+
+    final credentials = db.listAdminWebAuthnCredentials(admin.id);
+    if (credentials.isEmpty) {
+      return jsonResponse(
+        {'error': 'No passkey registered', 'code': 'passkey_not_registered'},
+        statusCode: 400,
+      );
+    }
+
+    final pendingId = randomHex(16);
+    final expiresAt = DateTime.now().toUtc().add(
+          Duration(seconds: config.adminPasskeyChallengeTtlSeconds),
+        );
+    db.createAdminPendingLogin(
+      id: pendingId,
+      adminUserId: admin.id,
+      expiresAt: expiresAt,
+    );
+
+    final challenge = passkeyService.generateChallengeB64Url();
+    final challengeId = randomHex(16);
+    db.insertAdminWebAuthnChallenge(
+      id: challengeId,
+      adminUserId: admin.id,
+      sessionPurpose: 'authentication',
+      challengeHash: passkeyService.hashChallenge(challenge),
+      rpId: config.adminPasskeyRpId,
+      origin: config.adminPasskeyOrigins.first,
+      userVerification: 'required',
+      expiresAt: expiresAt,
+      metadataJson: jsonEncode({'pendingLoginId': pendingId}),
+    );
+    db.setAdminPendingLoginChallengeHash(
+        pendingId, passkeyService.hashChallenge(challenge));
+
+    final options = passkeyService.buildAuthenticationOptions(
+      challengeB64Url: challenge,
+      rpId: config.adminPasskeyRpId,
+      credentials: credentials,
+    );
+
+    return jsonResponse({
+      'ok': true,
+      'pendingLoginId': pendingId,
+      'challengeId': challengeId,
+      'options': options,
+    });
+  });
+
+  // POST /admin/v1/auth/passkey/login/verify
+  router.post('/auth/passkey/login/verify', (Request request) async {
+    if (!config.adminPasskeysEnabled) return passkeysDisabled();
+    if (config.adminPasskeyRpId.isEmpty || config.adminPasskeyOrigins.isEmpty) {
+      return passkeyConfigError('Passkey RP/origin is not configured');
+    }
+
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final pendingLoginId = body['pendingLoginId'];
+    final challengeId = body['challengeId'];
+    final credential = body['credential'];
+    if (pendingLoginId is! String || pendingLoginId.isEmpty) {
+      return badRequest('pendingLoginId is required');
+    }
+    if (challengeId is! String || challengeId.isEmpty) {
+      return badRequest('challengeId is required');
+    }
+    if (credential is! Map) {
+      return badRequest('credential is required');
+    }
+
+    final pending = db.getAdminPendingLogin(pendingLoginId);
+    if (pending == null ||
+        pending.usedAt != null ||
+        pending.expiresAt.isBefore(DateTime.now().toUtc())) {
+      return jsonResponse(
+          {'error': 'Invalid or expired login challenge', 'code': 'invalid_challenge'},
+          statusCode: 401);
+    }
+
+    final admin = db.findAdminUserById(pending.adminUserId);
+    if (admin == null || admin.isDisabled) {
+      return jsonResponse(
+          {'error': 'Invalid credentials', 'code': 'invalid_credentials'},
+          statusCode: 401);
+    }
+
+    final challenge = db.getAdminWebAuthnChallenge(challengeId);
+    if (challenge == null ||
+        challenge.usedAt != null ||
+        challenge.expiresAt.isBefore(DateTime.now().toUtc()) ||
+        challenge.sessionPurpose != 'authentication' ||
+        challenge.adminUserId != admin.id) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: admin.id,
+          actorRole: admin.role,
+          action: 'admin.passkey.login.failure',
+          targetType: 'admin_user',
+          targetId: admin.id,
+          outcome: 'failure',
+          metadata: {'reason': 'invalid_challenge'});
+      return jsonResponse(
+          {'error': 'Invalid or expired challenge', 'code': 'invalid_challenge'},
+          statusCode: 401);
+    }
+
+    // Bind pending login to challenge hash.
+    if (pending.challengeHash == null ||
+        pending.challengeHash != challenge.challengeHash) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: admin.id,
+          actorRole: admin.role,
+          action: 'admin.passkey.login.failure',
+          targetType: 'admin_user',
+          targetId: admin.id,
+          outcome: 'failure',
+          metadata: {'reason': 'challenge_binding_mismatch'});
+      return jsonResponse(
+          {'error': 'Invalid or expired challenge', 'code': 'invalid_challenge'},
+          statusCode: 401);
+    }
+
+    // Reconstruct challenge value is not stored (hash only). We must instead
+    // verify by trying to find credential and verifying signature against the
+    // expected challenge. Since we store only hash, the client must echo the
+    // challenge by using the WebAuthn response (clientDataJSON contains it).
+    // We verify by hashing clientDataJSON.challenge and comparing to stored hash.
+    final response = credential['response'];
+    if (response is! Map) {
+      return badRequest('credential.response is required');
+    }
+    final clientDataJsonB64 = response['clientDataJSON'];
+    if (clientDataJsonB64 is! String) {
+      return badRequest('clientDataJSON is required');
+    }
+    String challengeValue;
+    try {
+      final decoded = jsonDecode(utf8.decode(b64urlDecodeForRoute(clientDataJsonB64)));
+      challengeValue = (decoded as Map)['challenge'] as String;
+    } catch (_) {
+      return badRequest('Invalid clientDataJSON');
+    }
+    if (passkeyService.hashChallenge(challengeValue) != challenge.challengeHash) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: admin.id,
+          actorRole: admin.role,
+          action: 'admin.passkey.login.failure',
+          targetType: 'admin_user',
+          targetId: admin.id,
+          outcome: 'failure',
+          metadata: {'reason': 'challenge_mismatch'});
+      return jsonResponse(
+          {'error': 'Invalid or expired challenge', 'code': 'invalid_challenge'},
+          statusCode: 401);
+    }
+
+    final rawId = credential['rawId'] ?? credential['id'];
+    if (rawId is! String || rawId.isEmpty) {
+      return badRequest('credential.rawId is required');
+    }
+    final storedCred = db.getAdminWebAuthnCredentialByCredentialId(rawId);
+    if (storedCred == null ||
+        storedCred.adminUserId != admin.id ||
+        storedCred.isRevoked) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: admin.id,
+          actorRole: admin.role,
+          action: 'admin.passkey.login.failure',
+          targetType: 'admin_user',
+          targetId: admin.id,
+          outcome: 'failure',
+          metadata: {'reason': 'credential_not_found'});
+      incAdminMetric(request, 'admin_login_failures');
+      return jsonResponse(
+          {'error': 'Invalid credentials', 'code': 'invalid_credentials'},
+          statusCode: 401);
+    }
+
+    try {
+      final verified = await passkeyService.verifyAuthentication(
+        credential: Map<String, dynamic>.from(credential),
+        expectedChallengeB64Url: challengeValue,
+        expectedRpId: config.adminPasskeyRpId,
+        allowedOrigins: config.adminPasskeyOrigins.toSet(),
+        storedCredential: storedCred,
+      );
+
+      if (!db.consumeAdminWebAuthnChallenge(challengeId,
+          adminUserId: admin.id, purpose: 'authentication')) {
+        return jsonResponse(
+            {'error': 'Invalid or expired challenge', 'code': 'invalid_challenge'},
+            statusCode: 401);
+      }
+      if (!db.consumeAdminPendingLogin(pendingLoginId, adminUserId: admin.id)) {
+        return jsonResponse(
+            {'error': 'Invalid or expired login challenge', 'code': 'invalid_challenge'},
+            statusCode: 401);
+      }
+
+      db.updateAdminWebAuthnCredentialUse(storedCred.id,
+          signCount: verified.newSignCount);
+
+      final sessionId = randomHex(16);
+      final accessToken = randomHex(32);
+      db.createAdminSession(
+        sessionId: sessionId,
+        tokenHash: hashToken(accessToken),
+        adminUserId: admin.id,
+        ttl: Duration(seconds: config.adminAccessTokenTtlSeconds),
+      );
+      db.updateAdminLastLogin(admin.id);
+      db.clearAdminMfaFailures(admin.id);
+
+      writeAdminAuditLog(db, request,
+          actorAdminId: admin.id,
+          actorRole: admin.role,
+          action: 'admin.passkey.login.success',
+          targetType: 'admin_user',
+          targetId: admin.id,
+          outcome: 'success',
+          metadata: {
+            'sessionId': sessionId,
+            'credentialId': storedCred.id,
+            'mfa': true,
+            'method': 'passkey',
+          });
+      incAdminMetric(request, 'admin_login_success');
+
+      final fresh = db.findAdminUserById(admin.id) ?? admin;
+      return jsonResponse({
+        'ok': true,
+        'admin': safeAdminJson(fresh),
+        'accessToken': accessToken,
+        'tokenType': 'Bearer',
+        'expiresInSeconds': config.adminAccessTokenTtlSeconds,
+        'mfa_required': fresh.mfaEnabled,
+        'mfa_method': 'passkey',
+      });
+    } catch (e) {
+      db.recordAdminMfaFailure(
+        admin.id,
+        maxAttempts: config.adminMfaMaxAttempts,
+        lockDuration: Duration(minutes: config.adminMfaLockMinutes),
+      );
+      writeAdminAuditLog(db, request,
+          actorAdminId: admin.id,
+          actorRole: admin.role,
+          action: 'admin.passkey.login.failure',
+          targetType: 'admin_user',
+          targetId: admin.id,
+          outcome: 'failure',
+          metadata: {'reason': 'verification_failed'});
+      incAdminMetric(request, 'admin_login_failures');
+      return jsonResponse(
+          {'error': 'Invalid credentials', 'code': 'invalid_credentials'},
+          statusCode: 401);
+    }
   });
 
   // Authenticated admin routes (RBAC enforced per-handler).
@@ -1096,6 +1449,294 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
       if (metrics is AppMetrics) 'metrics': metrics.toJson(),
       // Safe metadata only; no secrets/ciphertext.
     });
+  });
+
+  // --- WebAuthn passkeys (authenticated, admin auth only) ---
+
+  authed.post('/auth/passkey/register/options', (Request request) async {
+    if (!config.adminPasskeysEnabled) return passkeysDisabled();
+    if (config.adminPasskeyRpId.isEmpty || config.adminPasskeyOrigins.isEmpty) {
+      return passkeyConfigError('Passkey RP/origin is not configured');
+    }
+    final adminId = currentAdminId(request);
+    if (adminId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    final admin = db.findAdminUserById(adminId);
+    if (admin == null || admin.isDisabled) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+
+    final challenge = passkeyService.generateChallengeB64Url();
+    final challengeId = randomHex(16);
+    final expiresAt = DateTime.now().toUtc().add(
+          Duration(seconds: config.adminPasskeyChallengeTtlSeconds),
+        );
+    db.insertAdminWebAuthnChallenge(
+      id: challengeId,
+      adminUserId: admin.id,
+      sessionPurpose: 'registration',
+      challengeHash: passkeyService.hashChallenge(challenge),
+      rpId: config.adminPasskeyRpId,
+      origin: config.adminPasskeyOrigins.first,
+      userVerification: 'required',
+      expiresAt: expiresAt,
+      metadataJson: jsonEncode({'sessionId': currentAdminSessionId(request)}),
+    );
+
+    final existing = db.listAdminWebAuthnCredentials(admin.id);
+    final options = passkeyService.buildRegistrationOptions(
+      challengeB64Url: challenge,
+      rpId: config.adminPasskeyRpId,
+      rpName: config.adminPasskeyRpName,
+      admin: admin,
+      existingCredentials: existing,
+    );
+
+    writeAdminAuditLog(db, request,
+        actorAdminId: admin.id,
+        actorRole: currentAdminRole(request),
+        action: 'admin.passkey.register_options',
+        targetType: 'admin_user',
+        targetId: admin.id,
+        outcome: 'success',
+        metadata: {'challengeId': challengeId});
+
+    return jsonResponse({
+      'ok': true,
+      'challengeId': challengeId,
+      'options': options,
+    });
+  });
+
+  authed.post('/auth/passkey/register/verify', (Request request) async {
+    if (!config.adminPasskeysEnabled) return passkeysDisabled();
+    if (config.adminPasskeyRpId.isEmpty || config.adminPasskeyOrigins.isEmpty) {
+      return passkeyConfigError('Passkey RP/origin is not configured');
+    }
+    final adminId = currentAdminId(request);
+    final adminRole = currentAdminRole(request);
+    if (adminId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    final admin = db.findAdminUserById(adminId);
+    if (admin == null || admin.isDisabled) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final challengeId = body['challengeId'];
+    final credential = body['credential'];
+    final name = body['name'];
+    if (challengeId is! String || challengeId.isEmpty) {
+      return badRequest('challengeId is required');
+    }
+    if (credential is! Map) {
+      return badRequest('credential is required');
+    }
+    if (name != null && name is! String) {
+      return badRequest('name must be a string');
+    }
+    final label = (name as String?)?.trim();
+    if (label != null && label.length > 64) {
+      return badRequest('name is too long');
+    }
+
+    final challenge = db.getAdminWebAuthnChallenge(challengeId);
+    if (challenge == null ||
+        challenge.usedAt != null ||
+        challenge.expiresAt.isBefore(DateTime.now().toUtc()) ||
+        challenge.sessionPurpose != 'registration' ||
+        challenge.adminUserId != admin.id) {
+      return jsonResponse(
+          {'error': 'Invalid or expired challenge', 'code': 'invalid_challenge'},
+          statusCode: 400);
+    }
+
+    // The clientDataJSON carries the challenge; verify hash matches stored hash.
+    final response = credential['response'];
+    if (response is! Map) return badRequest('credential.response is required');
+    final clientDataJsonB64 = response['clientDataJSON'];
+    if (clientDataJsonB64 is! String) return badRequest('clientDataJSON is required');
+    String challengeValue;
+    try {
+      final decoded = jsonDecode(utf8.decode(b64urlDecodeForRoute(clientDataJsonB64)));
+      challengeValue = (decoded as Map)['challenge'] as String;
+    } catch (_) {
+      return badRequest('Invalid clientDataJSON');
+    }
+    if (passkeyService.hashChallenge(challengeValue) != challenge.challengeHash) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: admin.id,
+          actorRole: adminRole,
+          action: 'admin.passkey.register.failure',
+          targetType: 'admin_user',
+          targetId: admin.id,
+          outcome: 'failure',
+          metadata: {'reason': 'challenge_mismatch'});
+      return jsonResponse(
+          {'error': 'Invalid or expired challenge', 'code': 'invalid_challenge'},
+          statusCode: 400);
+    }
+
+    try {
+      final verified = await passkeyService.verifyRegistration(
+        credential: Map<String, dynamic>.from(credential),
+        expectedChallengeB64Url: challengeValue,
+        expectedRpId: config.adminPasskeyRpId,
+        allowedOrigins: config.adminPasskeyOrigins.toSet(),
+      );
+
+      final existing = db.getAdminWebAuthnCredentialByCredentialId(
+          verified.credentialIdB64);
+      if (existing != null) {
+        return jsonResponse(
+            {'error': 'Credential already registered', 'code': 'credential_exists'},
+            statusCode: 409);
+      }
+
+      if (!db.consumeAdminWebAuthnChallenge(challengeId,
+          adminUserId: admin.id, purpose: 'registration')) {
+        return jsonResponse(
+            {'error': 'Invalid or expired challenge', 'code': 'invalid_challenge'},
+            statusCode: 400);
+      }
+
+      final credentialId = randomHex(16);
+      db.insertAdminWebAuthnCredential(
+        id: credentialId,
+        adminUserId: admin.id,
+        credentialIdB64: verified.credentialIdB64,
+        publicKeyCborB64: verified.publicKeyCborB64,
+        publicKeyAlg: verified.publicKeyAlg,
+        signCount: verified.signCount,
+        transportsJson: AdminPasskeyService.encodeTransports(verified.transports),
+        aaguid: verified.aaguid,
+        name: (label == null || label.isEmpty) ? null : label,
+      );
+
+      final saved = db.getAdminWebAuthnCredentialById(credentialId,
+          adminUserId: admin.id);
+      writeAdminAuditLog(db, request,
+          actorAdminId: admin.id,
+          actorRole: adminRole,
+          action: 'admin.passkey.register.success',
+          targetType: 'admin_webauthn_credential',
+          targetId: credentialId,
+          outcome: 'success',
+          metadata: {
+            'credentialId': credentialId,
+            'alg': verified.publicKeyAlg,
+            'transports': verified.transports,
+            'aaguidPresent': verified.aaguid.isNotEmpty,
+          });
+      incAdminMetric(request, 'admin_passkey_register_success');
+
+      return jsonResponse({
+        'ok': true,
+        'credential': saved == null ? {'id': credentialId} : passkeyCredentialJson(saved),
+      });
+    } catch (e) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: admin.id,
+          actorRole: adminRole,
+          action: 'admin.passkey.register.failure',
+          targetType: 'admin_user',
+          targetId: admin.id,
+          outcome: 'failure',
+          metadata: {'reason': 'verification_failed'});
+      incAdminMetric(request, 'admin_passkey_register_failure');
+      return jsonResponse(
+          {'error': 'Passkey verification failed', 'code': 'invalid_credential'},
+          statusCode: 400);
+    }
+  });
+
+  authed.get('/auth/passkey/credentials', (Request request) async {
+    if (!config.adminPasskeysEnabled) return passkeysDisabled();
+    final adminId = currentAdminId(request);
+    if (adminId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    final items = db
+        .listAdminWebAuthnCredentials(adminId)
+        .map(passkeyCredentialJson)
+        .toList();
+    return jsonResponse({'items': items});
+  });
+
+  authed.delete('/auth/passkey/credentials/<id>', (Request request, String id) async {
+    if (!config.adminPasskeysEnabled) return passkeysDisabled();
+    final adminId = currentAdminId(request);
+    final adminRole = currentAdminRole(request);
+    if (adminId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    if (id.isEmpty || id.length > 128) return badRequest('invalid id');
+
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final String reason;
+    try {
+      reason = requireReason(body);
+    } on FormatException catch (e) {
+      return badRequest(e.message);
+    }
+
+    final existing = db.getAdminWebAuthnCredentialById(id, adminUserId: adminId);
+    if (existing == null) {
+      return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    }
+    if (existing.isRevoked) {
+      return jsonResponse({'ok': true});
+    }
+
+    // Policy guard: if MFA is required and this is the last passkey and no TOTP
+    // is enabled, block deletion to avoid lockout.
+    final admin = db.findAdminUserById(adminId);
+    if (admin == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    final active = db.listAdminWebAuthnCredentials(adminId);
+    if (config.adminMfaRequired && !admin.mfaEnabled && active.length <= 1) {
+      return jsonResponse(
+        {
+          'error': 'Cannot remove last passkey while MFA is required and TOTP is not enabled',
+          'code': 'last_mfa_factor',
+        },
+        statusCode: 409,
+      );
+    }
+
+    final ok = db.revokeAdminWebAuthnCredential(id, adminUserId: adminId);
+    if (!ok) {
+      return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    }
+
+    // Revoke other sessions after credential removal (sensitive auth change).
+    db.revokeAdminSessionsExcept(adminId, keepSessionId: currentAdminSessionId(request));
+
+    writeAdminAuditLog(db, request,
+        actorAdminId: adminId,
+        actorRole: adminRole,
+        action: 'admin.passkey.revoke',
+        targetType: 'admin_webauthn_credential',
+        targetId: id,
+        reason: reason,
+        outcome: 'success',
+        metadata: {'credentialId': id});
+    incAdminMetric(request, 'admin_passkey_revoke');
+
+    return jsonResponse({'ok': true});
   });
 
   // Mount authenticated routes behind requireAdmin (session validation). RBAC is

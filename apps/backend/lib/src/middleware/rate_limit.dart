@@ -139,9 +139,10 @@ class RateLimiter {
   String _bucketNameFor(Request request) {
     final path = request.url.path; // no leading slash
     // Admin routes get stricter, separate buckets.
-    // MFA-sensitive endpoints (confirm/disable/recovery-codes/enroll) get a
-    // dedicated bucket so OTP-guessing attempts are isolated and limited.
-    if (path.startsWith('admin/v1/auth/mfa')) {
+    // MFA-sensitive endpoints (confirm/disable/recovery-codes/enroll) and
+    // passkey auth/registration verification get a dedicated bucket.
+    if (path.startsWith('admin/v1/auth/mfa') ||
+        path.startsWith('admin/v1/auth/passkey')) {
       return 'admin_mfa';
     }
     if (path.startsWith('admin/v1/auth')) {

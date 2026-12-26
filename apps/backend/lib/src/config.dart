@@ -77,6 +77,13 @@ class AppConfig {
   final int adminMfaMaxAttempts;
   final int adminMfaLockMinutes;
 
+  // WebAuthn / passkeys (admin auth only). Disabled by default.
+  final bool adminPasskeysEnabled;
+  final String adminPasskeyRpId;
+  final String adminPasskeyRpName;
+  final List<String> adminPasskeyOrigins;
+  final int adminPasskeyChallengeTtlSeconds;
+
   const AppConfig({
     required this.port,
     required this.corsOrigin,
@@ -109,6 +116,11 @@ class AppConfig {
     this.adminMfaEncryptionPreviousKeys = const [],
     required this.adminMfaMaxAttempts,
     required this.adminMfaLockMinutes,
+    required this.adminPasskeysEnabled,
+    required this.adminPasskeyRpId,
+    required this.adminPasskeyRpName,
+    required this.adminPasskeyOrigins,
+    required this.adminPasskeyChallengeTtlSeconds,
   });
 
   // Backward-compat getters used by existing code/tests if any.
@@ -380,6 +392,57 @@ class AppConfig {
           'ADMIN_MFA_ENCRYPTION_KEY is required when ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS is set');
     }
 
+    final adminPasskeysEnabled = readBool('ADMIN_PASSKEYS_ENABLED', false);
+    final adminPasskeyRpId = read('ADMIN_RP_ID', '').trim();
+    final adminPasskeyRpName = read('ADMIN_RP_NAME', 'Cotton Admin').trim();
+    if (adminPasskeyRpName.isEmpty || adminPasskeyRpName.length > 64) {
+      throw const FormatException('ADMIN_RP_NAME must be 1..64 chars');
+    }
+    final adminPasskeyOriginsRaw = readOptional('ADMIN_ORIGINS');
+    final adminPasskeyOrigins = (adminPasskeyOriginsRaw ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    for (final origin in adminPasskeyOrigins) {
+      final uri = Uri.tryParse(origin);
+      final valid = uri != null &&
+          uri.hasScheme &&
+          (uri.scheme == 'https' || uri.scheme == 'http') &&
+          uri.host.isNotEmpty &&
+          uri.userInfo.isEmpty &&
+          uri.fragment.isEmpty &&
+          uri.query.isEmpty &&
+          (uri.path.isEmpty || uri.path == '/');
+      if (!valid) {
+        throw FormatException(
+            'Invalid ADMIN_ORIGINS entry: $origin (use explicit http(s) origin)');
+      }
+      if (isProd && uri.scheme != 'https') {
+        throw const FormatException(
+            'ADMIN_ORIGINS must use https in production');
+      }
+    }
+    final adminPasskeyChallengeTtlSeconds = readInt(
+        'ADMIN_PASSKEY_CHALLENGE_TTL_SECONDS', '300',
+        min: 60, max: 600);
+    if (adminPasskeysEnabled) {
+      if (adminPasskeyRpId.isEmpty) {
+        throw const FormatException(
+            'ADMIN_RP_ID is required when ADMIN_PASSKEYS_ENABLED=true');
+      }
+      if (adminPasskeyRpId.contains('://') ||
+          adminPasskeyRpId.contains('/') ||
+          adminPasskeyRpId.contains(':')) {
+        throw const FormatException(
+            'ADMIN_RP_ID must be a host name (no scheme/port/path)');
+      }
+      if (adminPasskeyOrigins.isEmpty) {
+        throw const FormatException(
+            'ADMIN_ORIGINS is required when ADMIN_PASSKEYS_ENABLED=true');
+      }
+    }
+
     return AppConfig(
       port: port,
       corsOrigin: corsOrigin,
@@ -418,6 +481,11 @@ class AppConfig {
       adminMfaEncryptionPreviousKeys: adminMfaEncryptionPreviousKeys,
       adminMfaMaxAttempts: adminMfaMaxAttempts,
       adminMfaLockMinutes: adminMfaLockMinutes,
+      adminPasskeysEnabled: adminPasskeysEnabled,
+      adminPasskeyRpId: adminPasskeyRpId,
+      adminPasskeyRpName: adminPasskeyRpName,
+      adminPasskeyOrigins: adminPasskeyOrigins,
+      adminPasskeyChallengeTtlSeconds: adminPasskeyChallengeTtlSeconds,
     );
   }
 }
