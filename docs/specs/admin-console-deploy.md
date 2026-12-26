@@ -172,16 +172,38 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env logs --t
 
 ## 7. Rollback
 
+### Automatic rollback (GitHub Actions direct deploy)
+
+The `deploy` workflow job ("Deploy to production (Cloudflare Access)") deploys an immutable `sha-*` tag and performs health checks over SSH (through Cloudflare Access). If compose up or health checks fail, it automatically:
+1. restores previous `IMAGE_TAG` in `deploy/.env` on the host
+2. runs `docker compose pull && docker compose up -d --remove-orphans`
+3. re-checks health (`backend /health`, `/ready`, `landing_page /healthz`)
+4. fails the workflow job if rollback cannot be proven healthy (manual intervention required)
+
+The previous tag is read from host `deploy/.env` before the deploy mutates it.
+
+### Automatic rollback (host autodeploy watcher, optional)
+
+`deploy/autodeploy.sh` captures the previous `IMAGE_TAG` before applying a new one. If post-deploy health checks fail, it automatically restores the previous tag, re-runs compose, re-checks health, and records status in `deploy/.autodeploy.state`. If rollback also fails, it exits non-zero for manual intervention.
+
+### Manual rollback
+
 Rollback is tag-based (no rebuild required). Use a previously known-good `sha-*` or release tag.
 
 ```bash
 cd /opt/cotton
-# 1) pick previous tag (from GitHub Actions summary/artifact or git history)
+# If autodeploy watcher is enabled, pause it first to prevent redeploy of the channel tag:
+sudo systemctl stop cotton-autodeploy.timer
+
+# 1) pick previous tag (from deploy/.autodeploy.state, GitHub Actions deploy logs/summary, or git history)
 # 2) set IMAGE_TAG=<previous-tag> in deploy/.env
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env pull
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --remove-orphans
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T backend wget -qO- http://127.0.0.1:3000/ready
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T landing_page wget -qO- http://127.0.0.1:8080/healthz
+
+# Re-enable autodeploy watcher only after the issue is resolved / a fixed prod image is published.
+# sudo systemctl start cotton-autodeploy.timer
 ```
 
 Notes:
@@ -288,5 +310,8 @@ See `deploy/.env.example` for the full list. Key ones:
 - Admin web nginx still proxies `/admin/v1/*` to backend (same-origin) for direct/local container access; the public path is same-origin on `https://plung.squidward.fly`.
 - Backend is a **single instance** because SQLite is local. Do not scale to multiple writers.
 - Set `ADMIN_MFA_REQUIRED=true` after owner MFA enrollment.
-- Pin `IMAGE_TAG` for deterministic releases/rollbacks; avoid floating `latest` in production.
+- Pin `IMAGE_TAG` for deterministic releases/rollbacks; avoid floating `latest` in production. Actions direct deploy and autodeploy both resolve/deploy immutable `sha-*` tags.
+- Direct Actions deploy uses Cloudflare Access service token + SSH over `cloudflared access tcp`; no public SSH port exposure is required. Protect the SSH Access app with a Service Auth policy scoped to the CI service token only.
+- Store `CF_ACCESS_CLIENT_SCREET` (exact name as provided) and other deploy secrets in GitHub Environment `production` secrets; never print them in logs.
+- Autodeploy watcher (optional fallback) runs on-host (systemd timer) and requires no SSH/GitHub inbound access. It only pulls from GHCR and runs local Docker Compose commands.
 - Take/verify a DB backup before deploys that may affect data.
