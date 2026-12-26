@@ -394,6 +394,25 @@ jobs:
           set -euo pipefail
           # Authenticates to Cloudflare Access using the service token.
           # Secret values are never echoed.
+
+          # The dashboard copies tokens as "CF-Access-Client-Id: <value>"; keep the value only.
+          token_value() { printf '%s' "$1" | sed -E 's/^[[:space:]]*CF-Access-Client-(Id|Secret):[[:space:]]*//I' | tr -d '[:space:]"'; }
+          CF_ACCESS_CLIENT_ID="$(token_value "$CF_ACCESS_CLIENT_ID")"
+          CF_ACCESS_CLIENT_SECRET="$(token_value "$CF_ACCESS_CLIENT_SECRET")"
+          echo "::add-mask::$CF_ACCESS_CLIENT_ID"
+          echo "::add-mask::$CF_ACCESS_CLIENT_SECRET"
+
+          # Without this check, a refused token only shows up later as an SSH connection reset.
+          status="$(curl -sS -m 20 -o /dev/null -w '%{http_code}' \
+            -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+            -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+            "https://$CF_ACCESS_SSH_HOST/" || true)"
+          case "$status" in
+            401) echo "::error::Cloudflare Access rejected the service token (401). Check CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SCREET."; exit 1 ;;
+            302|403) echo "::error::Cloudflare Access does not allow this service token ($status). Add a Service Auth policy that includes it to the SSH application."; exit 1 ;;
+            *) echo "Cloudflare Access accepted the service token (HTTP $status from the SSH hostname)." ;;
+          esac
+
           cloudflared access tcp \
             --hostname "$CF_ACCESS_SSH_HOST" \
             --url 127.0.0.1:2222 \
