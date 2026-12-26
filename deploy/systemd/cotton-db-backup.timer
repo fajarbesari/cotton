@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up the Cotton SQLite database every 6 hours
+
+[Timer]
+OnCalendar=*-*-* 00/6:15:00
+# Run a missed backup after the host was off.
+Persistent=true
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target
