@@ -1360,6 +1360,34 @@ class AppDb {
     return (row['c'] as int?) ?? 0;
   }
 
+  Map<String, int> getAdminConsoleCounts() {
+    int scalar(String sql, [List<Object?> args = const []]) {
+      final row = db.select(sql, args).first;
+      final v = row['c'];
+      if (v is int) return v;
+      if (v is num) return v.toInt();
+      return 0;
+    }
+
+    final now = DateTime.now().toUtc().toIso8601String();
+    return <String, int>{
+      'adminUsers': scalar('SELECT COUNT(*) AS c FROM admin_users'),
+      'adminUsersDisabled':
+          scalar('SELECT COUNT(*) AS c FROM admin_users WHERE disabled_at IS NOT NULL'),
+      'endUsers': scalar('SELECT COUNT(*) AS c FROM users'),
+      'endUsersDisabled':
+          scalar('SELECT COUNT(*) AS c FROM users WHERE disabled_at IS NOT NULL'),
+      'activeEndUserSessions': scalar(
+        'SELECT COUNT(*) AS c FROM sessions WHERE revoked_at IS NULL AND expires_at > ?',
+        [now],
+      ),
+      'activeAdminSessions': scalar(
+        'SELECT COUNT(*) AS c FROM admin_sessions WHERE revoked_at IS NULL AND expires_at > ?',
+        [now],
+      ),
+    };
+  }
+
   void setAdminUserDisabled(String adminUserId, {required bool disabled}) {
     if (disabled) {
       db.execute(
@@ -1544,29 +1572,70 @@ class AppDb {
   }
 
   List<Map<String, dynamic>> listAdminAuditLogs({int limit = 100, int offset = 0}) {
+    return listAdminAuditLogsFiltered(limit: limit, offset: offset);
+  }
+
+  List<Map<String, dynamic>> listAdminAuditLogsFiltered({
+    int limit = 100,
+    int offset = 0,
+    String? action,
+    String? actorAdminId,
+    String? targetType,
+    String? targetId,
+    String? outcome,
+    DateTime? from,
+    DateTime? to,
+  }) {
+    final where = <String>[];
+    final args = <Object?>[];
+
+    void addEq(String col, String? value) {
+      if (value == null) return;
+      where.add('$col = ?');
+      args.add(value);
+    }
+
+    addEq('action', action);
+    addEq('actor_admin_id', actorAdminId);
+    addEq('target_type', targetType);
+    addEq('target_id', targetId);
+    addEq('outcome', outcome);
+    if (from != null) {
+      where.add('created_at >= ?');
+      args.add(from.toUtc().toIso8601String());
+    }
+    if (to != null) {
+      where.add('created_at <= ?');
+      args.add(to.toUtc().toIso8601String());
+    }
+
+    final whereSql = where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}';
     final rows = db.select(
       '''SELECT id, actor_admin_id, actor_role, action, target_type, target_id, reason, request_id, ip, outcome, metadata_json, created_at
          FROM admin_audit_log
+         $whereSql
          ORDER BY created_at DESC
          LIMIT ? OFFSET ?''',
-      [limit, offset],
+      [...args, limit, offset],
     );
-    return rows
-        .map((row) => <String, dynamic>{
-              'id': row['id'],
-              'actorAdminId': row['actor_admin_id'],
-              'actorRole': row['actor_role'],
-              'action': row['action'],
-              'targetType': row['target_type'],
-              'targetId': row['target_id'],
-              'reason': row['reason'],
-              'requestId': row['request_id'],
-              'ip': row['ip'],
-              'outcome': row['outcome'],
-              'metadataJson': row['metadata_json'],
-              'createdAt': row['created_at'],
-            })
-        .toList();
+    return rows.map(_rowToAdminAuditJson).toList();
+  }
+
+  Map<String, dynamic> _rowToAdminAuditJson(Row row) {
+    return <String, dynamic>{
+      'id': row['id'],
+      'actorAdminId': row['actor_admin_id'],
+      'actorRole': row['actor_role'],
+      'action': row['action'],
+      'targetType': row['target_type'],
+      'targetId': row['target_id'],
+      'reason': row['reason'],
+      'requestId': row['request_id'],
+      'ip': row['ip'],
+      'outcome': row['outcome'],
+      'metadataJson': row['metadata_json'],
+      'createdAt': row['created_at'],
+    };
   }
 
   AdminUserRecord _rowToAdminUser(Row row) {

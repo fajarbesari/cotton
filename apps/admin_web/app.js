@@ -129,6 +129,7 @@ async function refreshOverview() {
     const health = await api('/admin/v1/health');
     $('health-json').textContent = JSON.stringify(health, null, 2);
     $('m-status').textContent = (health.ok || health.status === 'ready' || health.status === 'ok') ? 'ready' : 'not ready';
+    await loadMetrics();
   } catch (e) {
     $('health-json').textContent = JSON.stringify({ error: e.message, detail: e.data }, null, 2);
     $('m-status').textContent = 'error';
@@ -200,11 +201,18 @@ async function userAction(action) {
   }
 }
 
+function auditQuery() {
+  const p = new URLSearchParams();
+  p.set('limit','100');
+  const map = {action:'audit-action', actorAdminId:'audit-actor', targetType:'audit-target-type', targetId:'audit-target-id', outcome:'audit-outcome'};
+  for (const [k,id] of Object.entries(map)) { const v=$(id)?.value?.trim(); if(v) p.set(k,v); }
+  return p.toString();
+}
 async function loadAudit() {
   const body = $('audit-body');
   body.innerHTML = '<tr><td colspan="6" class="muted">Loading...</td></tr>';
   try {
-    const data = await api('/admin/v1/audit?limit=100');
+    const data = await api('/admin/v1/audit?' + auditQuery());
     const items = data.items || [];
     if (!items.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No audit events.</td></tr>'; return; }
     body.innerHTML = items.map((a) => `
@@ -220,6 +228,27 @@ async function loadAudit() {
     body.innerHTML = `<tr><td colspan="6" class="error">${esc(e.data?.error || e.message)}</td></tr>`;
     handleAuthError(e);
   }
+}
+async function exportAudit() {
+  const msg = $('audit-msg'); msg.textContent = '';
+  try {
+    const res = await fetch(apiUrl('/admin/v1/audit/export?' + auditQuery() + '&format=jsonl'), { headers: { ...(state.token ? { Authorization: 'Bearer ' + state.token } : {}) } });
+    const text = await res.text();
+    if (!res.ok) { let d; try{d=JSON.parse(text);}catch{d={raw:text};} throw Object.assign(new Error(d.error||d.code||('HTTP '+res.status)), {status:res.status,data:d}); }
+    const blob = new Blob([text], {type:'application/x-ndjson'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'admin-audit.jsonl'; a.click(); URL.revokeObjectURL(a.href);
+    msg.textContent = 'Export downloaded.';
+  } catch (e) { msg.textContent = e.data?.error || e.message; handleAuthError(e); }
+}
+async function loadMetrics() {
+  const el = $('metrics-json'); if(!el) return;
+  try {
+    const [metrics, config] = await Promise.all([
+      api('/admin/v1/metrics').catch(e=>({error:e.message, detail:e.data})),
+      api('/admin/v1/config').catch(e=>({error:e.message, detail:e.data})),
+    ]);
+    el.textContent = JSON.stringify({metrics, config}, null, 2);
+  } catch (e) { el.textContent = JSON.stringify({error:e.message}, null, 2); }
 }
 
 async function loadAdmins() {
@@ -540,6 +569,8 @@ function bind() {
   $('enable-user').addEventListener('click', () => userAction('enable'));
   $('revoke-user').addEventListener('click', () => userAction('revoke-sessions'));
   $('refresh-audit').addEventListener('click', loadAudit);
+  $('export-audit').addEventListener('click', exportAudit);
+  $('refresh-metrics').addEventListener('click', loadMetrics);
   $('refresh-admins').addEventListener('click', loadAdmins);
   $('create-admin').addEventListener('click', createAdminUser);
   $('set-admin-role').addEventListener('click', setAdminRole);

@@ -2135,4 +2135,314 @@ void main() {
       expect((after['body'] as Map<String, dynamic>)['mfa_required'], isFalse);
     });
   });
+
+  group('Admin console audit filters/export/metrics/config', () {
+    late TestApp app;
+
+    setUp(() {
+      app = TestApp.create(adminConsoleEnabled: true);
+    });
+
+    tearDown(() {
+      app.close();
+    });
+
+    void seedAdmin({
+      String id = 'admin-1',
+      String username = 'owner',
+      String password = 'owner-password-123',
+      String role = 'owner',
+    }) {
+      app.db.createAdminUser(
+        id: id,
+        username: username,
+        passwordHash: hashAdminPassword(password),
+        role: role,
+      );
+    }
+
+    Future<String> loginToken({
+      String username = 'owner',
+      String password = 'owner-password-123',
+    }) async {
+      final res = await app.requestJson('POST', '/admin/v1/auth/login', body: {
+        'username': username,
+        'password': password,
+      });
+      expect(res['status'], 200);
+      return (res['body'] as Map<String, dynamic>)['accessToken'] as String;
+    }
+
+    Future<Map<String, dynamic>> registerUser(String username, String password) {
+      return app.requestJson('POST', '/api/auth/register', body: {
+        'username': username,
+        'password': password,
+        'deviceId': 'dev-1',
+        'deviceName': 'Pixel',
+      });
+    }
+
+    test('audit list supports filters and validates params', () async {
+      seedAdmin(id: 'owner-1', username: 'owner');
+      seedAdmin(id: 'ops-1', username: 'ops1', password: 'ops-password-123', role: 'ops');
+      final ownerToken = await loginToken(username: 'owner');
+
+      // Generate some audit rows by doing actions.
+      final reg = await registerUser('alice', 'password123');
+      final userId = ((reg['body'] as Map<String, dynamic>)['user']
+          as Map<String, dynamic>)['id'] as String;
+      final disable = await app.requestJson(
+        'POST',
+        '/admin/v1/users/$userId/disable',
+        bearerToken: ownerToken,
+        body: {'reason': 'test'},
+      );
+      expect(disable['status'], 200);
+
+      final filtered = await app.requestJson(
+        'GET',
+        '/admin/v1/audit?action=admin.user.disable&targetId=$userId&outcome=success&limit=10&offset=0',
+        bearerToken: ownerToken,
+      );
+      expect(filtered['status'], 200);
+      final body = filtered['body'] as Map<String, dynamic>;
+      final items = (body['items'] as List).cast<Map<String, dynamic>>();
+      expect(items, isNotEmpty);
+      expect(items.every((e) => e['action'] == 'admin.user.disable'), isTrue);
+      expect(items.every((e) => e['targetId'] == userId), isTrue);
+      expect(items.every((e) => e['outcome'] == 'success'), isTrue);
+      expect(body['filters'], isA<Map<String, dynamic>>());
+      expect((body['filters'] as Map<String, dynamic>)['action'], 'admin.user.disable');
+
+      // actorAdminId filter
+      final byActor = await app.requestJson(
+        'GET',
+        '/admin/v1/audit?actorAdminId=owner-1&limit=50',
+        bearerToken: ownerToken,
+      );
+      expect(byActor['status'], 200);
+      final byActorItems = ((byActor['body'] as Map<String, dynamic>)['items'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(byActorItems, isNotEmpty);
+      expect(byActorItems.every((e) => e['actorAdminId'] == 'owner-1'), isTrue);
+
+      // targetType filter
+      final byType = await app.requestJson(
+        'GET',
+        '/admin/v1/audit?targetType=user&limit=50',
+        bearerToken: ownerToken,
+      );
+      expect(byType['status'], 200);
+      final byTypeItems = ((byType['body'] as Map<String, dynamic>)['items'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(byTypeItems, isNotEmpty);
+      expect(byTypeItems.every((e) => e['targetType'] == 'user'), isTrue);
+
+      // from/to filter (wide range includes items; future range excludes)
+      final from = Uri.encodeQueryComponent('2000-01-01T00:00:00Z');
+      final to = Uri.encodeQueryComponent('2100-01-01T00:00:00Z');
+      final ranged = await app.requestJson(
+        'GET',
+        '/admin/v1/audit?from=$from&to=$to&limit=10',
+        bearerToken: ownerToken,
+      );
+      expect(ranged['status'], 200);
+      expect(((ranged['body'] as Map<String, dynamic>)['items'] as List), isNotEmpty);
+
+      final futureFrom = Uri.encodeQueryComponent('2099-01-01T00:00:00Z');
+      final future = await app.requestJson(
+        'GET',
+        '/admin/v1/audit?from=$futureFrom&limit=10',
+        bearerToken: ownerToken,
+      );
+      expect(future['status'], 200);
+      expect(((future['body'] as Map<String, dynamic>)['items'] as List), isEmpty);
+
+      // Invalid params
+      final badLimit = await app.requestJson('GET', '/admin/v1/audit?limit=9999',
+          bearerToken: ownerToken);
+      expect(badLimit['status'], 400);
+      final badFrom = await app.requestJson('GET', '/admin/v1/audit?from=nope',
+          bearerToken: ownerToken);
+      expect(badFrom['status'], 400);
+      final badAction = await app.requestJson('GET', '/admin/v1/audit?action=bad%20action',
+          bearerToken: ownerToken);
+      expect(badAction['status'], 400);
+    });
+
+    test('audit export returns jsonl metadata-only and audits export action', () async {
+      seedAdmin(id: 'owner-1', username: 'owner');
+      final ownerToken = await loginToken(username: 'owner');
+
+      final reg = await registerUser('bob', 'password123');
+      final userId = ((reg['body'] as Map<String, dynamic>)['user']
+          as Map<String, dynamic>)['id'] as String;
+      await app.requestJson(
+        'POST',
+        '/admin/v1/users/$userId/disable',
+        bearerToken: ownerToken,
+        body: {'reason': 'export-test'},
+      );
+
+      final res = await app.request(
+        'GET',
+        '/admin/v1/audit/export?format=jsonl&action=admin.user.disable&limit=10',
+        bearerToken: ownerToken,
+      );
+      expect(res.statusCode, 200);
+      expect(res.headers['content-type'], contains('application/x-ndjson'));
+      final text = await res.readAsString();
+      final lines = text.trim().split('\n').where((l) => l.trim().isNotEmpty).toList();
+      expect(lines, isNotEmpty);
+      for (final line in lines) {
+        final row = jsonDecode(line) as Map<String, dynamic>;
+        expect(row['action'], 'admin.user.disable');
+        expect(row.containsKey('metadataJson'), isTrue);
+      }
+
+      // No forbidden fields leaked.
+      const forbidden = [
+        'password',
+        'password_hash',
+        'accessToken',
+        'refreshToken',
+        'secretKey',
+        'amk_cipher_text',
+        'cipherText',
+        'dekWrapCipherText',
+        'otpauth_uri',
+        'clientDataJSON',
+      ];
+      for (final key in forbidden) {
+        expect(text.contains('"$key"'), isFalse, reason: 'export leaked $key');
+      }
+
+      // Export action was audited.
+      final audit = await app.requestJson(
+        'GET',
+        '/admin/v1/audit?action=admin.audit.export&limit=10',
+        bearerToken: ownerToken,
+      );
+      expect(audit['status'], 200);
+      final items = ((audit['body'] as Map<String, dynamic>)['items'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(items.any((e) => e['action'] == 'admin.audit.export' && e['outcome'] == 'success'),
+          isTrue);
+      final exportRow = items.firstWhere((e) => e['action'] == 'admin.audit.export');
+      final meta = jsonDecode(exportRow['metadataJson'] as String) as Map<String, dynamic>;
+      expect(meta['format'], 'jsonl');
+      expect(meta['rowCount'], isA<int>());
+      expect(meta['action'], 'admin.user.disable');
+    });
+
+    test('audit export requires export permission (ops denied, owner allowed)', () async {
+      seedAdmin(id: 'owner-1', username: 'owner', role: 'owner');
+      seedAdmin(id: 'ops-1', username: 'ops1', password: 'ops-password-123', role: 'ops');
+      final ownerToken = await loginToken(username: 'owner');
+      final opsToken = await loginToken(username: 'ops1', password: 'ops-password-123');
+
+      final opsRes = await app.requestJson('GET', '/admin/v1/audit/export?format=jsonl',
+          bearerToken: opsToken);
+      expect(opsRes['status'], 403);
+
+      final ownerRes = await app.request(
+        'GET',
+        '/admin/v1/audit/export?format=jsonl&limit=1',
+        bearerToken: ownerToken,
+      );
+      expect(ownerRes.statusCode, 200);
+    });
+
+    test('metrics endpoint returns safe counters and counts', () async {
+      seedAdmin(id: 'owner-1', username: 'owner');
+      final ownerToken = await loginToken(username: 'owner');
+      await registerUser('carol', 'password123');
+
+      final res = await app.requestJson('GET', '/admin/v1/metrics', bearerToken: ownerToken);
+      expect(res['status'], 200);
+      final body = res['body'] as Map<String, dynamic>;
+      expect(body['status'], isA<String>());
+      expect(body['db'], isA<String>());
+      expect(body['metrics'], isA<Map<String, dynamic>>());
+      final counts = body['counts'] as Map<String, dynamic>;
+      expect(counts['adminUsers'], greaterThanOrEqualTo(1));
+      expect(counts['endUsers'], greaterThanOrEqualTo(1));
+      expect(counts.containsKey('endUsersDisabled'), isTrue);
+      expect(counts.containsKey('activeEndUserSessions'), isTrue);
+      expect(counts.containsKey('activeAdminSessions'), isTrue);
+
+      final raw = jsonEncode(body);
+      const forbidden = [
+        'password',
+        'password_hash',
+        'accessToken',
+        'refreshToken',
+        'secretKey',
+        'cipherText',
+        'amk_cipher_text',
+        'dekWrapCipherText',
+        'kdf_salt',
+      ];
+      for (final key in forbidden) {
+        expect(raw.contains('"$key"'), isFalse, reason: 'metrics leaked $key');
+      }
+    });
+
+    test('metrics endpoint requires metrics.read permission', () async {
+      seedAdmin(id: 'support-1', username: 'support', password: 'support-password-123', role: 'support_readonly');
+      final token = await loginToken(username: 'support', password: 'support-password-123');
+      final res = await app.requestJson('GET', '/admin/v1/metrics', bearerToken: token);
+      expect(res['status'], 403);
+    });
+
+    test('config endpoint returns safe non-secret flags', () async {
+      seedAdmin(id: 'owner-1', username: 'owner');
+      final ownerToken = await loginToken(username: 'owner');
+
+      final res = await app.requestJson('GET', '/admin/v1/config', bearerToken: ownerToken);
+      expect(res['status'], 200);
+      final body = res['body'] as Map<String, dynamic>;
+      expect(body['adminConsoleEnabled'], isTrue);
+      expect(body.containsKey('adminMfaRequired'), isTrue);
+      expect(body.containsKey('adminPasskeysEnabled'), isTrue);
+      expect(body['adminPasskeyRpIdSet'], isA<bool>());
+      expect(body['adminPasskeyOriginsConfigured'], isA<bool>());
+      expect(body['adminPasskeyOriginsCount'], isA<int>());
+      expect(body['rateLimit'], isA<Map<String, dynamic>>());
+      final rateLimit = body['rateLimit'] as Map<String, dynamic>;
+      expect(rateLimit['adminAuth'], isA<Map<String, dynamic>>());
+      expect(rateLimit['adminMfa'], isA<Map<String, dynamic>>());
+      expect(rateLimit['admin'], isA<Map<String, dynamic>>());
+
+      final raw = jsonEncode(body);
+      const forbidden = [
+        'adminBootstrapPassword',
+        'ADMIN_BOOTSTRAP_PASSWORD',
+        'ADMIN_MFA_ENCRYPTION_KEY',
+        'encryptionKey',
+        'password',
+        'secret',
+        'token',
+        'redisUrl',
+        'REDIS_URL',
+        'databaseUrl',
+        'DATABASE_URL',
+        'clientDataJSON',
+        'privateKey',
+        // should not expose actual RP ID/origin values, only set/count flags
+        '"adminPasskeyRpId"',
+        '"adminPasskeyOrigins"',
+      ];
+      for (final key in forbidden) {
+        expect(raw.contains(key), isFalse, reason: 'config leaked $key');
+      }
+    });
+
+    test('config endpoint requires config read permission', () async {
+      seedAdmin(id: 'support-1', username: 'support', password: 'support-password-123', role: 'support_readonly');
+      final token = await loginToken(username: 'support', password: 'support-password-123');
+      final res = await app.requestJson('GET', '/admin/v1/config', bearerToken: token);
+      expect(res['status'], 403);
+    });
+  });
 }

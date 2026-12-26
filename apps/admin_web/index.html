@@ -82,6 +82,10 @@
           </div>
           <pre id="health-json" class="json">Loading...</pre>
         </div>
+        <div class="card">
+          <div class="card-head"><h3>Metrics & config (safe)</h3><button id="refresh-metrics" class="btn ghost">Refresh</button></div>
+          <pre id="metrics-json" class="json">Loading...</pre>
+        </div>
       </section>
 
       <section id="view-users" class="view hidden">
@@ -121,7 +125,17 @@
         <div class="card">
           <div class="card-head">
             <h3>Audit log</h3>
-            <button id="refresh-audit" class="btn ghost">Refresh</button>
+            <div class="row">
+              <button id="refresh-audit" class="btn ghost">Refresh</button>
+              <button id="export-audit" class="btn">Export JSONL</button>
+            </div>
+          </div>
+          <div class="row actions">
+            <input id="audit-action" type="text" placeholder="Action" />
+            <input id="audit-actor" type="text" placeholder="Actor admin id" />
+            <input id="audit-target-type" type="text" placeholder="Target type" />
+            <input id="audit-target-id" type="text" placeholder="Target id" />
+            <input id="audit-outcome" type="text" placeholder="Outcome" />
           </div>
           <div class="table-wrap">
             <table class="table">
@@ -129,6 +143,7 @@
               <tbody id="audit-body"><tr><td colspan="6" class="muted">No data.</td></tr></tbody>
             </table>
           </div>
+          <div id="audit-msg" class="muted small"></div>
         </div>
       </section>
 
