@@ -34,8 +34,11 @@ class ScheduleReminderService {
     final beforeReadyAt = readyAt.subtract(const Duration(minutes: 10));
 
     void show(String message) {
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      messenger?.showSnackBar(SnackBar(content: Text(message)));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        messenger?.showSnackBar(SnackBar(content: Text(message)));
+      });
       onDue();
     }
 

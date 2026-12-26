@@ -43,6 +43,7 @@ class EncryptBoxCollectionController extends _$EncryptBoxCollectionController {
     if (userId == null) return;
 
     final data = await _collection.get(userId);
+    if (!ref.mounted) return;
     state = state.copyWith(encryptBoxCollection: data);
   }
 

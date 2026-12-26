@@ -97,13 +97,16 @@ class NearestContainer extends HookConsumerWidget {
     final reminderService = ref.watch(scheduleReminderServiceProvider);
     final l10n = AppLocalizations.of(context)!;
 
-    reminderService.scheduleFor(
-      near.encryptBox,
-      context,
-      onDue: () {
-        ref.read(currentNearestEncryptBoxControllerProvider.notifier).refresh();
-      },
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!context.mounted) return;
+      reminderService.scheduleFor(
+        near.encryptBox,
+        context,
+        onDue: () {
+          ref.read(currentNearestEncryptBoxControllerProvider.notifier).refresh();
+        },
+      );
+    });
 
     ref.listen(nearestEncryptBoxProvider, (prev, value) {
       value.maybeWhen(
