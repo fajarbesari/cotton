@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
+import 'package:cotton/core/services/cotton_sync_service.dart';
 import 'package:cotton/features/authentication/domain/entities/user.dart';
 import 'package:flutter/foundation.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -109,9 +110,47 @@ class AuthStateController extends _$AuthStateController {
     }
   }
 
+  /// The account is not on this device, for example a new browser: the backend
+  /// decides whether the credentials are valid.
+  Future<void> _loginOnNewDevice(Login login) async {
+    final username = login.username.trim();
+    final sync = ref.read(cottonSyncServiceProvider);
+    await sync.signInExistingBackend(
+      username: username,
+      password: login.password,
+    );
+    final user = await _auth.adoptVerified(login);
+    state = state.copyWith(isAuthenticated: true, user: user, isLoading: false);
+    unawaited(_finishNewDeviceSignIn(sync, login, user));
+  }
+
+  Future<void> _finishNewDeviceSignIn(
+    CottonSyncService sync,
+    Login login,
+    User user,
+  ) async {
+    final localUserId = user.id;
+    if (localUserId == null) return;
+    try {
+      final ok = await sync.finishBackendSignIn(
+        username: login.username.trim(),
+        password: login.password,
+        localUserId: localUserId,
+      );
+      if (ok) await sync.syncNowAuto();
+    } catch (e) {
+      debugPrint('[CottonSync] first sync skipped: $e');
+    }
+  }
+
   Future<void> login(Login login) async {
     try {
       state = state.copyWith(isLoading: true);
+
+      if (!await _auth.existsLocally(login.username)) {
+        await _loginOnNewDevice(login);
+        return;
+      }
 
       final user = await _auth.authentication(login);
 

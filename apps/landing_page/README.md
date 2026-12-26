@@ -17,6 +17,14 @@ npm run build
 npm run preview
 ```
 
+## Web app at `/app/`
+The "Log in" buttons open `/app/`, the Flutter web build of `apps/frontend`. CD copies it to `public/app`, which is not committed. To try it locally, run this from `apps/frontend`, then build the landing page:
+```bash
+flutter build web --release --csp --base-href /app/ --no-web-resources-cdn \
+  --dart-define=COTTON_API_BASE_URL=http://localhost:8080
+cp -r build/web ../landing_page/public/app
+```
+
 ## Notes
 - Primary CTA link is a placeholder (`#get-cotton` / source link) — update to the real download/store/repo URL before launch.
 - Copy and security claims should be reviewed against the current product behavior (especially sync/recovery/platform availability).

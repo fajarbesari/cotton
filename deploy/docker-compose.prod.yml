@@ -9,7 +9,7 @@
 #   plung.squidward.fly/admin/*   -> landing_page -> admin_web:8080 (admin UI)
 #   plung.squidward.fly/admin/v1/*-> landing_page -> backend:3000  (admin API, same-origin)
 #   plung.squidward.fly/api/*     -> landing_page -> backend:3000  (public API)
-#   plung.squidward.fly/v1/*      -> landing_page -> backend:3000  (public API, optional)
+#   plung.squidward.fly/v1/*      -> landing_page -> backend:3000  (public API, used by app sync)
 # Cloudflare Tunnel public hostname: plung.squidward.fly -> http://landing_page:8080
 
 name: cotton

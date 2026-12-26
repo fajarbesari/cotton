@@ -2,6 +2,7 @@
 import 'dart:convert';
 
 import 'package:cotton/core/api/cotton_api_client.dart';
+import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/core/locator_service.dart';
 import 'package:cotton/core/services/key_envelope_service.dart';
 import 'package:cotton/services/secure_storage.dart';
@@ -171,6 +172,43 @@ class CottonSyncService {
   }) async {
     await _inFlight; // never switch accounts in the middle of a sync
     if (!await _authenticate(username, password)) return false;
+    return finishBackendSignIn(
+      username: username,
+      password: password,
+      localUserId: localUserId,
+    );
+  }
+
+  /// Signs in to an account that must already exist on the backend, for a device
+  /// that does not know it yet. Never registers. Follow it with
+  /// [finishBackendSignIn] once the local user exists.
+  Future<void> signInExistingBackend({
+    required String username,
+    required String password,
+  }) async {
+    await _inFlight; // never switch accounts in the middle of a sync
+    try {
+      await _api.login(username: username, password: password);
+    } on CottonApiException catch (e) {
+      if (e.statusCode == 401) {
+        throw AuthException(
+          'Invalid username or password',
+          null,
+          'auth.invalid_credentials',
+        );
+      }
+      throw AuthException('Backend sign-in failed', null, 'auth.backend_failed');
+    } catch (_) {
+      throw AuthException('Backend unreachable', null, 'auth.backend_unreachable');
+    }
+  }
+
+  /// Ties the signed-in backend session to a local user and loads its keys.
+  Future<bool> finishBackendSignIn({
+    required String username,
+    required String password,
+    required int localUserId,
+  }) async {
     try {
       await _bindAccount(username, localUserId);
       await persistSession();
