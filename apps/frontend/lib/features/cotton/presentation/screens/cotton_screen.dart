@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/current_nearest_encryptbox_controller.dart';
 import 'package:cotton/features/cotton/providers/nearest_encryptbox_notifier.dart';
@@ -108,7 +108,7 @@ class NearestContainer extends HookConsumerWidget {
     ref.listen(nearestEncryptBoxProvider, (prev, value) {
       value.maybeWhen(
         data: (data) {
-          if (data == NearestFlow.nothing) {
+          if (data == NearestFlow.nothing && prev?.value != NearestFlow.nothing) {
             unawaited(
               ref
                   .read(currentNearestEncryptBoxControllerProvider.notifier)
@@ -122,7 +122,7 @@ class NearestContainer extends HookConsumerWidget {
             );
           }
 
-          if (data == NearestFlow.expired) {
+          if (data == NearestFlow.expired && prev?.value != NearestFlow.expired) {
             final encryptBox = near.encryptBox;
             if (encryptBox != null) {
               ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -147,6 +147,8 @@ class NearestContainer extends HookConsumerWidget {
     });
 
     return state.when(
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
       data: (data) {
         final Widget? card = switch (data) {
           NearestFlow.nothing => null,

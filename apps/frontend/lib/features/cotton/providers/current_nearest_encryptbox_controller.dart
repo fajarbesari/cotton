@@ -57,7 +57,7 @@ class CurrentNearestEncryptBoxController
     ref.invalidate(dashboardControllerProvider);
   }
 
-  Future<void> refresh() async => ref.invalidateSelf();
+  Future<void> refresh() async => get();
 
   Future<void> destroy(EncryptBox encryptBox) async {
     if (encryptBox.id != null) {
