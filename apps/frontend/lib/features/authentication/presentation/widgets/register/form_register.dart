@@ -1,5 +1,6 @@
 import 'package:cotton/core/controllers/current_language_controller.dart';
 import 'package:cotton/core/providers/text_editing_provider.dart';
+import 'package:cotton/features/authentication/presentation/widgets/register/register_button.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import '../../../providers/register_controller.dart';
@@ -33,6 +34,7 @@ class FormRegister extends HookConsumerWidget {
           prefixIcon: Icons.mail_outline_rounded,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.username, AutofillHints.email],
           validator: (value) => notifier.emailValidator(
             value,
             empty: l10n?.emailEmptyValidation ?? "Email can't be empty.",
@@ -50,7 +52,16 @@ class FormRegister extends HookConsumerWidget {
           obscureText: true,
           enablePasswordToggle: true,
           textInputAction: TextInputAction.done,
-          validator: (value) => notifier.passwordValidator(value),
+          autofillHints: const [AutofillHints.newPassword],
+          validator: (value) => switch (notifier.passwordValidator(value)) {
+            null => null,
+            _ when value == null || value.isEmpty =>
+              l10n?.emptyPasswordValidation ?? "Password can't be empty.",
+            _ =>
+              l10n?.charPasswordValidation ??
+                  'Password must be at least 8 characters.',
+          },
+          onSubmitted: (_) => submitRegistration(context, ref),
         ),
       ],
     );

@@ -1,5 +1,31 @@
 import 'package:cotton/l10n/app_localization.dart';
 
+/// What went wrong while signing in, in the user's language.
+String loginErrorText(String error, AppLocalizations? l10n) {
+  bool has(String code) => error.contains('[auth.$code]');
+  if (has('invalid_credentials') || has('no_users')) {
+    return l10n?.loginErrorInvalid ??
+        'Email or password is incorrect. Check both and try again.';
+  }
+  if (has('backend_unreachable')) return _offlineText(l10n);
+  if (has('backend_failed')) {
+    return l10n?.loginErrorServer ??
+        "The server couldn't sign you in right now. Try again in a few minutes.";
+  }
+  if (has('session_persist_failed')) {
+    return l10n?.loginErrorSession ??
+        "This device couldn't save your session. Allow this app to store data, then try again.";
+  }
+  return _unknownText(l10n);
+}
+
+String _offlineText(AppLocalizations? l10n) =>
+    l10n?.verifyErrorOffline ??
+    "Can't reach the server. Check your connection and try again.";
+
+String _unknownText(AppLocalizations? l10n) =>
+    l10n?.loginErrorGeneric ?? 'Something went wrong. Try again.';
+
 /// What went wrong while registering or verifying, in the user's language.
 String registrationErrorText(String error, AppLocalizations? l10n) {
   bool has(String code) => error.contains('[auth.$code]');
@@ -31,10 +57,10 @@ String registrationErrorText(String error, AppLocalizations? l10n) {
     return l10n?.verifyErrorNotSent ??
         "We couldn't send the email right now. Try again later.";
   }
-  if (has('backend_unreachable')) {
-    return l10n?.verifyErrorOffline ??
-        "Can't reach the server. Check your connection and try again.";
+  if (has('backend_unreachable')) return _offlineText(l10n);
+  if (has('register_refused')) {
+    return l10n?.registerErrorRejected ??
+        "The server didn't accept this registration. Try again later.";
   }
-  return l10n?.registerErrorRejected ??
-      "The server didn't accept this registration. Try again later.";
+  return _unknownText(l10n);
 }

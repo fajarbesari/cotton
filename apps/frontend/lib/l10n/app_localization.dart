@@ -1048,14 +1048,8 @@ abstract class AppLocalizations {
   /// No description provided for @loginSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Unlock your encrypted vault on this device.'**
+  /// **'Sign in with your email to open your encrypted notes.'**
   String get loginSubtitle;
-
-  /// No description provided for @loginUsernameHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your username'**
-  String get loginUsernameHint;
 
   /// No description provided for @loginPasswordHint.
   ///
@@ -1066,38 +1060,62 @@ abstract class AppLocalizations {
   /// No description provided for @loginErrorInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Username or password doesn\'t match.'**
+  /// **'Email or password is incorrect. Check both and try again.'**
   String get loginErrorInvalid;
 
   /// No description provided for @loginErrorGeneric.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t sign in right now. Try again.'**
+  /// **'Something went wrong. Try again.'**
   String get loginErrorGeneric;
+
+  /// No description provided for @loginErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t sign in'**
+  String get loginErrorTitle;
+
+  /// No description provided for @loginErrorServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The server couldn\'t sign you in right now. Try again in a few minutes.'**
+  String get loginErrorServer;
+
+  /// No description provided for @loginErrorSession.
+  ///
+  /// In en, this message translates to:
+  /// **'This device couldn\'t save your session. Allow this app to store data, then try again.'**
+  String get loginErrorSession;
+
+  /// No description provided for @loginAccountReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is ready'**
+  String get loginAccountReadyTitle;
+
+  /// No description provided for @loginAccountReadyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to open your notes.'**
+  String get loginAccountReadyMessage;
 
   /// No description provided for @registerLocalTitle.
   ///
   /// In en, this message translates to:
-  /// **'Create a local account'**
+  /// **'Create your account'**
   String get registerLocalTitle;
 
   /// No description provided for @registerLocalSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'This account helps protect your vault on this device.'**
+  /// **'We\'ll email you a 6-digit code to confirm your address.'**
   String get registerLocalSubtitle;
 
-  /// No description provided for @registerUsernameHint.
+  /// No description provided for @registerHaveAccount.
   ///
   /// In en, this message translates to:
-  /// **'Choose a username'**
-  String get registerUsernameHint;
-
-  /// No description provided for @registerUsernameHelper.
-  ///
-  /// In en, this message translates to:
-  /// **'At least 3 characters.'**
-  String get registerUsernameHelper;
+  /// **'Already have an account? Sign in'**
+  String get registerHaveAccount;
 
   /// No description provided for @registerPasswordHint.
   ///
@@ -1141,18 +1159,6 @@ abstract class AppLocalizations {
   /// **'Enter a valid email address, like name@example.com.'**
   String get emailInvalidValidation;
 
-  /// No description provided for @loginIdentifierLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Email or username'**
-  String get loginIdentifierLabel;
-
-  /// No description provided for @loginIdentifierHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your email or username'**
-  String get loginIdentifierHint;
-
   /// No description provided for @registerErrorEmailTaken.
   ///
   /// In en, this message translates to:
@@ -1186,7 +1192,7 @@ abstract class AppLocalizations {
   /// No description provided for @verifyCodeHelper.
   ///
   /// In en, this message translates to:
-  /// **'Can\'t find it? Check your spam folder.'**
+  /// **'Keep this page open. Can\'t find the email? Check your spam folder.'**
   String get verifyCodeHelper;
 
   /// No description provided for @verifyCodeIncomplete.
@@ -1212,6 +1218,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send a new code in {seconds}s'**
   String verifyResendIn(int seconds);
+
+  /// No description provided for @verifyChangeEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong address? Change your email'**
+  String get verifyChangeEmail;
 
   /// No description provided for @verifyErrorTitle.
   ///
@@ -1255,16 +1267,10 @@ abstract class AppLocalizations {
   /// **'Can\'t reach the server. Check your connection and try again.'**
   String get verifyErrorOffline;
 
-  /// No description provided for @registerErrorExists.
-  ///
-  /// In en, this message translates to:
-  /// **'This username is already taken.'**
-  String get registerErrorExists;
-
   /// No description provided for @registerErrorGeneric.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t create account. Try again.'**
+  /// **'Account not created'**
   String get registerErrorGeneric;
 
   /// No description provided for @createPinTitle.
@@ -1368,6 +1374,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Encrypted and stored on this device.'**
   String get trustLocalEncrypted;
+
+  /// No description provided for @trustEncryptedSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes are encrypted before they sync.'**
+  String get trustEncryptedSync;
 
   /// No description provided for @vaultTitle.
   ///

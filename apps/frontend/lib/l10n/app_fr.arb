@@ -66,7 +66,7 @@
   "@errorPasswordValidation": {
     "description": "label error password validation"
   },
-  "authenticationsuccessful": "Connexion r?ussie.",
+  "authenticationsuccessful": "Connexion réussie.",
   "@authenticationsuccessful": {
     "description": "label authentication successful"
   },
@@ -86,7 +86,7 @@
   "@registertitle": {
     "description": "title text for register title"
   },
-  "registerbutton": "Cr?er un compte",
+  "registerbutton": "Créer un compte",
   "@registerbutton": {
     "description": "label text register button"
   },
@@ -98,11 +98,11 @@
   "@charUsernameValidation": {
     "description": "label 5 chars username validation"
   },
-  "emptyPasswordValidation": "Le mot de passe ne peut pas ?tre vide.",
+  "emptyPasswordValidation": "Le mot de passe ne peut pas être vide.",
   "@emptyPasswordValidation": {
     "description": "label empty password validation"
   },
-  "charPasswordValidation": "Le mot de passe doit contenir au moins 8 caract?res.",
+  "charPasswordValidation": "Le mot de passe doit contenir au moins 8 caractères.",
   "@charPasswordValidation": {
     "description": "label 8 chars password validation"
   },
@@ -681,33 +681,34 @@
   "navVault": "Coffre",
   "navProfile": "Profil",
   "loginWelcomeBack": "Bon retour",
-  "loginSubtitle": "D?verrouillez votre coffre chiffr? sur cet appareil.",
-  "loginUsernameHint": "Entrez votre nom d'utilisateur",
+  "loginSubtitle": "Connectez-vous avec votre e-mail pour ouvrir vos notes chiffrées.",
   "loginPasswordHint": "Entrez votre mot de passe",
-  "loginErrorInvalid": "Le nom d'utilisateur ou le mot de passe ne correspond pas.",
-  "loginErrorGeneric": "Impossible de se connecter pour le moment. R?essayez.",
-  "registerLocalTitle": "Cr?er un compte local",
-  "registerLocalSubtitle": "Ce compte aide ? prot?ger votre coffre sur cet appareil.",
-  "registerUsernameHint": "Choisissez un nom d'utilisateur",
-  "registerUsernameHelper": "Au moins 3 caract?res.",
-  "registerPasswordHint": "Cr?ez un mot de passe",
-  "registerPasswordHelper": "Au moins 8 caract?res. Utilisez quelque chose dont vous vous souviendrez.",
+  "loginErrorInvalid": "E-mail ou mot de passe incorrect. Vérifiez les deux et réessayez.",
+  "loginErrorGeneric": "Une erreur s'est produite. Réessayez.",
+  "loginErrorTitle": "Connexion impossible",
+  "loginErrorServer": "Le serveur ne peut pas vous connecter pour le moment. Réessayez dans quelques minutes.",
+  "loginErrorSession": "Cet appareil n'a pas pu enregistrer votre session. Autorisez le stockage de données, puis réessayez.",
+  "loginAccountReadyTitle": "Votre compte est prêt",
+  "loginAccountReadyMessage": "Connectez-vous pour ouvrir vos notes.",
+  "registerLocalTitle": "Créez votre compte",
+  "registerLocalSubtitle": "Nous vous enverrons un code à 6 chiffres par e-mail pour confirmer votre adresse.",
+  "registerHaveAccount": "Déjà un compte ? Connectez-vous",
+  "registerPasswordHint": "Créez un mot de passe",
+  "registerPasswordHelper": "Au moins 8 caractères. Utilisez quelque chose dont vous vous souviendrez.",
   "emailLabel": "E-mail",
   "emailHint": "nom@exemple.com",
   "emailHelper": "Il vous servira à vous connecter sur tous vos appareils.",
   "emailEmptyValidation": "L'e-mail ne peut pas être vide.",
   "emailInvalidValidation": "Saisissez une adresse e-mail valide, par exemple nom@exemple.com.",
-  "loginIdentifierLabel": "E-mail ou nom d'utilisateur",
-  "loginIdentifierHint": "Saisissez votre e-mail ou nom d'utilisateur",
   "registerErrorEmailTaken": "Cet e-mail est déjà enregistré. Connectez-vous.",
   "registerErrorRejected": "Le serveur n'a pas accepté cette inscription. Réessayez plus tard.",
-  "verifyEmailTitle": "Consultez vos e-mails",
+  "verifyEmailTitle": "Vérifiez votre messagerie",
   "verifyEmailSubtitle": "Nous avons envoyé un code à 6 chiffres à {email}. Saisissez-le pour terminer la création de votre compte.",
   "@verifyEmailSubtitle": {
     "placeholders": { "email": { "type": "String" } }
   },
   "verifyCodeLabel": "Code de vérification",
-  "verifyCodeHelper": "Introuvable ? Regardez dans vos courriers indésirables.",
+  "verifyCodeHelper": "Gardez cette page ouverte. E-mail introuvable ? Regardez dans vos courriers indésirables.",
   "verifyCodeIncomplete": "Saisissez le code à 6 chiffres.",
   "verifyButton": "Vérifier l'e-mail",
   "verifyResend": "Envoyer un nouveau code",
@@ -715,6 +716,7 @@
   "@verifyResendIn": {
     "placeholders": { "seconds": { "type": "int" } }
   },
+  "verifyChangeEmail": "Mauvaise adresse ? Modifiez votre e-mail",
   "verifyErrorTitle": "Pas encore vérifié",
   "verifyErrorInvalid": "Ce code est incorrect. Vérifiez-le et réessayez.",
   "verifyErrorExpired": "Ce code ne fonctionne plus. Demandez-en un nouveau.",
@@ -722,8 +724,7 @@
   "verifyErrorTooSoon": "Un code a été envoyé récemment. Consultez vos e-mails ou réessayez plus tard.",
   "verifyErrorNotSent": "Impossible d'envoyer l'e-mail pour le moment. Réessayez plus tard.",
   "verifyErrorOffline": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
-  "registerErrorExists": "Ce nom d'utilisateur est d?j? pris.",
-  "registerErrorGeneric": "Impossible de cr?er le compte. R?essayez.",
+  "registerErrorGeneric": "Compte non créé",
   "createPinTitle": "Cr?er un code PIN",
   "createPinHeadline": "Prot?gez votre coffre",
   "createPinBody": "Cr?ez un code PIN ? 7 chiffres pour d?verrouiller les notes chiffr?es sur cet appareil.",
@@ -741,6 +742,7 @@
   "cancel": "Annuler",
   "close": "Fermer",
   "trustLocalEncrypted": "Chiffr? et stock? sur cet appareil.",
+  "trustEncryptedSync": "Vos notes sont chiffrées avant leur synchronisation.",
   "vaultTitle": "Coffre",
   "newNote": "Nouvelle note",
   "recycleBin": "Corbeille",

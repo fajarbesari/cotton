@@ -1,4 +1,5 @@
 import 'package:cotton/core/controllers/current_language_controller.dart';
+import 'package:cotton/features/authentication/presentation/widgets/login/login_button.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 
@@ -26,11 +27,17 @@ class FormLogin extends HookConsumerWidget {
       children: [
         CottonTextField(
           controller: usernameController,
-          label: l10n?.loginIdentifierLabel ?? 'Email or username',
-          hintText: l10n?.loginIdentifierHint ?? 'Enter your email or username',
-          prefixIcon: Icons.person_outline_rounded,
+          label: l10n?.emailLabel ?? 'Email',
+          hintText: l10n?.emailHint ?? 'name@example.com',
+          prefixIcon: Icons.mail_outline_rounded,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.username, AutofillHints.email],
+          // Not checked for being an email: some older accounts sign in with a
+          // plain username.
+          validator: (value) => (value ?? '').trim().isEmpty
+              ? l10n?.emailEmptyValidation ?? "Email can't be empty."
+              : null,
         ),
         const SizedBox(height: 16),
         CottonTextField(
@@ -41,6 +48,11 @@ class FormLogin extends HookConsumerWidget {
           obscureText: true,
           enablePasswordToggle: true,
           textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.password],
+          validator: (value) => (value ?? '').isEmpty
+              ? l10n?.emptyPasswordValidation ?? "Password can't be empty."
+              : null,
+          onSubmitted: (_) => submitLogin(context, ref),
         ),
       ],
     );
