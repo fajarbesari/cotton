@@ -926,5 +926,118 @@
         "type": "int"
       }
     }
+  },
+  "syncSection": "Sync",
+  "@syncSection": {
+    "description": "Section title on the profile screen"
+  },
+  "syncIdleTitle": "Automatic sync",
+  "@syncIdleTitle": {
+    "description": "Sync card title before any manual sync"
+  },
+  "syncIdleMessage": "Runs on its own when possible. You can also sync now.",
+  "@syncIdleMessage": {
+    "description": "Sync card text before any manual sync"
+  },
+  "syncRunningTitle": "Syncing…",
+  "@syncRunningTitle": {
+    "description": "Sync card title while a sync runs"
+  },
+  "syncRunningMessage": "You can keep using the app.",
+  "@syncRunningMessage": {
+    "description": "Sync card text while a sync runs"
+  },
+  "syncDoneTitle": "Sync complete",
+  "@syncDoneTitle": {
+    "description": "Sync card title after a successful sync"
+  },
+  "syncDoneConflictsTitle": "Synced with conflicts",
+  "@syncDoneConflictsTitle": {
+    "description": "Sync card title after a sync in which some notes conflicted"
+  },
+  "syncCounts": "Uploaded: {pushed} · Downloaded: {pulled}",
+  "@syncCounts": {
+    "description": "How many notes a sync sent and received",
+    "placeholders": {
+      "pushed": {
+        "type": "int"
+      },
+      "pulled": {
+        "type": "int"
+      }
+    }
+  },
+  "syncNoChanges": "Nothing was uploaded or downloaded.",
+  "@syncNoChanges": {
+    "description": "Shown when a successful sync sent and received no notes"
+  },
+  "syncConflicts": "{count, plural, =1{1 note had a conflict and wasn't uploaded.} other{{count} notes had conflicts and weren't uploaded.}}",
+  "@syncConflicts": {
+    "description": "How many notes the server did not accept because of a conflict",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncSkippedTitle": "Nothing synced",
+  "@syncSkippedTitle": {
+    "description": "Sync card title when the sync was skipped without a stated reason"
+  },
+  "syncSkippedMessage": "Another sync was already running, or this device isn't signed in to sync. Try again, and sign in again if this keeps happening.",
+  "@syncSkippedMessage": {
+    "description": "Sync card text when the sync was skipped without a stated reason"
+  },
+  "syncSessionTitle": "Couldn't connect to sync",
+  "@syncSessionTitle": {
+    "description": "Sync card title when the session could not be renewed"
+  },
+  "syncSessionMessage": "Check your connection and try again. If this keeps happening, sign in again.",
+  "@syncSessionMessage": {
+    "description": "Sync card text when the session could not be renewed"
+  },
+  "syncKeyTitle": "Sign in again to sync",
+  "@syncKeyTitle": {
+    "description": "Sync card title when the account key is not unlocked on this device"
+  },
+  "syncKeyMessage": "The key that protects your synced notes isn't unlocked on this device. Signing in again unlocks it.",
+  "@syncKeyMessage": {
+    "description": "Sync card text when the account key is not unlocked on this device"
+  },
+  "syncFailedTitle": "Sync failed",
+  "@syncFailedTitle": {
+    "description": "Sync card title after an error"
+  },
+  "syncFailedMessage": "Your notes are still on this device. Check your connection and try again.",
+  "@syncFailedMessage": {
+    "description": "Sync card text after an error"
+  },
+  "syncNow": "Sync now",
+  "@syncNow": {
+    "description": "Button that starts a sync"
+  },
+  "syncTryAgain": "Try again",
+  "@syncTryAgain": {
+    "description": "Button that repeats a sync that failed or was skipped"
+  },
+  "syncSignIn": "Sign in again",
+  "@syncSignIn": {
+    "description": "Button that signs out, to sign in again and unlock the account key"
+  },
+  "syncSignInDialogTitle": "Sign in again?",
+  "@syncSignInDialogTitle": {
+    "description": "Title of the confirmation before signing out to sign in again"
+  },
+  "syncSignInDialogMessage": "You'll be signed out and taken to the sign-in screen. Your encrypted notes stay on this device.",
+  "@syncSignInDialogMessage": {
+    "description": "Text of the confirmation before signing out to sign in again"
+  },
+  "syncNowTooltip": "Upload your changes and get new ones",
+  "@syncNowTooltip": {
+    "description": "Tooltip of the sync button on desktop"
+  },
+  "syncPrivacy": "Only encrypted data is synced. Your secret key is never sent unencrypted.",
+  "@syncPrivacy": {
+    "description": "Privacy note under the sync status"
   }
 }

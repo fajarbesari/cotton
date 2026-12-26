@@ -2106,6 +2106,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preset avatar {index}'**
   String avatarPresetSemantics(int index);
+
+  /// Section title on the profile screen
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get syncSection;
+
+  /// Sync card title before any manual sync
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic sync'**
+  String get syncIdleTitle;
+
+  /// Sync card text before any manual sync
+  ///
+  /// In en, this message translates to:
+  /// **'Runs on its own when possible. You can also sync now.'**
+  String get syncIdleMessage;
+
+  /// Sync card title while a sync runs
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncRunningTitle;
+
+  /// Sync card text while a sync runs
+  ///
+  /// In en, this message translates to:
+  /// **'You can keep using the app.'**
+  String get syncRunningMessage;
+
+  /// Sync card title after a successful sync
+  ///
+  /// In en, this message translates to:
+  /// **'Sync complete'**
+  String get syncDoneTitle;
+
+  /// Sync card title after a sync in which some notes conflicted
+  ///
+  /// In en, this message translates to:
+  /// **'Synced with conflicts'**
+  String get syncDoneConflictsTitle;
+
+  /// How many notes a sync sent and received
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded: {pushed} · Downloaded: {pulled}'**
+  String syncCounts(int pushed, int pulled);
+
+  /// Shown when a successful sync sent and received no notes
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was uploaded or downloaded.'**
+  String get syncNoChanges;
+
+  /// How many notes the server did not accept because of a conflict
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note had a conflict and wasn\'t uploaded.} other{{count} notes had conflicts and weren\'t uploaded.}}'**
+  String syncConflicts(int count);
+
+  /// Sync card title when the sync was skipped without a stated reason
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing synced'**
+  String get syncSkippedTitle;
+
+  /// Sync card text when the sync was skipped without a stated reason
+  ///
+  /// In en, this message translates to:
+  /// **'Another sync was already running, or this device isn\'t signed in to sync. Try again, and sign in again if this keeps happening.'**
+  String get syncSkippedMessage;
+
+  /// Sync card title when the session could not be renewed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t connect to sync'**
+  String get syncSessionTitle;
+
+  /// Sync card text when the session could not be renewed
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again. If this keeps happening, sign in again.'**
+  String get syncSessionMessage;
+
+  /// Sync card title when the account key is not unlocked on this device
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again to sync'**
+  String get syncKeyTitle;
+
+  /// Sync card text when the account key is not unlocked on this device
+  ///
+  /// In en, this message translates to:
+  /// **'The key that protects your synced notes isn\'t unlocked on this device. Signing in again unlocks it.'**
+  String get syncKeyMessage;
+
+  /// Sync card title after an error
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed'**
+  String get syncFailedTitle;
+
+  /// Sync card text after an error
+  ///
+  /// In en, this message translates to:
+  /// **'Your notes are still on this device. Check your connection and try again.'**
+  String get syncFailedMessage;
+
+  /// Button that starts a sync
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNow;
+
+  /// Button that repeats a sync that failed or was skipped
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get syncTryAgain;
+
+  /// Button that signs out, to sign in again and unlock the account key
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get syncSignIn;
+
+  /// Title of the confirmation before signing out to sign in again
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again?'**
+  String get syncSignInDialogTitle;
+
+  /// Text of the confirmation before signing out to sign in again
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll be signed out and taken to the sign-in screen. Your encrypted notes stay on this device.'**
+  String get syncSignInDialogMessage;
+
+  /// Tooltip of the sync button on desktop
+  ///
+  /// In en, this message translates to:
+  /// **'Upload your changes and get new ones'**
+  String get syncNowTooltip;
+
+  /// Privacy note under the sync status
+  ///
+  /// In en, this message translates to:
+  /// **'Only encrypted data is synced. Your secret key is never sent unencrypted.'**
+  String get syncPrivacy;
 }
 
 class _AppLocalizationsDelegate
