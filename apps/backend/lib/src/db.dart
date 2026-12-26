@@ -520,6 +520,21 @@ class AppDb {
         'CREATE INDEX IF NOT EXISTS idx_admin_audit_created_at ON admin_audit_log(created_at DESC);');
     db.execute(
         'CREATE INDEX IF NOT EXISTS idx_admin_audit_actor ON admin_audit_log(actor_admin_id, created_at DESC);');
+    // Tamper guard (best-effort): audit log is append-only.
+    db.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_admin_audit_log_no_update
+      BEFORE UPDATE ON admin_audit_log
+      BEGIN
+        SELECT RAISE(ABORT, 'admin_audit_log is append-only');
+      END;
+    ''');
+    db.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_admin_audit_log_no_delete
+      BEFORE DELETE ON admin_audit_log
+      BEGIN
+        SELECT RAISE(ABORT, 'admin_audit_log is append-only');
+      END;
+    ''');
 
     // Recovery codes for admin MFA (store hashes only; codes shown once).
     db.execute('''
@@ -1336,6 +1351,107 @@ class AppDb {
         // No secrets/counters/lock state.
       };
     }).toList();
+  }
+
+  int countActiveOwners() {
+    final row = db.select(
+        "SELECT COUNT(*) AS c FROM admin_users WHERE role = 'owner' AND disabled_at IS NULL")
+        .first;
+    return (row['c'] as int?) ?? 0;
+  }
+
+  void setAdminUserDisabled(String adminUserId, {required bool disabled}) {
+    if (disabled) {
+      db.execute(
+        'UPDATE admin_users SET disabled_at = ? WHERE id = ? AND disabled_at IS NULL',
+        [DateTime.now().toUtc().toIso8601String(), adminUserId],
+      );
+    } else {
+      db.execute(
+        'UPDATE admin_users SET disabled_at = NULL WHERE id = ?',
+        [adminUserId],
+      );
+    }
+  }
+
+  void updateAdminUserRole(String adminUserId, String role) {
+    db.execute(
+        'UPDATE admin_users SET role = ? WHERE id = ?', [role, adminUserId]);
+  }
+
+  void updateAdminUserPasswordHash(String adminUserId, String passwordHash) {
+    db.execute('UPDATE admin_users SET password_hash = ? WHERE id = ?',
+        [passwordHash, adminUserId]);
+  }
+
+  List<Map<String, dynamic>> listAdminSessionsForAdminUser(String adminUserId) {
+    final rows = db.select(
+      '''SELECT id, admin_user_id, created_at, expires_at, last_seen_at, revoked_at
+         FROM admin_sessions
+         WHERE admin_user_id = ?
+         ORDER BY created_at DESC''',
+      [adminUserId],
+    );
+    final byId = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final createdAt = _dt(row['created_at']);
+      final expiresAt = _dt(row['expires_at']);
+      final lastSeenAt = _dt(row['last_seen_at']);
+      final revokedAt = _dt(row['revoked_at']);
+      final isRevoked = revokedAt != null;
+      final isExpired =
+          expiresAt != null && expiresAt.isBefore(DateTime.now().toUtc());
+      final map = <String, dynamic>{
+        'id': row['id'],
+        'adminUserId': row['admin_user_id'],
+        'createdAt': createdAt?.toIso8601String(),
+        'expiresAt': expiresAt?.toIso8601String(),
+        'lastSeenAt': lastSeenAt?.toIso8601String(),
+        'revokedAt': revokedAt?.toIso8601String(),
+        'isActive': !isRevoked && !isExpired,
+      };
+      final id = (map['id'] as String?) ?? '';
+      final existing = byId[id];
+      if (existing == null) {
+        byId[id] = map;
+      } else {
+        final existingActive = existing['isActive'] == true ? 1 : 0;
+        final newActive = map['isActive'] == true ? 1 : 0;
+        final existingSeen = DateTime.tryParse(
+                (existing['lastSeenAt'] ?? existing['createdAt'] ?? '')
+                    as String) ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        final newSeen = DateTime.tryParse(
+                (map['lastSeenAt'] ?? map['createdAt'] ?? '') as String) ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        if (newActive > existingActive ||
+            (newActive == existingActive && newSeen.isAfter(existingSeen))) {
+          byId[id] = map;
+        }
+      }
+    }
+    final list = byId.values.toList();
+    list.sort((a, b) {
+      final as = DateTime.tryParse(
+              (a['lastSeenAt'] ?? a['createdAt'] ?? '') as String) ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      final bs = DateTime.tryParse(
+              (b['lastSeenAt'] ?? b['createdAt'] ?? '') as String) ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      return bs.compareTo(as);
+    });
+    return list;
+  }
+
+  bool revokeAdminSessionById(String sessionId,
+      {required String adminUserId}) {
+    db.execute(
+      '''UPDATE admin_sessions SET revoked_at = ?
+         WHERE id = ? AND admin_user_id = ? AND revoked_at IS NULL''',
+      [DateTime.now().toUtc().toIso8601String(), sessionId, adminUserId],
+    );
+    final changed = db.select('SELECT changes() AS c').first['c'] as int? ?? 0;
+    return changed > 0;
   }
 
   void createAdminSession({

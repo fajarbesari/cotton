@@ -179,15 +179,19 @@ async function selectUser(id) {
 async function userAction(action) {
   const id = state.selectedUserId;
   const reason = $('reason').value.trim();
+  const sessionId = $('session-id') ? $('session-id').value.trim() : '';
   const msg = $('user-action-msg');
   msg.textContent = '';
   if (!id) { msg.textContent = 'Select a user first.'; return; }
   if (!reason) { msg.textContent = 'Reason is required.'; return; }
   if (!confirm(`Confirm ${action} for user ${id}? This affects server access/sync only (not local device data).`)) return;
   try {
-    const data = await api(`/admin/v1/users/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify({ reason }) });
-    msg.textContent = `Done: ${action}. sessionsRevoked=${data.sessionsRevoked ?? '-'}`;
-    $('reason').value = '';
+    let path = `/admin/v1/users/${encodeURIComponent(id)}/${action}`;
+    const body = { reason };
+    if (action === 'revoke-sessions' && sessionId) { path = `/admin/v1/users/${encodeURIComponent(id)}/sessions/revoke`; body.sessionId = sessionId; }
+    const data = await api(path, { method: 'POST', body: JSON.stringify(body) });
+    msg.textContent = `Done: ${action}. sessionsRevoked=${data.sessionsRevoked ?? data.revokedCount ?? '-'}`;
+    $('reason').value = ''; if ($('session-id')) $('session-id').value = '';
     await selectUser(id);
     await loadUsers();
   } catch (e) {
@@ -228,30 +232,87 @@ async function loadAdmins() {
     body.innerHTML = items.map((a) => `
       <tr>
         <td class="small mono">${esc(a.id)}</td>
-        <td>${esc(a.username)}</td>
+        <td>${esc(a.username)} ${a.disabled_at ? '<span class="muted">(disabled)</span>' : ''}</td>
         <td>${esc(a.role)}</td>
         <td>${a.mfa_enabled ? 'enabled' : 'not enabled'}</td>
         <td class="small">${esc(fmtTs(a.last_login_at))}</td>
         <td><button class="btn ghost" data-admin-id="${esc(a.id)}">Use id</button></td>
       </tr>`).join('');
-    body.querySelectorAll('[data-admin-id]').forEach((btn) => btn.addEventListener('click', () => { $('reset-target').value = btn.dataset.adminId; }));
+    body.querySelectorAll('[data-admin-id]').forEach((btn) => btn.addEventListener('click', () => { $('admin-target').value = btn.dataset.adminId; }));
   } catch (e) {
     body.innerHTML = `<tr><td colspan="6" class="error">${esc(e.data?.error || e.message)}</td></tr>`;
     handleAuthError(e);
   }
 }
 
-async function resetAdminMfa() {
-  const id = $('reset-target').value.trim();
-  const reason = $('reset-reason').value.trim();
-  const msg = $('admins-msg');
-  msg.textContent = '';
-  if (!id || !reason) { msg.textContent = 'Target admin id and reason are required.'; return; }
-  if (!confirm(`Reset MFA for admin ${id}? This revokes their sessions and clears MFA/recovery codes.`)) return;
+function adminTarget() { return $('admin-target').value.trim(); }
+function adminReason() { return $('admin-reason').value.trim(); }
+
+async function createAdminUser() {
+  const msg = $('admins-msg'); msg.textContent = '';
+  const username = $('new-admin-username').value.trim();
+  const password = $('new-admin-password').value;
+  const role = $('new-admin-role').value;
+  const reason = adminReason();
+  if (!username || !password || !reason) { msg.textContent = 'Username, password, and reason are required.'; return; }
   try {
-    const data = await api(`/admin/v1/admin-users/${encodeURIComponent(id)}/reset-mfa`, { method: 'POST', body: JSON.stringify({ reason }) });
-    msg.textContent = `Reset done. sessionsRevoked=${data.sessionsRevoked ?? '-'} mfa_enabled=${data.admin?.mfa_enabled}`;
+    await api('/admin/v1/admin-users', { method: 'POST', body: JSON.stringify({ username, password, role, reason }) });
+    msg.textContent = 'Admin created.';
+    $('new-admin-username').value = ''; $('new-admin-password').value = '';
     await loadAdmins();
+  } catch (e) { msg.textContent = e.data?.error || e.message; handleAuthError(e); }
+}
+
+async function adminAction(action, bodyExtra = {}, confirmText) {
+  const id = adminTarget(); const reason = adminReason();
+  const msg = $('admins-msg'); msg.textContent = '';
+  if (!id || !reason) { msg.textContent = 'Target admin id and reason are required.'; return; }
+  if (confirmText && !confirm(confirmText)) return;
+  try {
+    const data = await api(`/admin/v1/admin-users/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: JSON.stringify({ reason, ...bodyExtra }) });
+    msg.textContent = `Done: ${action}.${data.sessionsRevoked !== undefined ? ' sessionsRevoked=' + data.sessionsRevoked : ''}`;
+    await loadAdmins();
+  } catch (e) { msg.textContent = e.data?.error || e.message; handleAuthError(e); }
+}
+
+async function resetAdminPassword() {
+  const password = $('admin-new-password').value;
+  if (!password) { $('admins-msg').textContent = 'New password is required.'; return; }
+  await adminAction('reset-password', { password }, 'Reset password for this admin? This revokes their sessions.');
+  $('admin-new-password').value = '';
+}
+async function resetAdminMfa() { await adminAction('reset-mfa', {}, 'Reset MFA for this admin? This revokes sessions and clears MFA/recovery codes.'); }
+async function setAdminRole() { await adminAction('role', { role: $('admin-role').value }, 'Change role for this admin? This revokes their sessions.'); }
+async function disableAdmin() { await adminAction('disable', {}, 'Disable this admin account?'); }
+async function enableAdmin() { await adminAction('enable', {}, 'Enable this admin account?'); }
+async function revokeAdminSessions() { await adminAction('revoke-sessions', {}, 'Revoke sessions for this admin?'); }
+
+async function loadAdminSessions() {
+  const id = adminTarget(); const msg = $('admins-msg');
+  if (!id) { msg.textContent = 'Target admin id is required.'; return; }
+  $('admin-sessions').textContent = 'Loading...';
+  try {
+    const data = await api(`/admin/v1/admin-users/${encodeURIComponent(id)}/sessions`);
+    $('admin-sessions').textContent = JSON.stringify(data, null, 2);
+  } catch (e) { $('admin-sessions').textContent = JSON.stringify({ error: e.message, detail: e.data }, null, 2); handleAuthError(e); }
+}
+
+async function loadMySessions() {
+  try {
+    const data = await api('/admin/v1/me/sessions');
+    $('my-sessions').textContent = JSON.stringify(data, null, 2);
+  } catch (e) { $('my-sessions').textContent = JSON.stringify({ error: e.message, detail: e.data }, null, 2); handleAuthError(e); }
+}
+async function revokeMySessions() {
+  const msg = $('my-sessions-msg'); msg.textContent = '';
+  const sessionId = $('my-session-id').value.trim();
+  const body = { reason: 'self revoke from admin console' };
+  if (sessionId) body.sessionId = sessionId; else body.all_except_current = true;
+  if (!confirm('Revoke selected session (or all except current)?')) return;
+  try {
+    const data = await api('/admin/v1/me/sessions/revoke', { method: 'POST', body: JSON.stringify(body) });
+    msg.textContent = 'Revoked. ' + JSON.stringify(data);
+    await loadMySessions();
   } catch (e) { msg.textContent = e.data?.error || e.message; handleAuthError(e); }
 }
 
@@ -464,7 +525,7 @@ async function navigate(view) {
   if (view === 'users') await loadUsers();
   if (view === 'audit') await loadAudit();
   if (view === 'admins') await loadAdmins();
-  if (view === 'settings') { await refreshOverview(); await loadPasskeys(); }
+  if (view === 'settings') { await refreshOverview(); await loadPasskeys(); await loadMySessions(); }
 }
 
 function bind() {
@@ -480,7 +541,16 @@ function bind() {
   $('revoke-user').addEventListener('click', () => userAction('revoke-sessions'));
   $('refresh-audit').addEventListener('click', loadAudit);
   $('refresh-admins').addEventListener('click', loadAdmins);
+  $('create-admin').addEventListener('click', createAdminUser);
+  $('set-admin-role').addEventListener('click', setAdminRole);
+  $('disable-admin').addEventListener('click', disableAdmin);
+  $('enable-admin').addEventListener('click', enableAdmin);
+  $('reset-admin-password').addEventListener('click', resetAdminPassword);
   $('reset-mfa').addEventListener('click', resetAdminMfa);
+  $('revoke-admin-sessions').addEventListener('click', revokeAdminSessions);
+  $('view-admin-sessions').addEventListener('click', loadAdminSessions);
+  $('refresh-my-sessions').addEventListener('click', loadMySessions);
+  $('revoke-my-session').addEventListener('click', revokeMySessions);
   $('mfa-enroll').addEventListener('click', mfaEnroll);
   $('mfa-confirm').addEventListener('click', mfaConfirm);
   $('mfa-disable').addEventListener('click', mfaDisable);

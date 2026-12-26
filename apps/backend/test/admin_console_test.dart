@@ -1994,7 +1994,7 @@ void main() {
       expect(listJson.contains('mfa_secret'), isFalse);
       expect(listJson.contains('password_hash'), isFalse);
 
-      // Non-owner cannot list or reset.
+      // Non-owner (ops) can read admin users list (admin.users.read) but cannot reset MFA.
       final opsLogin2 = await app.requestJson('POST', '/admin/v1/auth/login', body: {
         'username': 'ops1',
         'password': 'ops-password-123',
@@ -2003,8 +2003,7 @@ void main() {
       expect(opsLogin2['status'], 200);
       final opsToken2 = (opsLogin2['body'] as Map<String, dynamic>)['accessToken'] as String;
       final opsList = await app.requestJson('GET', '/admin/v1/admin-users', bearerToken: opsToken2);
-      expect(opsList['status'], 403);
-      expect((opsList['body'] as Map<String, dynamic>)['code'], 'forbidden');
+      expect(opsList['status'], 200);
 
       final opsReset = await app.requestJson(
         'POST',

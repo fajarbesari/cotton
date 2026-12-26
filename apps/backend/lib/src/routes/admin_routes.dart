@@ -594,6 +594,95 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     return jsonResponse({'admin': safeAdminJson(admin)});
   });
 
+  authed.get('/me/sessions', (Request request) async {
+    final adminId = currentAdminId(request);
+    if (adminId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    // Any authenticated admin may view own sessions (metadata only).
+    final items = db.listAdminSessionsForAdminUser(adminId);
+    final currentSessionId = currentAdminSessionId(request);
+    final mapped = items
+        .map((s) => {
+              ...s,
+              'isCurrent': s['id'] == currentSessionId,
+            })
+        .toList();
+    return jsonResponse({'items': mapped});
+  });
+
+  authed.post('/me/sessions/revoke', (Request request) async {
+    final adminId = currentAdminId(request);
+    final adminRole = currentAdminRole(request) ?? '';
+    final currentSessionId = currentAdminSessionId(request);
+    if (adminId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final String reason;
+    try {
+      reason = requireReason(body);
+    } on FormatException catch (e) {
+      return badRequest(e.message);
+    }
+    final sessionId = body['sessionId'];
+    final allExceptCurrent = body['all_except_current'] == true || body['allExceptCurrent'] == true;
+    if (sessionId != null && sessionId is! String) {
+      return badRequest('sessionId must be a string');
+    }
+
+    if (allExceptCurrent) {
+      db.revokeAdminSessionsExcept(adminId, keepSessionId: currentSessionId);
+      writeAdminAuditLog(db, request,
+          actorAdminId: adminId,
+          actorRole: adminRole,
+          action: 'admin.session.revoke',
+          targetType: 'admin_user',
+          targetId: adminId,
+          reason: reason,
+          outcome: 'success',
+          metadata: {'scope': 'all_except_current'});
+      return jsonResponse({'ok': true, 'scope': 'all_except_current'});
+    }
+
+    if (sessionId is String && sessionId.isNotEmpty) {
+      final ok = db.revokeAdminSessionById(sessionId, adminUserId: adminId);
+      writeAdminAuditLog(db, request,
+          actorAdminId: adminId,
+          actorRole: adminRole,
+          action: 'admin.session.revoke',
+          targetType: 'admin_session',
+          targetId: sessionId,
+          reason: reason,
+          outcome: ok ? 'success' : 'not_found',
+          metadata: {'self': true});
+      if (!ok) {
+        return jsonResponse({'error': 'Not found'}, statusCode: 404);
+      }
+      return jsonResponse({'ok': true, 'sessionId': sessionId});
+    }
+
+    // Default: revoke all own sessions including current? No, be explicit; revoke all except current is safer default? 
+    // Prompt: "POST /admin/v1/me/sessions/revoke {reason, sessionId? or all_except_current}"
+    // If neither specified, revoke all (including current) as explicit action.
+    db.revokeAllAdminSessionsForUser(adminId);
+    writeAdminAuditLog(db, request,
+        actorAdminId: adminId,
+        actorRole: adminRole,
+        action: 'admin.session.revoke',
+        targetType: 'admin_user',
+        targetId: adminId,
+        reason: reason,
+        outcome: 'success',
+        metadata: {'scope': 'all'});
+    return jsonResponse({'ok': true, 'scope': 'all'});
+  });
+
   // POST /admin/v1/auth/mfa/enroll (authed admin)
   // Generates a pending TOTP secret and returns it ONCE. Does not enable MFA.
   authed.post('/auth/mfa/enroll', (Request request) async {
@@ -1327,20 +1416,89 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     );
   });
 
+  authed.post('/users/<id>/sessions/revoke',
+      (Request request, String id) async {
+    final adminId = currentAdminId(request);
+    final adminRole = currentAdminRole(request) ?? '';
+    if (adminId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    if (!AdminPermissions.allows(adminRole, AdminPermissions.usersRevokeSessions)) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: adminId,
+          actorRole: adminRole,
+          action: 'admin.authz.denied',
+          targetType: 'user',
+          targetId: id,
+          outcome: 'denied',
+          metadata: {
+            'permission': AdminPermissions.usersRevokeSessions,
+            'action': 'admin.user.sessions.revoke',
+          });
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final String reason;
+    try {
+      reason = requireReason(body);
+    } on FormatException catch (e) {
+      return badRequest(e.message);
+    }
+    final user = db.getUserForAdmin(id);
+    if (user == null) {
+      return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    }
+    final sessionId = body['sessionId'];
+    if (sessionId != null && sessionId is! String) {
+      return badRequest('sessionId must be a string');
+    }
+    if (sessionId is String && sessionId.isNotEmpty) {
+      db.revokeSessionById(sessionId, userId: id);
+      writeAdminAuditLog(db, request,
+          actorAdminId: adminId,
+          actorRole: adminRole,
+          action: 'admin.user.revoke_session',
+          targetType: 'session',
+          targetId: sessionId,
+          reason: reason,
+          outcome: 'success',
+          metadata: {'userId': id});
+      incAdminMetric(request, 'admin_user_revoke_sessions');
+      return jsonResponse({'ok': true, 'userId': id, 'sessionId': sessionId});
+    }
+    db.revokeAllSessionsForUser(id);
+    writeAdminAuditLog(db, request,
+        actorAdminId: adminId,
+        actorRole: adminRole,
+        action: 'admin.user.revoke_sessions',
+        targetType: 'user',
+        targetId: id,
+        reason: reason,
+        outcome: 'success');
+    incAdminMetric(request, 'admin_user_revoke_sessions');
+    return jsonResponse({'ok': true, 'userId': id, 'sessionsRevoked': true});
+  });
+
   authed.get('/admin-users', (Request request) async {
     final role = currentAdminRole(request) ?? '';
     final adminId = currentAdminId(request);
     if (adminId == null) {
       return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
     }
-    if (!AdminPermissions.allows(role, AdminPermissions.adminUsersManage)) {
+    if (!AdminPermissions.allows(role, AdminPermissions.adminUsersRead)) {
       writeAdminAuditLog(db, request,
           actorAdminId: adminId,
           actorRole: role,
           action: 'admin.authz.denied',
           outcome: 'denied',
           metadata: {
-            'permission': AdminPermissions.adminUsersManage,
+            'permission': AdminPermissions.adminUsersRead,
             'action': 'admin.admin_users.list',
           });
       return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
@@ -1348,6 +1506,346 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     }
     final items = db.listAdminUsersForAdmin();
     return jsonResponse({'items': items});
+  });
+
+  authed.post('/admin-users', (Request request) async {
+    final actorId = currentAdminId(request);
+    final actorRole = currentAdminRole(request) ?? '';
+    if (actorId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    if (!AdminPermissions.allows(actorRole, AdminPermissions.adminUsersManage)) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: actorId,
+          actorRole: actorRole,
+          action: 'admin.authz.denied',
+          outcome: 'denied',
+          metadata: {
+            'permission': AdminPermissions.adminUsersManage,
+            'action': 'admin.admin_user.create',
+          });
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final String reason;
+    try {
+      reason = requireReason(body);
+    } on FormatException catch (e) {
+      return badRequest(e.message);
+    }
+    final username = body['username'];
+    final password = body['password'];
+    final role = body['role'];
+    if (username is! String || username.trim().isEmpty) {
+      return badRequest('username is required');
+    }
+    final normalized = username.trim().toLowerCase();
+    if (normalized.length < 3 || normalized.length > 64) {
+      return badRequest('username must be 3..64 chars');
+    }
+    if (!RegExp(r'^[a-z0-9._@-]+$').hasMatch(normalized)) {
+      return badRequest('username has invalid characters');
+    }
+    if (password is! String || password.isEmpty) {
+      return badRequest('password is required');
+    }
+    if (password.length < 12) {
+      return badRequest('password must be at least 12 chars');
+    }
+    const allowedRoles = {'owner', 'ops', 'support_readonly', 'auditor'};
+    if (role is! String || !allowedRoles.contains(role)) {
+      return badRequest('role must be one of: owner, ops, support_readonly, auditor');
+    }
+    final existing = db.findAdminUserByUsername(normalized);
+    if (existing != null) {
+      return jsonResponse(
+          {'error': 'Conflict', 'code': 'username_exists'}, statusCode: 409);
+    }
+
+    final id = randomHex(16);
+    db.createAdminUser(
+      id: id,
+      username: normalized,
+      passwordHash: hashAdminPassword(password),
+      role: role,
+    );
+    writeAdminAuditLog(db, request,
+        actorAdminId: actorId,
+        actorRole: actorRole,
+        action: 'admin.admin_user.create',
+        targetType: 'admin_user',
+        targetId: id,
+        reason: reason,
+        outcome: 'success',
+        metadata: {'username': normalized, 'role': role});
+    final created = db.findAdminUserById(id);
+    return jsonResponse({
+      'ok': true,
+      'admin': created == null ? {'id': id} : safeAdminJson(created),
+    }, statusCode: 201);
+  });
+
+  authed.post('/admin-users/<id>/disable', (Request request, String id) async {
+    final actorId = currentAdminId(request);
+    final actorRole = currentAdminRole(request) ?? '';
+    if (actorId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    if (!AdminPermissions.allows(actorRole, AdminPermissions.adminUsersManage)) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: actorId,
+          actorRole: actorRole,
+          action: 'admin.authz.denied',
+          targetType: 'admin_user',
+          targetId: id,
+          outcome: 'denied',
+          metadata: {
+            'permission': AdminPermissions.adminUsersManage,
+            'action': 'admin.admin_user.disable',
+          });
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final String reason;
+    try {
+      reason = requireReason(body);
+    } on FormatException catch (e) {
+      return badRequest(e.message);
+    }
+    if (id.isEmpty || id.length > 128) return badRequest('invalid id');
+    final target = db.findAdminUserById(id);
+    if (target == null) {
+      return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    }
+    if (target.role == 'owner' && !target.isDisabled) {
+      final activeOwners = db.countActiveOwners();
+      if (activeOwners <= 1) {
+        return jsonResponse(
+          {'error': 'Cannot disable last active owner', 'code': 'last_owner'},
+          statusCode: 409,
+        );
+      }
+    }
+    db.setAdminUserDisabled(id, disabled: true);
+    db.revokeAllAdminSessionsForUser(id);
+    writeAdminAuditLog(db, request,
+        actorAdminId: actorId,
+        actorRole: actorRole,
+        action: 'admin.admin_user.disable',
+        targetType: 'admin_user',
+        targetId: id,
+        reason: reason,
+        outcome: 'success',
+        metadata: {'targetUsername': target.username});
+    final fresh = db.findAdminUserById(id) ?? target;
+    return jsonResponse({'ok': true, 'admin': safeAdminJson(fresh), 'sessionsRevoked': true});
+  });
+
+  authed.post('/admin-users/<id>/enable', (Request request, String id) async {
+    final actorId = currentAdminId(request);
+    final actorRole = currentAdminRole(request) ?? '';
+    if (actorId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    if (!AdminPermissions.allows(actorRole, AdminPermissions.adminUsersManage)) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: actorId,
+          actorRole: actorRole,
+          action: 'admin.authz.denied',
+          targetType: 'admin_user',
+          targetId: id,
+          outcome: 'denied',
+          metadata: {
+            'permission': AdminPermissions.adminUsersManage,
+            'action': 'admin.admin_user.enable',
+          });
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final String reason;
+    try {
+      reason = requireReason(body);
+    } on FormatException catch (e) {
+      return badRequest(e.message);
+    }
+    if (id.isEmpty || id.length > 128) return badRequest('invalid id');
+    final target = db.findAdminUserById(id);
+    if (target == null) {
+      return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    }
+    db.setAdminUserDisabled(id, disabled: false);
+    writeAdminAuditLog(db, request,
+        actorAdminId: actorId,
+        actorRole: actorRole,
+        action: 'admin.admin_user.enable',
+        targetType: 'admin_user',
+        targetId: id,
+        reason: reason,
+        outcome: 'success',
+        metadata: {'targetUsername': target.username});
+    final fresh = db.findAdminUserById(id) ?? target;
+    return jsonResponse({'ok': true, 'admin': safeAdminJson(fresh)});
+  });
+
+  authed.post('/admin-users/<id>/role', (Request request, String id) async {
+    final actorId = currentAdminId(request);
+    final actorRole = currentAdminRole(request) ?? '';
+    if (actorId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    if (!AdminPermissions.allows(actorRole, AdminPermissions.adminUsersManage)) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: actorId,
+          actorRole: actorRole,
+          action: 'admin.authz.denied',
+          targetType: 'admin_user',
+          targetId: id,
+          outcome: 'denied',
+          metadata: {
+            'permission': AdminPermissions.adminUsersManage,
+            'action': 'admin.admin_user.role_change',
+          });
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final String reason;
+    try {
+      reason = requireReason(body);
+    } on FormatException catch (e) {
+      return badRequest(e.message);
+    }
+    final role = body['role'];
+    const allowedRoles = {'owner', 'ops', 'support_readonly', 'auditor'};
+    if (role is! String || !allowedRoles.contains(role)) {
+      return badRequest('role must be one of: owner, ops, support_readonly, auditor');
+    }
+    if (id.isEmpty || id.length > 128) return badRequest('invalid id');
+    final target = db.findAdminUserById(id);
+    if (target == null) {
+      return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    }
+    if (target.role == 'owner' && role != 'owner' && !target.isDisabled) {
+      final activeOwners = db.countActiveOwners();
+      if (activeOwners <= 1) {
+        return jsonResponse(
+          {'error': 'Cannot demote last active owner', 'code': 'last_owner'},
+          statusCode: 409,
+        );
+      }
+    }
+    final oldRole = target.role;
+    db.updateAdminUserRole(id, role);
+    // Role change revokes target sessions (privilege change).
+    db.revokeAllAdminSessionsForUser(id);
+    writeAdminAuditLog(db, request,
+        actorAdminId: actorId,
+        actorRole: actorRole,
+        action: 'admin.admin_user.role_change',
+        targetType: 'admin_user',
+        targetId: id,
+        reason: reason,
+        outcome: 'success',
+        metadata: {
+          'targetUsername': target.username,
+          'oldRole': oldRole,
+          'newRole': role,
+          'sessionsRevoked': true,
+        });
+    final fresh = db.findAdminUserById(id) ?? target;
+    return jsonResponse({
+      'ok': true,
+      'admin': safeAdminJson(fresh),
+      'sessionsRevoked': true,
+    });
+  });
+
+  authed.post('/admin-users/<id>/reset-password', (Request request, String id) async {
+    final actorId = currentAdminId(request);
+    final actorRole = currentAdminRole(request) ?? '';
+    if (actorId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    if (!AdminPermissions.allows(actorRole, AdminPermissions.adminUsersManage)) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: actorId,
+          actorRole: actorRole,
+          action: 'admin.authz.denied',
+          targetType: 'admin_user',
+          targetId: id,
+          outcome: 'denied',
+          metadata: {
+            'permission': AdminPermissions.adminUsersManage,
+            'action': 'admin.admin_user.password_reset',
+          });
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final String reason;
+    try {
+      reason = requireReason(body);
+    } on FormatException catch (e) {
+      return badRequest(e.message);
+    }
+    final password = body['password'];
+    if (password is! String || password.isEmpty) {
+      return badRequest('password is required');
+    }
+    if (password.length < 12) {
+      return badRequest('password must be at least 12 chars');
+    }
+    if (id.isEmpty || id.length > 128) return badRequest('invalid id');
+    final target = db.findAdminUserById(id);
+    if (target == null) {
+      return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    }
+    db.updateAdminUserPasswordHash(id, hashAdminPassword(password));
+    db.revokeAllAdminSessionsForUser(id);
+    writeAdminAuditLog(db, request,
+        actorAdminId: actorId,
+        actorRole: actorRole,
+        action: 'admin.admin_user.password_reset',
+        targetType: 'admin_user',
+        targetId: id,
+        reason: reason,
+        outcome: 'success',
+        metadata: {'targetUsername': target.username, 'sessionsRevoked': true});
+    final fresh = db.findAdminUserById(id) ?? target;
+    return jsonResponse({
+      'ok': true,
+      'admin': safeAdminJson(fresh),
+      'sessionsRevoked': true,
+    });
   });
 
   authed.post('/admin-users/<id>/reset-mfa', (Request request, String id) async {
@@ -1413,6 +1911,141 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
       'admin': safeAdminJson(fresh),
       'sessionsRevoked': true,
     });
+  });
+
+  authed.get('/admin-users/<id>/sessions', (Request request, String id) async {
+    final actorId = currentAdminId(request);
+    final actorRole = currentAdminRole(request) ?? '';
+    if (actorId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    // Owner (or anyone with admin.sessions.read for target management) can list target sessions.
+    // Support ops/auditor can read own sessions via /me/sessions; target listing is owner-only in this P0.
+    final isSelf = actorId == id;
+    final canReadTarget = AdminPermissions.allows(actorRole, AdminPermissions.adminUsersManage) ||
+        (isSelf && AdminPermissions.allows(actorRole, AdminPermissions.adminSessionsRead));
+    if (!canReadTarget) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: actorId,
+          actorRole: actorRole,
+          action: 'admin.authz.denied',
+          targetType: 'admin_user',
+          targetId: id,
+          outcome: 'denied',
+          metadata: {
+            'permission': AdminPermissions.adminUsersManage,
+            'action': 'admin.admin_user.sessions.list',
+          });
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+    if (id.isEmpty || id.length > 128) return badRequest('invalid id');
+    final target = db.findAdminUserById(id);
+    if (target == null) {
+      return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    }
+    final items = db.listAdminSessionsForAdminUser(id);
+    final currentSessionId = currentAdminSessionId(request);
+    final mapped = items
+        .map((s) => {
+              ...s,
+              'isCurrent': s['id'] == currentSessionId,
+            })
+        .toList();
+    return jsonResponse({'adminUserId': id, 'items': mapped});
+  });
+
+  authed.post('/admin-users/<id>/revoke-sessions', (Request request, String id) async {
+    final actorId = currentAdminId(request);
+    final actorRole = currentAdminRole(request) ?? '';
+    final currentSessionId = currentAdminSessionId(request);
+    if (actorId == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    final isSelf = actorId == id;
+    final canRevokeTarget = AdminPermissions.allows(actorRole, AdminPermissions.adminUsersManage) ||
+        (isSelf && AdminPermissions.allows(actorRole, AdminPermissions.adminSessionsRevoke));
+    if (!canRevokeTarget) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: actorId,
+          actorRole: actorRole,
+          action: 'admin.authz.denied',
+          targetType: 'admin_user',
+          targetId: id,
+          outcome: 'denied',
+          metadata: {
+            'permission': AdminPermissions.adminUsersManage,
+            'action': 'admin.admin_user.sessions.revoke',
+          });
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final String reason;
+    try {
+      reason = requireReason(body);
+    } on FormatException catch (e) {
+      return badRequest(e.message);
+    }
+    if (id.isEmpty || id.length > 128) return badRequest('invalid id');
+    final target = db.findAdminUserById(id);
+    if (target == null) {
+      return jsonResponse({'error': 'Not found'}, statusCode: 404);
+    }
+
+    final sessionId = body['sessionId'];
+    final allExceptCurrent = body['all_except_current'] == true || body['allExceptCurrent'] == true;
+    if (sessionId != null && sessionId is! String) {
+      return badRequest('sessionId must be a string');
+    }
+
+    if (sessionId is String && sessionId.isNotEmpty) {
+      final ok = db.revokeAdminSessionById(sessionId, adminUserId: id);
+      writeAdminAuditLog(db, request,
+          actorAdminId: actorId,
+          actorRole: actorRole,
+          action: 'admin.session.revoke',
+          targetType: 'admin_session',
+          targetId: sessionId,
+          reason: reason,
+          outcome: ok ? 'success' : 'not_found',
+          metadata: {'targetAdminId': id, 'self': isSelf});
+      if (!ok) {
+        return jsonResponse({'error': 'Not found'}, statusCode: 404);
+      }
+      return jsonResponse({'ok': true, 'sessionId': sessionId});
+    }
+
+    if (allExceptCurrent) {
+      db.revokeAdminSessionsExcept(id, keepSessionId: isSelf ? currentSessionId : null);
+      writeAdminAuditLog(db, request,
+          actorAdminId: actorId,
+          actorRole: actorRole,
+          action: 'admin.session.revoke',
+          targetType: 'admin_user',
+          targetId: id,
+          reason: reason,
+          outcome: 'success',
+          metadata: {'scope': 'all_except_current', 'self': isSelf});
+      return jsonResponse({'ok': true, 'scope': 'all_except_current'});
+    }
+
+    db.revokeAllAdminSessionsForUser(id);
+    writeAdminAuditLog(db, request,
+        actorAdminId: actorId,
+        actorRole: actorRole,
+        action: 'admin.session.revoke',
+        targetType: 'admin_user',
+        targetId: id,
+        reason: reason,
+        outcome: 'success',
+        metadata: {'scope': 'all', 'self': isSelf});
+    return jsonResponse({'ok': true, 'scope': 'all', 'sessionsRevoked': true});
   });
 
   authed.get('/audit', (Request request) async {

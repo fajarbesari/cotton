@@ -21,9 +21,14 @@ class AdminPermissions {
   static const usersDisableEnable = 'users.disable_enable';
   static const usersRevokeSessions = 'users.revoke_sessions';
   static const auditRead = 'audit.read';
+  static const auditExport = 'audit.export';
   static const healthRead = 'health.read';
   static const metricsRead = 'metrics.read';
+  static const adminUsersRead = 'admin.users.read';
   static const adminUsersManage = 'admin.users.manage';
+  static const adminSessionsRead = 'admin.sessions.read';
+  static const adminSessionsRevoke = 'admin.sessions.revoke';
+  static const adminConfigRead = 'admin.config.read';
 
   static const Map<String, Set<String>> rolePermissions = {
     'owner': {
@@ -32,9 +37,14 @@ class AdminPermissions {
       usersDisableEnable,
       usersRevokeSessions,
       auditRead,
+      auditExport,
       healthRead,
       metricsRead,
+      adminUsersRead,
       adminUsersManage,
+      adminSessionsRead,
+      adminSessionsRevoke,
+      adminConfigRead,
     },
     'ops': {
       usersRead,
@@ -44,13 +54,30 @@ class AdminPermissions {
       auditRead,
       healthRead,
       metricsRead,
+      adminUsersRead,
+      // ops: self-session management is enforced by route-level self checks
+      adminSessionsRead,
+      adminSessionsRevoke,
+      adminConfigRead,
     },
     'support_readonly': {
       usersRead,
       usersSessionsRead,
       usersDisableEnable,
       usersRevokeSessions,
+      adminSessionsRead,
+      adminSessionsRevoke,
       // no audit.read / metrics.read / admin management by default
+    },
+    'auditor': {
+      auditRead,
+      auditExport,
+      healthRead,
+      metricsRead,
+      adminUsersRead,
+      adminSessionsRead,
+      adminConfigRead,
+      // read-only; no mutations
     },
   };
 
