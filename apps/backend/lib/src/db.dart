@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'admin/secret_cipher.dart';
+import 'auth.dart' show hashToken;
 import 'email_verification.dart';
 import 'models/encryptbox.dart';
 
@@ -134,6 +135,7 @@ class AdminUserRecord {
     this.mfaLastUsedStep,
     this.mfaFailedAttempts = 0,
     this.mfaLockedUntil,
+    this.mustChangePassword = false,
   });
   final String id;
   final String username;
@@ -151,6 +153,8 @@ class AdminUserRecord {
   // Per-admin MFA verification lockout (attempt count never exposed in APIs).
   final int mfaFailedAttempts;
   final DateTime? mfaLockedUntil;
+  // Set while the password was chosen by somebody else (bootstrap or an owner).
+  final bool mustChangePassword;
 
   bool get isDisabled => disabledAt != null;
   bool get mfaEnabled => mfaSecret != null && mfaEnabledAt != null;
@@ -490,6 +494,8 @@ class AppDb {
       'ALTER TABLE admin_users ADD COLUMN mfa_last_used_step INTEGER',
       "ALTER TABLE admin_users ADD COLUMN mfa_failed_attempts INTEGER NOT NULL DEFAULT 0",
       'ALTER TABLE admin_users ADD COLUMN mfa_locked_until TEXT',
+      // Defaults to 0, so admins from before this column are not affected.
+      'ALTER TABLE admin_users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0',
     ]) {
       try {
         db.execute(stmt);
@@ -767,6 +773,66 @@ class AppDb {
       'DELETE FROM pending_registrations WHERE last_sent_at < ?',
       [time.millisecondsSinceEpoch]);
 
+  /// Names a pending registration in the admin console. The real id is a secret
+  /// that completes the registration together with the code.
+  static String _pendingRegistrationAdminId(String id) =>
+      hashToken('admin-registration:$id');
+
+  ({List<Map<String, dynamic>> items, int total})
+      listPendingRegistrationsForAdmin({
+    String? query,
+    int limit = 50,
+    int offset = 0,
+  }) {
+    final q = query?.trim().toLowerCase() ?? '';
+    final where = q.isEmpty ? '' : r"WHERE lower(email) LIKE ? ESCAPE '\'";
+    final args = <Object?>[if (q.isNotEmpty) '%${_escapeLike(q)}%'];
+    final total = db.select(
+        'SELECT COUNT(*) AS c FROM pending_registrations $where',
+        args).first['c'] as int;
+    final rows = db.select(
+      '''SELECT id, email, attempts, send_count, last_sent_at, expires_at
+         FROM pending_registrations $where
+         ORDER BY last_sent_at DESC, id LIMIT ? OFFSET ?''',
+      [...args, limit, offset],
+    );
+    final now = DateTime.now().millisecondsSinceEpoch;
+    String time(Object? millis) =>
+        DateTime.fromMillisecondsSinceEpoch(millis as int, isUtc: true)
+            .toIso8601String();
+    return (
+      items: [
+        for (final row in rows)
+          <String, dynamic>{
+            'id': _pendingRegistrationAdminId(row['id'] as String),
+            'email': row['email'],
+            'status': (row['expires_at'] as int) <= now
+                ? 'expired'
+                : (row['attempts'] as int) >= EmailVerification.maxAttempts
+                    ? 'locked'
+                    : 'waiting',
+            'attempts': row['attempts'],
+            'max_attempts': EmailVerification.maxAttempts,
+            'send_count': row['send_count'],
+            'last_sent_at': time(row['last_sent_at']),
+            'expires_at': time(row['expires_at']),
+          },
+      ],
+      total: total,
+    );
+  }
+
+  /// Returns the email address, or null when no registration has this [adminId].
+  String? cancelPendingRegistration(String adminId) {
+    for (final row in db.select('SELECT id, email FROM pending_registrations')) {
+      final id = row['id'] as String;
+      if (_pendingRegistrationAdminId(id) != adminId) continue;
+      deletePendingRegistration(id);
+      return row['email'] as String;
+    }
+    return null;
+  }
+
   /// Codes sent to [email], across every registration for it.
   ({int count, DateTime? lastSentAt}) recentVerificationSends(String email,
       {required DateTime since}) {
@@ -1005,20 +1071,40 @@ class AppDb {
     );
   }
 
+  static String _escapeLike(String text) =>
+      text.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}');
+
+  ({String sql, List<Object?> args}) _usersFilter(
+      String? query, bool? disabled) {
+    final q = query?.trim().toLowerCase() ?? '';
+    final where = [
+      if (q.isNotEmpty) r"(u.id = ? OR lower(u.username) LIKE ? ESCAPE '\')",
+      if (disabled != null)
+        'u.disabled_at IS ${disabled ? 'NOT NULL' : 'NULL'}',
+    ];
+    return (
+      sql: where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}',
+      args: [
+        if (q.isNotEmpty) ...[q, '${_escapeLike(q)}%'],
+      ],
+    );
+  }
+
+  /// Users that [listUsersForAdmin] finds with the same filter.
+  int countUsersForAdmin({String? query, bool? disabled}) {
+    final filter = _usersFilter(query, disabled);
+    return db
+        .select('SELECT COUNT(*) AS c FROM users u ${filter.sql}', filter.args)
+        .first['c'] as int;
+  }
+
   List<Map<String, dynamic>> listUsersForAdmin({
     String? query,
+    bool? disabled,
     int limit = 50,
     int offset = 0,
   }) {
-    final q = query?.trim().toLowerCase();
-    final hasQuery = q != null && q.isNotEmpty;
-    final where = hasQuery ? 'WHERE u.id = ? OR lower(u.username) LIKE ?' : '';
-    final args = <Object?>[
-      if (hasQuery) q,
-      if (hasQuery) '$q%',
-      limit,
-      offset,
-    ];
+    final filter = _usersFilter(query, disabled);
     final rows = db.select('''
       SELECT
         u.id,
@@ -1035,10 +1121,15 @@ class AppDb {
         (SELECT version FROM user_key_bundles kb WHERE kb.user_id = u.id LIMIT 1) AS key_bundle_version,
         (SELECT updated_at FROM user_key_bundles kb WHERE kb.user_id = u.id LIMIT 1) AS key_bundle_updated_at
       FROM users u
-      $where
-      ORDER BY u.created_at DESC
+      ${filter.sql}
+      ORDER BY u.created_at DESC, u.id
       LIMIT ? OFFSET ?
-    ''', [DateTime.now().toUtc().toIso8601String(), ...args]);
+    ''', [
+      DateTime.now().toUtc().toIso8601String(),
+      ...filter.args,
+      limit,
+      offset,
+    ]);
 
     return rows.map((row) {
       final lastSyncMicros = row['last_sync_received_at'];
@@ -1182,21 +1273,28 @@ class AppDb {
     return _rowToAdminUser(rows.first);
   }
 
-  int countAdminUsers() {
-    final row = db.select('SELECT COUNT(*) AS c FROM admin_users').first;
-    return (row['c'] as int?) ?? 0;
-  }
+  bool hasAdminOwner() => db
+      .select("SELECT 1 FROM admin_users WHERE role = 'owner' LIMIT 1")
+      .isNotEmpty;
 
   void createAdminUser({
     required String id,
     required String username,
     required String passwordHash,
     required String role,
+    bool mustChangePassword = false,
   }) {
     db.execute(
-      '''INSERT INTO admin_users (id, username, password_hash, role, created_at, disabled_at, last_login_at)
-         VALUES (?, ?, ?, ?, ?, NULL, NULL)''',
-      [id, username, passwordHash, role, DateTime.now().toUtc().toIso8601String()],
+      '''INSERT INTO admin_users (id, username, password_hash, role, created_at, disabled_at, last_login_at, must_change_password)
+         VALUES (?, ?, ?, ?, ?, NULL, NULL, ?)''',
+      [
+        id,
+        username,
+        passwordHash,
+        role,
+        DateTime.now().toUtc().toIso8601String(),
+        mustChangePassword ? 1 : 0,
+      ],
     );
   }
 
@@ -1472,6 +1570,83 @@ class AppDb {
     };
   }
 
+  /// Aggregates for the console's first page. Counts and times only.
+  Map<String, dynamic> getAdminOverview(DateTime now) {
+    Object? value(String sql, [List<Object?> args = const []]) =>
+        db.select('SELECT ($sql) AS v', args).first['v'];
+    String ago(Duration time) => now.subtract(time).toIso8601String();
+
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final days = [
+      for (var i = 13; i >= 0; i--)
+        DateTime.utc(today.year, today.month, today.day - i)
+            .toIso8601String()
+            .substring(0, 10),
+    ];
+    final signups = {
+      for (final row in db.select(
+        '''SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS c
+           FROM users WHERE created_at >= ? GROUP BY day''',
+        [days.first],
+      ))
+        row['day']: row['c'],
+    };
+    final lastReceived =
+        value('SELECT MAX(received_at) FROM encryptboxes') as int?;
+    return {
+      'users': {
+        'total': value('SELECT COUNT(*) FROM users'),
+        'disabled':
+            value('SELECT COUNT(*) FROM users WHERE disabled_at IS NOT NULL'),
+        'new_24h': value('SELECT COUNT(*) FROM users WHERE created_at >= ?',
+            [ago(const Duration(hours: 24))]),
+        'new_7d': value('SELECT COUNT(*) FROM users WHERE created_at >= ?',
+            [ago(const Duration(days: 7))]),
+      },
+      'signups_by_day': [
+        for (final day in days) {'date': day, 'count': signups[day] ?? 0},
+      ],
+      'registrations': {
+        'pending': value(
+            'SELECT COUNT(*) FROM pending_registrations WHERE expires_at > ?',
+            [now.millisecondsSinceEpoch]),
+        'expired': value(
+            'SELECT COUNT(*) FROM pending_registrations WHERE expires_at <= ?',
+            [now.millisecondsSinceEpoch]),
+      },
+      'sessions': {
+        // A refreshed session has one row per access token.
+        'active': value(
+            'SELECT COUNT(DISTINCT id) FROM sessions WHERE revoked_at IS NULL AND expires_at > ?',
+            [now.toIso8601String()]),
+      },
+      'sync': {
+        'notes_total':
+            value('SELECT COUNT(*) FROM encryptboxes WHERE deleted_at IS NULL'),
+        'last_received_at': lastReceived == null
+            ? null
+            : DateTime.fromMicrosecondsSinceEpoch(lastReceived, isUtc: true)
+                .toIso8601String(),
+      },
+      'security': {
+        'admins_total':
+            value('SELECT COUNT(*) FROM admin_users WHERE disabled_at IS NULL'),
+        'admins_without_mfa': value(
+            '''SELECT COUNT(*) FROM admin_users WHERE disabled_at IS NULL
+               AND (mfa_secret IS NULL OR mfa_enabled_at IS NULL)'''),
+        'admin_login_failures_24h': value(
+            '''SELECT COUNT(*) FROM admin_audit_log WHERE created_at >= ?
+               AND action IN ('admin.login.failure', 'admin.passkey.login.failure',
+                              'admin.passkey.login_options.failure')''',
+            [ago(const Duration(hours: 24))]),
+      },
+      'storage': {
+        'db_bytes': value(
+            'SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()'),
+      },
+    };
+  }
+
   void setAdminUserDisabled(String adminUserId, {required bool disabled}) {
     if (disabled) {
       db.execute(
@@ -1491,9 +1666,11 @@ class AppDb {
         'UPDATE admin_users SET role = ? WHERE id = ?', [role, adminUserId]);
   }
 
-  void updateAdminUserPasswordHash(String adminUserId, String passwordHash) {
-    db.execute('UPDATE admin_users SET password_hash = ? WHERE id = ?',
-        [passwordHash, adminUserId]);
+  void updateAdminUserPasswordHash(String adminUserId, String passwordHash,
+      {required bool mustChangePassword}) {
+    db.execute(
+        'UPDATE admin_users SET password_hash = ?, must_change_password = ? WHERE id = ?',
+        [passwordHash, mustChangePassword ? 1 : 0, adminUserId]);
   }
 
   List<Map<String, dynamic>> listAdminSessionsForAdminUser(String adminUserId) {
@@ -1620,9 +1797,15 @@ class AppDb {
   }
 
   /// Revokes all admin sessions except [keepSessionId] (used to keep the
-  /// current session valid after MFA changes).
-  void revokeAdminSessionsExcept(String adminUserId, {String? keepSessionId}) {
+  /// current session valid after password and MFA changes).
+  /// Returns how many of them could still be used.
+  int revokeAdminSessionsExcept(String adminUserId, {String? keepSessionId}) {
     final now = DateTime.now().toUtc().toIso8601String();
+    final active = db.select(
+      '''SELECT COUNT(*) AS c FROM admin_sessions
+         WHERE admin_user_id = ? AND id != ? AND revoked_at IS NULL AND expires_at > ?''',
+      [adminUserId, keepSessionId ?? '', now],
+    ).first['c'] as int;
     if (keepSessionId != null && keepSessionId.isNotEmpty) {
       db.execute(
           '''UPDATE admin_sessions SET revoked_at = ?
@@ -1631,6 +1814,7 @@ class AppDb {
     } else {
       revokeAllAdminSessionsForUser(adminUserId);
     }
+    return active;
   }
 
   /// Clears ephemeral passkey pending logins/challenges for an admin (metadata only).
@@ -1671,9 +1855,7 @@ class AppDb {
     return listAdminAuditLogsFiltered(limit: limit, offset: offset);
   }
 
-  List<Map<String, dynamic>> listAdminAuditLogsFiltered({
-    int limit = 100,
-    int offset = 0,
+  ({String sql, List<Object?> args}) _auditFilter({
     String? action,
     String? actorAdminId,
     String? targetType,
@@ -1705,14 +1887,67 @@ class AppDb {
       args.add(to.toUtc().toIso8601String());
     }
 
-    final whereSql = where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}';
+    return (
+      sql: where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}',
+      args: args,
+    );
+  }
+
+  /// Entries that [listAdminAuditLogsFiltered] finds with the same filter.
+  int countAdminAuditLogsFiltered({
+    String? action,
+    String? actorAdminId,
+    String? targetType,
+    String? targetId,
+    String? outcome,
+    DateTime? from,
+    DateTime? to,
+  }) {
+    final filter = _auditFilter(
+        action: action,
+        actorAdminId: actorAdminId,
+        targetType: targetType,
+        targetId: targetId,
+        outcome: outcome,
+        from: from,
+        to: to);
+    return db
+        .select('SELECT COUNT(*) AS c FROM admin_audit_log ${filter.sql}',
+            filter.args)
+        .first['c'] as int;
+  }
+
+  List<Map<String, dynamic>> listAdminAuditLogsFiltered({
+    int limit = 100,
+    int offset = 0,
+    String? action,
+    String? actorAdminId,
+    String? targetType,
+    String? targetId,
+    String? outcome,
+    DateTime? from,
+    DateTime? to,
+  }) {
+    final filter = _auditFilter(
+        action: action,
+        actorAdminId: actorAdminId,
+        targetType: targetType,
+        targetId: targetId,
+        outcome: outcome,
+        from: from,
+        to: to);
     final rows = db.select(
-      '''SELECT id, actor_admin_id, actor_role, action, target_type, target_id, reason, request_id, ip, outcome, metadata_json, created_at
+      '''SELECT id, actor_admin_id, actor_role, action, target_type, target_id, reason, request_id, ip, outcome, metadata_json, created_at,
+           (SELECT username FROM admin_users WHERE id = actor_admin_id) AS actor_username,
+           CASE target_type
+             WHEN 'user' THEN (SELECT username FROM users WHERE id = target_id)
+             WHEN 'admin_user' THEN (SELECT username FROM admin_users WHERE id = target_id)
+           END AS target_username
          FROM admin_audit_log
-         $whereSql
-         ORDER BY created_at DESC
+         ${filter.sql}
+         ORDER BY created_at DESC, id
          LIMIT ? OFFSET ?''',
-      [...args, limit, offset],
+      [...filter.args, limit, offset],
     );
     return rows.map(_rowToAdminAuditJson).toList();
   }
@@ -1805,10 +2040,12 @@ class AppDb {
     return <String, dynamic>{
       'id': row['id'],
       'actorAdminId': row['actor_admin_id'],
+      'actorUsername': row['actor_username'],
       'actorRole': row['actor_role'],
       'action': row['action'],
       'targetType': row['target_type'],
       'targetId': row['target_id'],
+      'targetUsername': row['target_username'],
       'reason': row['reason'],
       'requestId': row['request_id'],
       'ip': row['ip'],
@@ -1861,6 +2098,7 @@ class AppDb {
       mfaLastUsedStep: intOpt('mfa_last_used_step'),
       mfaFailedAttempts: intOpt('mfa_failed_attempts') ?? 0,
       mfaLockedUntil: dtOpt('mfa_locked_until'),
+      mustChangePassword: intOpt('must_change_password') == 1,
     );
   }
 

@@ -440,6 +440,12 @@ jobs:
         shell: bash
         env:
           DEPLOY_TAG: ${{ steps.tag.outputs.tag }}
+          # Admin console: 'true' turns it on, 'false' turns it off, unset keeps
+          # what the host has. The bootstrap secrets are only for the first owner.
+          ADMIN_CONSOLE_ENABLED: ${{ vars.ADMIN_CONSOLE_ENABLED }}
+          ADMIN_MFA_ENCRYPTION_KEY: ${{ secrets.ADMIN_MFA_ENCRYPTION_KEY }}
+          ADMIN_BOOTSTRAP_USERNAME: ${{ secrets.ADMIN_CONSOLE_USERNAME }}
+          ADMIN_BOOTSTRAP_PASSWORD: ${{ secrets.ADMIN_CONSOLE_PASSWORD }}
         run: |
           set -euo pipefail
           DEPLOY_DIR_VALUE="${DEPLOY_DIR:-/opt/cotton}"
@@ -463,9 +469,12 @@ jobs:
 
           # Remote deploy script: deterministic tag deploy + health gate + rollback.
           # Uses compose + deploy/.env on host; does not print secrets.
-          # The email settings go through stdin, so they never show up in a process list.
+          # The settings go through stdin, so they never show up in a process list.
           {
-            printf 'NEW_RESEND_API_KEY=%q\nNEW_EMAIL_FROM=%q\n' "${RESEND_API_KEY:-}" "${EMAIL_FROM:-}"
+            for name in RESEND_API_KEY EMAIL_FROM ADMIN_CONSOLE_ENABLED ADMIN_MFA_ENCRYPTION_KEY \
+              ADMIN_BOOTSTRAP_USERNAME ADMIN_BOOTSTRAP_PASSWORD; do
+              printf 'NEW_%s=%q\n' "$name" "${!name:-}"
+            done
             cat <<'REMOTE'
           set -Eeuo pipefail
           log() { printf '[deploy] %s %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$*"; }
@@ -501,10 +510,11 @@ jobs:
           PY
           }
 
+          # Edits a copy, so the host never runs with half of the new settings.
           set_env() {
             local key="$1" value="$2" tmp
             tmp="$(mktemp "${ENV_FILE}.tmp.XXXXXX")"
-            SET_ENV_VALUE="$value" python3 - "$ENV_FILE" "$key" > "$tmp" <<'PY'
+            SET_ENV_VALUE="$value" python3 - "$ENV_NEXT" "$key" > "$tmp" <<'PY'
           import os, sys
           path, key, value = sys.argv[1], sys.argv[2], os.environ['SET_ENV_VALUE']
           lines = []
@@ -521,7 +531,52 @@ jobs:
               lines.append(f'{key}={value}')
           sys.stdout.write('\n'.join(lines) + '\n')
           PY
-            mv "$tmp" "$ENV_FILE"
+            mv "$tmp" "$ENV_NEXT"
+          }
+
+          # Refuses bad admin console settings while nothing has changed yet.
+          # Messages name the setting, never its value: the CI log is public.
+          check_admin_settings() {
+            case "$NEW_ADMIN_CONSOLE_ENABLED" in
+              true) ;;
+              false|'') return 0 ;;
+              *) die "The ADMIN_CONSOLE_ENABLED variable must be true, false or unset" ;;
+            esac
+
+            NEW_ADMIN_MFA_ENCRYPTION_KEY="$(printf '%s' "$NEW_ADMIN_MFA_ENCRYPTION_KEY" | tr -d '[:space:]')"
+            [ -n "$NEW_ADMIN_MFA_ENCRYPTION_KEY" ] \
+              || die "ADMIN_CONSOLE_ENABLED=true needs the ADMIN_MFA_ENCRYPTION_KEY secret"
+            CHECK_KEY="$NEW_ADMIN_MFA_ENCRYPTION_KEY" python3 - 2>/dev/null <<'PY' \
+              || die "The ADMIN_MFA_ENCRYPTION_KEY secret must be 32 bytes in base64 (openssl rand -base64 32)"
+          import base64, os, sys
+          key = os.environ['CHECK_KEY'].rstrip('=').replace('-', '+').replace('_', '/')
+          raw = base64.b64decode(key + '=' * (-len(key) % 4), validate=True)
+          sys.exit(len(raw) != 32 or base64.b64encode(raw).decode().rstrip('=') != key)
+          PY
+            # Admins could no longer use their authenticators under another key.
+            local current_key
+            current_key="$(read_env ADMIN_MFA_ENCRYPTION_KEY)"
+            if [ -n "$current_key" ] && [ "$current_key" != "$NEW_ADMIN_MFA_ENCRYPTION_KEY" ]; then
+              case ",$(read_env ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS | tr -d '[:space:]')," in
+                *",$current_key,"*) ;;
+                *) die "The ADMIN_MFA_ENCRYPTION_KEY secret differs from the key on the host; to rotate it, first add the old key to ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS in $ENV_FILE" ;;
+              esac
+            fi
+
+            NEW_ADMIN_BOOTSTRAP_USERNAME="$(printf '%s' "$NEW_ADMIN_BOOTSTRAP_USERNAME" | tr -d '\r\n')"
+            NEW_ADMIN_BOOTSTRAP_PASSWORD="$(printf '%s' "$NEW_ADMIN_BOOTSTRAP_PASSWORD" | tr -d '\r\n')"
+            if [ -z "$NEW_ADMIN_BOOTSTRAP_USERNAME" ] && [ -z "$NEW_ADMIN_BOOTSTRAP_PASSWORD" ]; then
+              log "No ADMIN_CONSOLE_USERNAME and ADMIN_CONSOLE_PASSWORD secrets: signing in needs an existing admin account"
+              return 0
+            fi
+            local LC_ALL=C
+            local username_ok='^[A-Za-z0-9._@-]{3,64}$'
+            # Leaves out what an env file could change: spaces, quotes, $, #, \ and `.
+            local password_ok='^[]A-Za-z0-9.,:;!?@%^&*()_+=/~|<>{}[-]{12,128}$'
+            [[ "$NEW_ADMIN_BOOTSTRAP_USERNAME" =~ $username_ok ]] \
+              || die "The ADMIN_CONSOLE_USERNAME secret must be set, with 3 to 64 letters, digits or . _ @ -"
+            [[ "$NEW_ADMIN_BOOTSTRAP_PASSWORD" =~ $password_ok ]] \
+              || die "The ADMIN_CONSOLE_PASSWORD secret must be set, with 12 to 128 ASCII characters and no spaces, quotes, dollar signs, #, backslashes or backticks"
           }
 
           COMPOSE=(docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE")
@@ -557,9 +612,10 @@ jobs:
                 fi
               done
               if $all_ok; then
-                if "${COMPOSE[@]}" exec -T backend wget -qO- http://127.0.0.1:3000/health >/dev/null 2>&1 \
-                  && "${COMPOSE[@]}" exec -T backend wget -qO- http://127.0.0.1:3000/ready >/dev/null 2>&1 \
-                  && "${COMPOSE[@]}" exec -T landing_page wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+                # exec reads stdin, which is this script.
+                if "${COMPOSE[@]}" exec -T backend wget -qO- http://127.0.0.1:3000/health </dev/null >/dev/null 2>&1 \
+                  && "${COMPOSE[@]}" exec -T backend wget -qO- http://127.0.0.1:3000/ready </dev/null >/dev/null 2>&1 \
+                  && "${COMPOSE[@]}" exec -T landing_page wget -qO- http://127.0.0.1:8080/healthz </dev/null >/dev/null 2>&1; then
                   log "Health checks passed."
                   return 0
                 fi
@@ -571,13 +627,19 @@ jobs:
           }
 
           rollback() {
-            local reason="$1"
-            if [ -z "$PREVIOUS_TAG" ] || [ "$PREVIOUS_TAG" = "unknown" ] || [ "$PREVIOUS_TAG" = "$TARGET_TAG" ]; then
+            local reason="$1" same_settings=false
+            if [ "$(cat "$ENV_BACKUP")" = "$(cat "$ENV_FILE")" ]; then same_settings=true; fi
+            # The whole file: a bad setting would also break the previous version.
+            if ! mv -f "$ENV_BACKUP" "$ENV_FILE"; then
+              log "ROLLBACK FAILED: could not restore $ENV_FILE. Manual intervention required."
+              return 1
+            fi
+            log "ROLLBACK: restored the previous $ENV_FILE"
+            if [ "$PREVIOUS_TAG" = "unknown" ] || { [ "$PREVIOUS_TAG" = "$TARGET_TAG" ] && $same_settings; }; then
               log "ROLLBACK SKIPPED (no safe previous tag). Reason: $reason"
               return 1
             fi
             log "ROLLBACK: restoring IMAGE_TAG=$PREVIOUS_TAG (reason: $reason)"
-            set_env IMAGE_TAG "$PREVIOUS_TAG"
             export IMAGE_TAG="$PREVIOUS_TAG"
             if "${COMPOSE[@]}" pull backend admin_web landing_page && "${COMPOSE[@]}" up -d --remove-orphans && wait_healthy; then
               log "Rollback succeeded."
@@ -587,10 +649,18 @@ jobs:
             return 1
           }
 
+          check_admin_settings
+
           log "Pulling immutable images for $TARGET_TAG (ghcr.io/${GHCR_NS}/cotton-*)"
           docker pull "ghcr.io/${GHCR_NS}/cotton-backend:${TARGET_TAG}"
           docker pull "ghcr.io/${GHCR_NS}/cotton-admin-web:${TARGET_TAG}"
           docker pull "ghcr.io/${GHCR_NS}/cotton-landing-page:${TARGET_TAG}"
+
+          ENV_BACKUP="$(mktemp "${ENV_FILE}.previous.XXXXXX")"
+          ENV_NEXT="$(mktemp "${ENV_FILE}.next.XXXXXX")"
+          trap 'rm -f "$ENV_BACKUP" "$ENV_NEXT"' EXIT
+          cat "$ENV_FILE" > "$ENV_BACKUP"
+          cat "$ENV_FILE" > "$ENV_NEXT"
 
           if [ -n "$NEW_RESEND_API_KEY" ] && [ -n "$NEW_EMAIL_FROM" ]; then
             log "Applying email settings"
@@ -598,8 +668,25 @@ jobs:
             set_env EMAIL_FROM "$NEW_EMAIL_FROM"
           fi
 
+          case "$NEW_ADMIN_CONSOLE_ENABLED" in
+            true)
+              log "Turning the admin console on"
+              set_env ADMIN_CONSOLE_ENABLED true
+              set_env ADMIN_MFA_REQUIRED true
+              set_env ADMIN_MFA_ENCRYPTION_KEY "$NEW_ADMIN_MFA_ENCRYPTION_KEY"
+              # Empty once the secrets are deleted, which clears them here too.
+              set_env ADMIN_BOOTSTRAP_USERNAME "$NEW_ADMIN_BOOTSTRAP_USERNAME"
+              set_env ADMIN_BOOTSTRAP_PASSWORD "$NEW_ADMIN_BOOTSTRAP_PASSWORD"
+              ;;
+            false)
+              log "Turning the admin console off"
+              set_env ADMIN_CONSOLE_ENABLED false
+              ;;
+          esac
+
           log "Applying IMAGE_TAG=$TARGET_TAG"
           set_env IMAGE_TAG "$TARGET_TAG"
+          mv -f "$ENV_NEXT" "$ENV_FILE"
           export IMAGE_TAG="$TARGET_TAG"
 
           if ! "${COMPOSE[@]}" up -d --remove-orphans; then
@@ -637,6 +724,6 @@ jobs:
             echo "- Host: (Cloudflare Access SSH hostname from secret \`CF_ACCESS_SSH_HOST\`)"
             echo "- Auth: Cloudflare Access service token secrets \`CF_ACCESS_CLIENT_ID\` + \`CF_ACCESS_CLIENT_SCREET\`"
             echo "- Result: ${{ job.status }}"
-            echo "- Rollback: automatic on health-check failure (restores previous IMAGE_TAG on host)"
+            echo "- Rollback: automatic on health-check failure (restores the previous deploy/.env, including IMAGE_TAG)"
           } >> "$GITHUB_STEP_SUMMARY"
 

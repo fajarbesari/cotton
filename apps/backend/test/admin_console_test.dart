@@ -497,7 +497,7 @@ void main() {
       // Login without otp rejected when enabled.
       final noOtp = await adminLogin();
       expect(noOtp['status'], 401);
-      expect((noOtp['body'] as Map<String, dynamic>)['code'], 'invalid_credentials');
+      expect((noOtp['body'] as Map<String, dynamic>)['code'], 'mfa_code_required');
 
       // Wrong otp rejected.
       final wrongOtp = await adminLogin(otp: '000000');

@@ -48,6 +48,8 @@ class AppConfig {
   final RateLimitPolicy syncRateLimit;
   final String? databaseUrl; // reserved for future non-sqlite backends
   final String appEnv;
+  // Image tag the container was started from, shown in the admin console.
+  final String? version;
   final String logFormat; // 'text' | 'json'
   final String? metricsToken;
   final String rateLimitStore; // 'memory' | 'redis'
@@ -109,6 +111,7 @@ class AppConfig {
     required this.syncRateLimit,
     required this.databaseUrl,
     required this.appEnv,
+    this.version,
     required this.logFormat,
     required this.metricsToken,
     required this.rateLimitStore,
@@ -412,6 +415,17 @@ class AppConfig {
           'ADMIN_MFA_ENCRYPTION_KEY is required when ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS is set');
     }
 
+    if (isProd && adminConsoleEnabled) {
+      if (!adminMfaRequired) {
+        throw const FormatException(
+            'ADMIN_MFA_REQUIRED must be true when ADMIN_CONSOLE_ENABLED=true in production');
+      }
+      if (adminMfaEncryptionKey == null) {
+        throw const FormatException(
+            'ADMIN_MFA_ENCRYPTION_KEY is required when ADMIN_CONSOLE_ENABLED=true in production');
+      }
+    }
+
     final adminPasskeysEnabled = readBool('ADMIN_PASSKEYS_ENABLED', false);
     final adminPasskeyRpId = read('ADMIN_RP_ID', '').trim();
     final adminPasskeyRpName = read('ADMIN_RP_NAME', 'Cotton Admin').trim();
@@ -508,6 +522,7 @@ class AppConfig {
           RateLimitPolicy(maxRequests: syncMax, windowSeconds: syncWin),
       databaseUrl: databaseUrl,
       appEnv: appEnv,
+      version: readOptional('IMAGE_TAG'),
       logFormat: logFormat,
       metricsToken: metricsToken,
       rateLimitStore: rateLimitStore,

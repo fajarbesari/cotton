@@ -19,6 +19,11 @@ import '../metrics.dart';
 /// Mounted only when ADMIN_CONSOLE_ENABLED. No endpoint returns end-user
 /// ciphertext, key-bundle secrets, password hashes, or raw tokens.
 void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
+  final startedAt = DateTime.now().toUtc();
+
+  // Verified for unknown usernames, so they take as long as known ones.
+  final unknownAdminHash = hashAdminPassword(randomHex(16));
+
   String requireReason(Map<String, dynamic> body) {
     final v = body['reason'];
     if (v == null) {
@@ -35,8 +40,71 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     return reason;
   }
 
-  Map<String, dynamic> safeAdminJson(AdminUserRecord admin) =>
-      adminProfileJson(admin);
+  Map<String, dynamic> safeAdminJson(AdminUserRecord admin) => {
+        ...adminProfileJson(admin),
+        'password_change_required': admin.mustChangePassword,
+        'mfa_enrollment_required':
+            config.adminMfaRequired && !admin.mfaEnabled,
+      };
+
+  /// Accepts the current TOTP code or an unused recovery code, once.
+  Future<bool> consumeSecondFactor(AdminUserRecord admin, Object? code) async {
+    if (code is! String || code.trim().isEmpty) return false;
+    final secret = await db.decryptAdminMfaSecretForUser(
+      admin.id,
+      admin.mfaSecret,
+      field: 'mfa_secret',
+    );
+    if (secret == null || secret.isEmpty) return false;
+    final step = Totp.verifyStep(secret, code);
+    return step != null
+        ? db.tryMarkAdminTotpStepUsed(admin.id, step)
+        : db.consumeAdminRecoveryCode(admin.id, hashAdminRecoveryCode(code));
+  }
+
+  /// Null when [code] proves the admin's enabled MFA, otherwise the refusal.
+  Future<Response?> refuseWithoutSecondFactor(
+      Request request, AdminUserRecord admin, Object? code,
+      {required String action}) async {
+    void audit(String outcome, String reason) => writeAdminAuditLog(
+          db,
+          request,
+          actorAdminId: admin.id,
+          actorRole: admin.role,
+          action: action,
+          targetType: 'admin_user',
+          targetId: admin.id,
+          outcome: outcome,
+          metadata: {'reason': reason},
+        );
+    if (admin.mfaLocked) {
+      audit('denied', 'mfa_locked');
+      return jsonResponse(
+        {
+          'error': 'MFA is temporarily locked. Try again later.',
+          'code': 'mfa_locked',
+        },
+        statusCode: 429,
+      );
+    }
+    if (await consumeSecondFactor(admin, code)) {
+      db.clearAdminMfaFailures(admin.id);
+      return null;
+    }
+    db.recordAdminMfaFailure(
+      admin.id,
+      maxAttempts: config.adminMfaMaxAttempts,
+      lockDuration: Duration(minutes: config.adminMfaLockMinutes),
+    );
+    audit('failure', 'invalid_code');
+    return jsonResponse(
+      {
+        'error': 'A current, unused authentication code is required',
+        'code': 'invalid_credentials',
+      },
+      statusCode: 401,
+    );
+  }
 
   // POST /admin/v1/auth/login
   // MFA (TOTP) is required when enabled for the admin account.
@@ -59,9 +127,9 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
 
     final normalized = username.trim().toLowerCase();
     final admin = db.findAdminUserByUsername(normalized);
-    if (admin == null ||
-        admin.isDisabled ||
-        !verifyAdminPassword(password, admin.passwordHash)) {
+    final passwordOk =
+        verifyAdminPassword(password, admin?.passwordHash ?? unknownAdminHash);
+    if (admin == null || admin.isDisabled || !passwordOk) {
       writeAdminAuditLog(
         db,
         request,
@@ -105,9 +173,30 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
         );
       }
       final otp = body['otp'];
+      if (otp == null || (otp is String && otp.trim().isEmpty)) {
+        // The normal first step, so it is not a failed attempt. Logged because
+        // it also shows that somebody knows the password.
+        writeAdminAuditLog(
+          db,
+          request,
+          actorAdminId: admin.id,
+          actorRole: admin.role,
+          action: 'admin.login.code_required',
+          targetType: 'admin_user',
+          targetId: admin.id,
+          outcome: 'success',
+        );
+        return jsonResponse(
+          {
+            'error': 'Enter your authenticator or recovery code',
+            'code': 'mfa_code_required',
+          },
+          statusCode: 401,
+        );
+      }
       var mfaOk = false;
       var mfaMethod = 'totp';
-      if (otp is String && otp.trim().isNotEmpty) {
+      if (otp is String) {
         final mfaSecret = await db.decryptAdminMfaSecretForUser(
           admin.id,
           admin.mfaSecret,
@@ -152,7 +241,13 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
         );
         incAdminMetric(request, 'admin_login_failures');
         return jsonResponse(
-          {'error': 'Invalid credentials', 'code': 'invalid_credentials'},
+          {
+            // Happens when signing in right after enrolling with the same code.
+            'error': mfaMethod == 'totp_replay'
+                ? 'This code was already used, wait for the next one'
+                : 'Invalid credentials',
+            'code': 'invalid_credentials',
+          },
           statusCode: 401,
         );
       }
@@ -632,7 +727,94 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     if (admin == null) {
       return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
     }
-    return jsonResponse({'admin': safeAdminJson(admin)});
+    return jsonResponse({
+      'admin': safeAdminJson(admin),
+      'permissions': [...?AdminPermissions.rolePermissions[admin.role]],
+      'password_change_required': admin.mustChangePassword,
+      'mfa_enrollment_required': config.adminMfaRequired && !admin.mfaEnabled,
+    });
+  });
+
+  // POST /admin/v1/me/password {current_password, new_password, otp?}
+  // Keeps this session and revokes the admin's other ones.
+  authed.post('/me/password', (Request request) async {
+    final adminId = currentAdminId(request);
+    final admin = adminId == null ? null : db.findAdminUserById(adminId);
+    if (admin == null) {
+      return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+    final Map<String, dynamic> body;
+    try {
+      body = await readJsonBody(request) ?? <String, dynamic>{};
+    } on FormatException {
+      return badRequest('Request body must be a JSON object');
+    }
+    final current = body['current_password'];
+    final next = body['new_password'];
+    if (current is! String || current.isEmpty) {
+      return badRequest('current_password is required');
+    }
+    if (next is! String || next.isEmpty) {
+      return badRequest('new_password is required');
+    }
+
+    const action = 'admin.password.change';
+    if (!verifyAdminPassword(current, admin.passwordHash)) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: admin.id,
+          actorRole: admin.role,
+          action: action,
+          targetType: 'admin_user',
+          targetId: admin.id,
+          outcome: 'failure',
+          metadata: {'reason': 'invalid_password'});
+      return jsonResponse(
+        {'error': 'Invalid credentials', 'code': 'invalid_credentials'},
+        statusCode: 401,
+      );
+    }
+    // Checked before the second factor, which can be used only once.
+    if (next.length < minAdminPasswordLength) {
+      return jsonResponse(
+        {
+          'error':
+              'The new password must be at least $minAdminPasswordLength characters',
+          'code': 'weak_password',
+        },
+        statusCode: 400,
+      );
+    }
+    if (next == current) {
+      return jsonResponse(
+        {
+          'error': 'The new password must differ from the current one',
+          'code': 'password_unchanged',
+        },
+        statusCode: 400,
+      );
+    }
+    if (admin.mfaEnabled) {
+      final refusal = await refuseWithoutSecondFactor(
+          request, admin, body['otp'],
+          action: action);
+      if (refusal != null) return refusal;
+    }
+
+    db.updateAdminUserPasswordHash(admin.id, hashAdminPassword(next),
+        mustChangePassword: false);
+    final revoked = db.revokeAdminSessionsExcept(admin.id,
+        keepSessionId: currentAdminSessionId(request));
+    db.clearAdminPendingLoginsForUser(admin.id);
+    db.clearAdminWebAuthnChallengesForUser(admin.id);
+    writeAdminAuditLog(db, request,
+        actorAdminId: admin.id,
+        actorRole: admin.role,
+        action: action,
+        targetType: 'admin_user',
+        targetId: admin.id,
+        outcome: 'success',
+        metadata: {'sessionsRevoked': revoked});
+    return jsonResponse({'ok': true, 'revoked_sessions': revoked});
   });
 
   authed.get('/me/sessions', (Request request) async {
@@ -724,8 +906,10 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     return jsonResponse({'ok': true, 'scope': 'all'});
   });
 
-  // POST /admin/v1/auth/mfa/enroll (authed admin)
+  // POST /admin/v1/auth/mfa/enroll (authed admin) {code?}
   // Generates a pending TOTP secret and returns it ONCE. Does not enable MFA.
+  // Replacing an enabled authenticator needs a code from it (or a recovery
+  // code); a session alone must not be enough to take over the second factor.
   authed.post('/auth/mfa/enroll', (Request request) async {
     final adminId = currentAdminId(request);
     final adminRole = currentAdminRole(request);
@@ -735,6 +919,19 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     final admin = db.findAdminUserById(adminId);
     if (admin == null || admin.isDisabled) {
       return jsonResponse({'error': 'Unauthorized'}, statusCode: 401);
+    }
+
+    if (admin.mfaEnabled) {
+      final Map<String, dynamic> body;
+      try {
+        body = await readJsonBody(request) ?? <String, dynamic>{};
+      } on FormatException {
+        return badRequest('Request body must be a JSON object');
+      }
+      final refusal = await refuseWithoutSecondFactor(
+          request, admin, body['code'],
+          action: 'admin.mfa.enroll');
+      if (refusal != null) return refusal;
     }
 
     final secretBase32 = Totp.generateSecret();
@@ -1276,10 +1473,17 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     if (query != null && query.length > 128) {
       return badRequest('query is too long');
     }
-    final items = db.listUsersForAdmin(query: query, limit: limit, offset: offset);
+    final status = qp['status'] ?? 'all';
+    if (!const {'all', 'active', 'disabled'}.contains(status)) {
+      return badRequest('status must be all, active or disabled');
+    }
+    final disabled = status == 'all' ? null : status == 'disabled';
+    final items = db.listUsersForAdmin(
+        query: query, disabled: disabled, limit: limit, offset: offset);
     incAdminMetric(request, 'admin_user_lookup');
     return jsonResponse({
       'items': items,
+      'total': db.countUsersForAdmin(query: query, disabled: disabled),
       'limit': limit,
       'offset': offset,
     });
@@ -1526,6 +1730,75 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     return jsonResponse({'ok': true, 'userId': id, 'sessionsRevoked': true});
   });
 
+  // Registrations waiting for an email code. The real registration id, the
+  // password hash and the code hash never leave the database.
+  authed.get('/registrations/pending', (Request request) async {
+    final role = currentAdminRole(request) ?? '';
+    if (!AdminPermissions.allows(role, AdminPermissions.usersRead)) {
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+    final qp = request.url.queryParameters;
+    final query = qp['query']?.trim();
+    final limit = int.tryParse(qp['limit'] ?? '50') ?? 50;
+    final offset = int.tryParse(qp['offset'] ?? '0') ?? 0;
+    if (limit < 1 || limit > 200) return badRequest('limit must be 1..200');
+    if (offset < 0) return badRequest('offset must be >= 0');
+    if (query != null && query.length > 128) {
+      return badRequest('query is too long');
+    }
+    final page = db.listPendingRegistrationsForAdmin(
+        query: query, limit: limit, offset: offset);
+    return jsonResponse({
+      'items': page.items,
+      'total': page.total,
+      'limit': limit,
+      'offset': offset,
+    });
+  });
+
+  authed.post('/registrations/pending/<id>/cancel',
+      (Request request, String id) async {
+    final adminId = currentAdminId(request);
+    final adminRole = currentAdminRole(request) ?? '';
+    void audit(String action, String outcome,
+            {String? reason, Map<String, dynamic>? metadata}) =>
+        writeAdminAuditLog(db, request,
+            actorAdminId: adminId,
+            actorRole: adminRole,
+            action: action,
+            targetType: 'pending_registration',
+            targetId: id,
+            reason: reason,
+            outcome: outcome,
+            metadata: metadata);
+
+    if (id.length > 128) return badRequest('invalid id');
+    const action = 'admin.registration.cancel';
+    if (!AdminPermissions.allows(
+        adminRole, AdminPermissions.usersDisableEnable)) {
+      audit('admin.authz.denied', 'denied', metadata: {
+        'permission': AdminPermissions.usersDisableEnable,
+        'action': action,
+      });
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+    final String reason;
+    try {
+      reason = requireReason(await readJsonBody(request) ?? {});
+    } on FormatException catch (e) {
+      return badRequest(e.message);
+    }
+    final email = db.cancelPendingRegistration(id);
+    if (email == null) {
+      return jsonResponse({'error': 'Not found', 'code': 'not_found'},
+          statusCode: 404);
+    }
+    audit(action, 'success', reason: reason, metadata: {'email': email});
+    return jsonResponse({'ok': true});
+  });
+
   authed.get('/admin-users', (Request request) async {
     final role = currentAdminRole(request) ?? '';
     final adminId = currentAdminId(request);
@@ -1616,6 +1889,7 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
       username: normalized,
       passwordHash: hashAdminPassword(password),
       role: role,
+      mustChangePassword: true,
     );
     writeAdminAuditLog(db, request,
         actorAdminId: actorId,
@@ -1829,6 +2103,16 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     });
   });
 
+  // Resetting oneself would skip the current password and second factor that
+  // /me/password and the MFA endpoints ask for.
+  Response useOwnAccount() => jsonResponse(
+        {
+          'error': 'Use your own security settings for your own account',
+          'code': 'own_account',
+        },
+        statusCode: 409,
+      );
+
   authed.post('/admin-users/<id>/reset-password', (Request request, String id) async {
     final actorId = currentAdminId(request);
     final actorRole = currentAdminRole(request) ?? '';
@@ -1874,7 +2158,9 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     if (target == null) {
       return jsonResponse({'error': 'Not found'}, statusCode: 404);
     }
-    db.updateAdminUserPasswordHash(id, hashAdminPassword(password));
+    if (target.id == actorId) return useOwnAccount();
+    db.updateAdminUserPasswordHash(id, hashAdminPassword(password),
+        mustChangePassword: true);
     db.revokeAllAdminSessionsForUser(id);
     db.clearAdminPendingLoginsForUser(id);
     db.clearAdminWebAuthnChallengesForUser(id);
@@ -1936,6 +2222,7 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
       return jsonResponse({'error': 'Not found'}, statusCode: 404);
     }
 
+    if (target.id == actorId) return useOwnAccount();
     db.resetAdminMfaState(target.id);
     db.revokeAllAdminSessionsForUser(target.id);
     db.clearAdminPendingLoginsForUser(target.id);
@@ -2225,6 +2512,15 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     );
     return jsonResponse({
       'items': items,
+      'total': db.countAdminAuditLogsFiltered(
+        action: filters.action,
+        actorAdminId: filters.actorAdminId,
+        targetType: filters.targetType,
+        targetId: filters.targetId,
+        outcome: filters.outcome,
+        from: filters.from,
+        to: filters.to,
+      ),
       'limit': limit,
       'offset': offset,
       'filters': auditFiltersMeta(filters),
@@ -2394,6 +2690,41 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
       'deletedCount': deleted,
       'retentionDays': retentionDays,
       'cutoff': cutoff.toIso8601String(),
+    });
+  });
+
+  authed.get('/overview', (Request request) async {
+    final role = currentAdminRole(request) ?? '';
+    if (!AdminPermissions.allows(role, AdminPermissions.metricsRead)) {
+      return jsonResponse({'error': 'Forbidden', 'code': 'forbidden'},
+          statusCode: 403);
+    }
+    final now = DateTime.now().toUtc();
+    final ready = db.isReady();
+    final metrics = request.context[metricsContextKey];
+    final emails = metrics is AppMetrics ? metrics : AppMetrics();
+    final overview = db.getAdminOverview(now);
+    return jsonResponse({
+      'generated_at': now.toIso8601String(),
+      'service': {
+        'status': ready ? 'ok' : 'degraded',
+        'db': ready ? 'ok' : 'unavailable',
+        'version': config.version,
+        'started_at': startedAt.toIso8601String(),
+        'uptime_seconds': now.difference(startedAt).inSeconds,
+      },
+      ...overview,
+      'email': {
+        'configured': config.resendApiKey != null,
+        'accepted': emails.emailsAccepted,
+        'failed': emails.emailsFailed,
+        'last_accepted_at': emails.lastEmailAcceptedAt?.toIso8601String(),
+        'last_failed_at': emails.lastEmailFailedAt?.toIso8601String(),
+      },
+      'security': {
+        'mfa_required': config.adminMfaRequired,
+        ...overview['security'] as Map<String, dynamic>,
+      },
     });
   });
 
@@ -2877,6 +3208,7 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     '/',
     Pipeline()
         .addMiddleware(requireAdmin(db))
+        .addMiddleware(requireAdminPasswordChangePolicy())
         .addMiddleware(requireAdminMfaPolicy(mfaRequired: config.adminMfaRequired))
         .addHandler(authed.call),
   );

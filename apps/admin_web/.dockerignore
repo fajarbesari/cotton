@@ -1,6 +1,5 @@
-.git/
-.github/
-Dockerfile
-.dockerignore
-README.md
-*.log
+*
+!index.html
+!assets/
+!docker/fingerprint.sh
+!nginx.conf.template
