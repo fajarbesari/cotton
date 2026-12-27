@@ -25,8 +25,19 @@ class CottonRadio<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = CottonPalette.of(context);
+    final handler = onChanged;
+    final radio = Radio<T>(
+      value: value,
+      activeColor: AppColors.primary,
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.primary;
+        }
+        return p.border;
+      }),
+    );
     return InkWell(
-      onTap: onChanged == null ? null : () => onChanged!(value),
+      onTap: handler == null ? null : () => handler(value),
       borderRadius: BorderRadius.circular(10),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -36,18 +47,13 @@ class CottonRadio<T> extends StatelessWidget {
             SizedBox(
               width: 24,
               height: 24,
-              child: Radio<T>(
-                value: value,
-                groupValue: groupValue,
-                onChanged: onChanged,
-                activeColor: AppColors.primary,
-                fillColor: WidgetStateProperty.resolveWith((states) {
-                  if (states.contains(WidgetState.selected)) {
-                    return AppColors.primary;
-                  }
-                  return p.border;
-                }),
-              ),
+              child: handler == null
+                  ? radio
+                  : RadioGroup<T>(
+                      groupValue: groupValue,
+                      onChanged: handler,
+                      child: radio,
+                    ),
             ),
             const SizedBox(width: 10),
             Expanded(

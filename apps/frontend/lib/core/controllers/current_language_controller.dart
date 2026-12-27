@@ -42,7 +42,7 @@ class CurrentLanguageController extends _$CurrentLanguageController {
 
   Future<void> saveLanguage() async {
     final current = state;
-    if (current == null) throw cottonException('Could not save lang');
+    if (current == null) throw CottonException('Could not save lang');
     await _languageModel.saveLanguage(current);
   }
 }

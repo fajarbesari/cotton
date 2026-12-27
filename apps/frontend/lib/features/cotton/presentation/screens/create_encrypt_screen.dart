@@ -1,4 +1,4 @@
-﻿import 'package:cotton/core/utils/responsive.dart';
+import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/current_encryption_controller.dart';
 import 'package:cotton/features/cotton/presentation/widgets/encryption/create_encryption_button.dart';
 import 'package:cotton/features/cotton/presentation/widgets/encryption/form_encryption.dart';
@@ -9,8 +9,8 @@ import '../../../../core/utils/extensions_build_context.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class CreatecottonScreen extends ConsumerWidget {
-  const CreatecottonScreen({super.key});
+class CreateCottonScreen extends ConsumerWidget {
+  const CreateCottonScreen({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);

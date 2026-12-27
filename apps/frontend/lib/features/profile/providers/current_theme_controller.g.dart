@@ -13,7 +13,7 @@ part of 'current_theme_controller.dart';
 final currentThemeControllerProvider = CurrentThemeControllerProvider._();
 
 final class CurrentThemeControllerProvider
-    extends $NotifierProvider<CurrentThemeController, cottonThemeMode> {
+    extends $NotifierProvider<CurrentThemeController, CottonThemeMode> {
   CurrentThemeControllerProvider._()
     : super(
         from: null,
@@ -33,28 +33,28 @@ final class CurrentThemeControllerProvider
   CurrentThemeController create() => CurrentThemeController();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(cottonThemeMode value) {
+  Override overrideWithValue(CottonThemeMode value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<cottonThemeMode>(value),
+      providerOverride: $SyncValueProvider<CottonThemeMode>(value),
     );
   }
 }
 
 String _$currentThemeControllerHash() =>
-    r'b2d2ec50ac6c140c3727e0f22de0834f6a53e9de';
+    r'a03ba3dd153842dd00dbb8fb301817955bc090c1';
 
-abstract class _$CurrentThemeController extends $Notifier<cottonThemeMode> {
-  cottonThemeMode build();
+abstract class _$CurrentThemeController extends $Notifier<CottonThemeMode> {
+  CottonThemeMode build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<cottonThemeMode, cottonThemeMode>;
+    final ref = this.ref as $Ref<CottonThemeMode, CottonThemeMode>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<cottonThemeMode, cottonThemeMode>,
-              cottonThemeMode,
+              AnyNotifier<CottonThemeMode, CottonThemeMode>,
+              CottonThemeMode,
               Object?,
               Object?
             >;

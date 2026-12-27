@@ -1,4 +1,5 @@
-﻿import 'package:cotton/core/utils/extensions_date_time.dart';
+import 'dart:async';
+import 'package:cotton/core/utils/extensions_date_time.dart';
 import 'package:cotton/features/cotton/providers/encryptbox_collection_controller.dart';
 import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
 import 'package:cotton/l10n/app_localization.dart';
@@ -146,7 +147,7 @@ class EncryptBoxTile extends ConsumerWidget {
                         color: p.textSecondary, size: 20),
                     onSelected: (value) {
                       if (value == 'delete') {
-                        deleteNote();
+                        unawaited(deleteNote());
                       }
                     },
                     itemBuilder: (context) => [

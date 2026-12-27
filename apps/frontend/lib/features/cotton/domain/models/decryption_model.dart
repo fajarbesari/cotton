@@ -11,11 +11,11 @@ class DecryptionModel {
   // final _lang = locator<LanguageModel>();
   final _secureStorage = locator<SecureStorage>();
   final _encryptBoxRepository = locator<EncryptBoxRepository>();
-  final _cottonRepository = locator<cottonRepository>();
+  final _cottonRepository = locator<CottonRepository>();
 
   // User get user => _user.user;
 
-  Future<cotton> decryptById(int encryptBoxId) async {
+  Future<Cotton> decryptById(int encryptBoxId) async {
     return _encryptBoxRepository.decryptById(encryptBoxId);
   }
 
@@ -32,7 +32,7 @@ class DecryptionModel {
 
   Future<EncryptBox> updatedCompletation(
     int encryptBoxId,
-    cotton updatedcotton,
+    Cotton updatedcotton,
   ) async {
     return _cottonRepository.updateById(encryptBoxId, updatedcotton);
   }

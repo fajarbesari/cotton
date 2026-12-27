@@ -2,11 +2,9 @@ import 'package:cotton/features/authentication/domain/entities/user.dart';
 import 'package:cotton/core/locator_service.dart';
 import 'package:cotton/services/secure_storage.dart';
 import 'package:cotton/core/utils/tokenize.dart';
-import 'package:cotton/features/authentication/domain/models/user_model.dart';
 
 class ValidatorUseCase {
   final _secureStorage = locator<SecureStorage>();
-  final _user = locator<UserModel>();
 
   String? pinValidator(String? pin) {
     if (pin == null || pin.isEmpty) return 'pin could not null or empty';

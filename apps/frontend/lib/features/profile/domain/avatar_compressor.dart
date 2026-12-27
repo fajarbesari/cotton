@@ -34,11 +34,11 @@ class AvatarCompressor {
 
   /// Compresses raw [source] bytes of an image file.
   ///
-  /// Throws `cottonException` when the bytes cannot be decoded as an image.
+  /// Throws `CottonException` when the bytes cannot be decoded as an image.
   static CompressedAvatar compress(Uint8List source) {
     final decoded = img.decodeImage(source);
     if (decoded == null) {
-      throw cottonException('The selected file is not a readable image');
+      throw CottonException('The selected file is not a readable image');
     }
 
     final base = _downscale(decoded, maxSide);

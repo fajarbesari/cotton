@@ -27,8 +27,8 @@ class AvatarStorePlatformImpl implements AvatarStorePlatform {
       final box = await _box;
       await box.put(fileName, bytes);
     } catch (e) {
-      if (e is cottonException) rethrow;
-      throw cottonException('Could not store the avatar in local browser storage', e);
+      if (e is CottonException) rethrow;
+      throw CottonException('Could not store the avatar in local browser storage', e);
     }
   }
 
@@ -74,7 +74,7 @@ class AvatarStorePlatformImpl implements AvatarStorePlatform {
 
   @override
   Future<Uint8List> readFile(String sourcePath) {
-    throw cottonException(
+    throw CottonException(
       'Web builds read picked images from memory, not from a file path '
       '("$sourcePath" cannot be opened).',
     );

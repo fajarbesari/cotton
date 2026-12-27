@@ -82,7 +82,7 @@ class FakeSecureStorage implements SecureStorage {
   @override
   Future<Map<String, dynamic>> query(String passwordHash) async {
     final raw = store[passwordHash];
-    if (raw == null) throw cottonException('not found');
+    if (raw == null) throw CottonException('not found');
     return (jsonDecode(raw) as Map<String, dynamic>);
   }
 
@@ -275,19 +275,18 @@ void main() {
 
       await expectLater(
         () => auth.authentication(login),
-        throwsA(isA<cottonException>()),
+        throwsA(isA<CottonException>()),
       );
     });
 
     test('negative: authentication fails when password is wrong', () async {
       final auth = AuthModel();
-      const correct = Login(username: 'alice01', password: 'password123');
       final wrong = Login(username: 'alice01', password: 'wrongpass');
 
       final hashed = (await Tokenize.create('password123')).encoded;
       userRepo.users.add(User(id: 10, login: Login(username: 'alice01', password: hashed), firstname: 'alice01'));
 
-      await expectLater(() => auth.authentication(wrong), throwsA(isA<cottonException>()));
+      await expectLater(() => auth.authentication(wrong), throwsA(isA<CottonException>()));
     });
 
     test('negative: authentication rolls back partial session on persist failure', () async {

@@ -55,7 +55,7 @@ class CurrentUserController extends _$CurrentUserController {
   Future<void> modifyUsername(String username) async {
     final current = state.value;
     if (current?.id == null) {
-      throw cottonException('Could not modify username');
+      throw CottonException('Could not modify username');
     }
     try {
       state = const AsyncValue.loading();
@@ -63,14 +63,14 @@ class CurrentUserController extends _$CurrentUserController {
         return await _user.modifyUsername(current!.id!, username);
       });
     } catch (e) {
-      throw cottonException('Could not modify username');
+      throw CottonException('Could not modify username');
     }
   }
 
   Future<void> modifyName({String? firstname, String? lastname}) async {
     final current = state.value;
     if (current?.id == null) {
-      throw cottonException('Could not modify name');
+      throw CottonException('Could not modify name');
     }
 
     state = const AsyncValue.loading();

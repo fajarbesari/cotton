@@ -47,7 +47,7 @@ final class EncryptBoxCollectionControllerProvider
 }
 
 String _$encryptBoxCollectionControllerHash() =>
-    r'6f8be927602f65eed97e448d5a8172f1f873fd03';
+    r'c0d879d6c2b19fa9717e8bf3ce8e523c77bbaf63';
 
 abstract class _$EncryptBoxCollectionController
     extends $Notifier<EncryptBoxCollectionState> {

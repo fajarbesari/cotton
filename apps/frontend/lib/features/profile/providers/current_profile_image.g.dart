@@ -57,7 +57,7 @@ final class CurrentProfileImageProvider
 }
 
 String _$currentProfileImageHash() =>
-    r'7bacd9046132d124a483ba2cc874ed15a7e0794b';
+    r'cf33a38430bf078f792cc1ba8b022c2f35a33a17';
 
 /// Current profile avatar.
 ///

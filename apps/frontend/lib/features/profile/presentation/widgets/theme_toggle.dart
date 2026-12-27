@@ -16,9 +16,9 @@ class ToggleTheme extends ConsumerWidget {
     void onToggle() { unawaited(notifier.togleTheme()); }
 
     final (icon, label) = switch (state) {
-      cottonThemeMode.light => (Icons.light_mode_rounded, l10n?.themeLight ?? 'Light'),
-      cottonThemeMode.dark => (Icons.dark_mode_rounded, l10n?.themeDark ?? 'Dark'),
-      cottonThemeMode.system => (Icons.brightness_auto_rounded, l10n?.themeSystem ?? 'System'),
+      CottonThemeMode.light => (Icons.light_mode_rounded, l10n?.themeLight ?? 'Light'),
+      CottonThemeMode.dark => (Icons.dark_mode_rounded, l10n?.themeDark ?? 'Dark'),
+      CottonThemeMode.system => (Icons.brightness_auto_rounded, l10n?.themeSystem ?? 'System'),
     };
 
     return IconButton(

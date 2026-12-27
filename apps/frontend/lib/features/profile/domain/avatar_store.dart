@@ -61,11 +61,11 @@ class AvatarStore {
   /// referenced, so replaced/abandoned files never pile up.
   Future<void> writeValue(String value) async {
     if (!isAssetValue(value) && !isFileValue(value)) {
-      throw cottonException('Refusing to store an unknown avatar value "$value"');
+      throw CottonException('Refusing to store an unknown avatar value "$value"');
     }
     final stored = await _preferences.send(profileImageKey, value);
     if (!stored) {
-      throw cottonException('Could not save the avatar preference');
+      throw CottonException('Could not save the avatar preference');
     }
     await _platform.deleteAllExcept(fileNameOf(value));
   }
@@ -94,7 +94,7 @@ class AvatarStore {
   /// it, stores it locally, persists the new value and cleans up the previous
   /// file. Returns the persisted value.
   ///
-  /// Throws [cottonException] when the source is missing/unreadable or is not
+  /// Throws [CottonException] when the source is missing/unreadable or is not
   /// a decodable image.
   Future<String> saveFromSource(String sourcePath) async {
     final bytes = await _readSource(sourcePath);
@@ -106,10 +106,10 @@ class AvatarStore {
     final CompressedAvatar compressed;
     try {
       compressed = AvatarCompressor.compress(raw);
-    } on cottonException {
+    } on CottonException {
       rethrow;
     } catch (e) {
-      throw cottonException('Could not process the selected image', e);
+      throw CottonException('Could not process the selected image', e);
     }
 
     final fileName = '${const Uuid().v4()}.${compressed.extension}';
@@ -122,13 +122,13 @@ class AvatarStore {
 
   Future<Uint8List> _readSource(String sourcePath) async {
     if (sourcePath.isEmpty) {
-      throw cottonException('The selected avatar source is empty');
+      throw CottonException('The selected avatar source is empty');
     }
     // Picked bytes held in memory (web or path-less providers).
     final pending = AvatarPickRegistry.take(sourcePath);
     if (pending != null) {
       if (pending.isEmpty) {
-        throw cottonException('The selected avatar image is empty');
+        throw CottonException('The selected avatar image is empty');
       }
       return pending;
     }

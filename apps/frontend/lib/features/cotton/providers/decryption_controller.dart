@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
 import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
 import 'package:cotton/features/cotton/providers/current_nearest_encryptbox_controller.dart';
@@ -21,7 +21,7 @@ part 'decryption_controller.freezed.dart';
 abstract class DecryptionState with _$DecryptionState {
   const factory DecryptionState({
     EncryptBox? encryptBox,
-    cotton? decryptedCotton,
+    Cotton? decryptedCotton,
     Pin? pin,
     bool? isPinValid,
     bool? isLoading,

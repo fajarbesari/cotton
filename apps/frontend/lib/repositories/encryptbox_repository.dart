@@ -29,7 +29,7 @@ class EncryptBoxRepository {
           .where((e) => e.deletedAt == null)
           .toList();
     } catch (e) {
-      if (e is cottonException) rethrow;
+      if (e is CottonException) rethrow;
       throw StorageException('Could not get encryptbox with user id $userId', e, 'storage.encryptbox_get_failed');
     }
   }
@@ -55,7 +55,7 @@ class EncryptBoxRepository {
 
       return records.map((e) => EncryptBoxDbX.fromDbMap(e)).toList();
     } catch (e) {
-      if (e is cottonException) rethrow;
+      if (e is CottonException) rethrow;
       throw StorageException('Could not get deleted encryptbox with user id $userId', e, 'storage.recycle_get_failed');
     }
   }
@@ -150,7 +150,7 @@ class EncryptBoxRepository {
 
       return EncryptBoxDbX.fromDbMap(deletedEncryptbox);
     } catch (e) {
-      if (e is cottonException) rethrow;
+      if (e is CottonException) rethrow;
       throw StorageException('Could not delete encryptbox with id $id', e, 'storage.encryptbox_delete_failed');
     }
   }
@@ -231,7 +231,7 @@ class EncryptBoxRepository {
         return EncryptBoxDbX.fromDbMap(outRows.first);
       });
     } catch (e) {
-      if (e is cottonException) rethrow;
+      if (e is CottonException) rethrow;
       throw StorageException('Encryptbox with id $id could not be destroyed', e, 'storage.encryptbox_destroy_failed');
     }
   }
@@ -254,7 +254,7 @@ class EncryptBoxRepository {
         return count;
       });
     } catch (e) {
-      if (e is cottonException) rethrow;
+      if (e is CottonException) rethrow;
       throw StorageException('Encryptbox with id $id could not be purged', e, 'storage.encryptbox_destroy_failed');
     }
   }
@@ -306,12 +306,12 @@ class EncryptBoxRepository {
       final record = await _sqfliteService.insert(databaseTableName, map);
       return EncryptBoxDbX.fromDbMap(record);
     } catch (e) {
-      if (e is cottonException) rethrow;
+      if (e is CottonException) rethrow;
       throw StorageException('Encryptbox could not be inserted', e, 'storage.encryptbox_insert_failed');
     }
   }
 
-  Future<cotton> decryptById(int encryptBoxId) async {
+  Future<Cotton> decryptById(int encryptBoxId) async {
     try {
       final record = await _sqfliteService.take(
         SqfliteService.databasecottonTableName,
@@ -332,12 +332,12 @@ class EncryptBoxRepository {
       }
 
       try {
-        return cotton.fromJson(decoded);
+        return Cotton.fromJson(decoded);
       } catch (_) {
-        return cottonDbX.fromDbMap(decoded);
+        return CottonDbX.fromDbMap(decoded);
       }
     } catch (e) {
-      if (e is cottonException) rethrow;
+      if (e is CottonException) rethrow;
       throw CryptoException('Failed to decrypt encryptbox $encryptBoxId', e, 'crypto.decrypt_failed');
     }
   }
@@ -377,7 +377,7 @@ class EncryptBoxRepository {
 
       return EncryptBoxDbX.fromDbMap(result);
     } catch (e) {
-      if (e is cottonException) rethrow;
+      if (e is CottonException) rethrow;
       throw StorageException('Failed to update encryptbox $encryptBoxId', e, 'storage.encryptbox_update_failed');
     }
   }

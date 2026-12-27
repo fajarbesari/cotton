@@ -37,7 +37,7 @@ Future<void> initializeServices() async {
   locator.registerLazySingleton(() => EncryptorService());
   locator.registerLazySingleton(() => HiveBoxService());
   locator.registerLazySingleton(() => Preferences());
-  locator.registerLazySingleton(() => cottonRepository());
+  locator.registerLazySingleton(() => CottonRepository());
   locator.registerLazySingleton(() => EncryptBoxRepository());
   locator.registerLazySingleton(() => UserRepository());
   locator.registerLazySingleton(() => SecretKeyHelper());

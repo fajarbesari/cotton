@@ -150,7 +150,7 @@ class Device {
   final Database db;
   final CottonApiClient api;
   final CottonSyncService sync;
-  final cottonRepository _notes;
+  final CottonRepository _notes;
   final EncryptBoxRepository _boxes;
 
   static var _count = 0;
@@ -180,7 +180,7 @@ class Device {
       db,
       api,
       CottonSyncService(api, secureStorage: MemorySecureStorage()),
-      cottonRepository(),
+      CottonRepository(),
       EncryptBoxRepository(),
     );
   }
@@ -201,8 +201,8 @@ class Device {
     return result;
   }
 
-  cotton _note(String body, int user) =>
-      cotton(id: const Uuid().v4obj(), userId: user, body: body);
+  Cotton _note(String body, int user) =>
+      Cotton(id: const Uuid().v4obj(), userId: user, body: body);
 
   // Keeps updatedAt values distinct, so last-write-wins is unambiguous.
   static Future<void> _tick() =>
@@ -585,3 +585,4 @@ void main() {
     }
   });
 }
+

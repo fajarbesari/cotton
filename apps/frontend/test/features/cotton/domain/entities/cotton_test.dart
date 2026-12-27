@@ -28,8 +28,8 @@ void main() {
   });
 
   group('cotton entity', () {
-    cotton sample() {
-      return cotton(
+    Cotton sample() {
+      return Cotton(
         id: UuidValue.fromString('123e4567-e89b-12d3-a456-426614174000'),
         userId: 7,
         body: 'secret note',
@@ -41,7 +41,7 @@ void main() {
 
     test('happy path: toDbMap/fromDbMap roundtrip preserves data', () {
       final note = sample();
-      final restored = cottonDbX.fromDbMap(note.toDbMap());
+      final restored = CottonDbX.fromDbMap(note.toDbMap());
 
       expect(restored.id, note.id);
       expect(restored.userId, note.userId);
@@ -53,7 +53,7 @@ void main() {
 
     test('edge case: nullable createdAt roundtrips as null', () {
       final note = sample().copyWith(createdAt: null);
-      final restored = cottonDbX.fromDbMap(note.toDbMap());
+      final restored = CottonDbX.fromDbMap(note.toDbMap());
       expect(restored.createdAt, isNull);
     });
 
@@ -61,14 +61,14 @@ void main() {
       final note = sample().copyWith(importanceLevel: ImportanceLevel.levelThree);
       final map = note.toDbMap();
       expect(map['importanceLevel'], 3);
-      final restored = cottonDbX.fromDbMap(map);
+      final restored = CottonDbX.fromDbMap(map);
       expect(restored.importanceLevel, ImportanceLevel.levelThree);
     });
 
     test('negative: missing required field throws', () {
       final map = sample().toDbMap();
       map.remove('body');
-      expect(() => cottonDbX.fromDbMap(map), throwsA(anything));
+      expect(() => CottonDbX.fromDbMap(map), throwsA(anything));
     });
   });
 }

@@ -4,10 +4,10 @@ import '../entities/cotton.dart';
 import '../entities/encryptbox.dart';
 
 class EncryptionModel {
-  final _cottonRepository = locator<cottonRepository>();
+  final _cottonRepository = locator<CottonRepository>();
 
   Future<EncryptBox?> encryption(
-    cotton cotton,
+    Cotton cotton,
     DateTime? scheduleAt, {
     bool reminderEnabled = true,
   }) async {

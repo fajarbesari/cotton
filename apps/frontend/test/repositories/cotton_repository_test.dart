@@ -100,7 +100,7 @@ EncryptBox _box({required int id, required int userId, required String plainJson
 }
 
 void main() {
-  group('cottonRepository', () {
+  group('CottonRepository', () {
     late FakeSqfliteService db;
     late FakeEncryptorService encryptor;
 
@@ -119,7 +119,7 @@ void main() {
     });
 
     test('getById decodes JSON payload and skips corrupt records', () async {
-      final good = cotton(
+      final good = Cotton(
         id: UuidValue.fromString('00000000-0000-0000-0000-000000000001'),
         userId: 1,
         body: 'hello',
@@ -129,7 +129,7 @@ void main() {
         _box(id: 2, userId: 1, plainJson: '{not-json').toDbMap(),
       ]);
 
-      final repo = cottonRepository();
+      final repo = CottonRepository();
       final result = await repo.getById(1);
 
       expect(result.length, 1);
@@ -147,7 +147,7 @@ void main() {
       };
       db.encryptboxRows.add(_box(id: 3, userId: 1, plainJson: jsonEncode(legacyMap)).toDbMap());
 
-      final repo = cottonRepository();
+      final repo = CottonRepository();
       final result = await repo.getById(1);
 
       expect(result.length, 1);

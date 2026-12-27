@@ -9,7 +9,7 @@ class Preferences {
     try {
       return await _hiveBoxService.insert(key, value);
     } catch (e) {
-      throw cottonException('Failed to save preference "$key"', e);
+      throw CottonException('Failed to save preference "$key"', e);
     }
   }
 
@@ -17,7 +17,7 @@ class Preferences {
     try {
       return await _hiveBoxService.delete(key);
     } catch (e) {
-      throw cottonException('Failed to delete preference "$key"', e);
+      throw CottonException('Failed to delete preference "$key"', e);
     }
   }
 

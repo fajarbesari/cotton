@@ -8,16 +8,11 @@ import '../../../../services/secure_storage.dart';
 import '../../../../core/utils/tokenize.dart';
 import '../entities/pin.dart';
 import '../entities/user.dart';
-import 'auth_model.dart';
-import '../../../../core/usesCase/language_model.dart';
 
 class UserModel {
   final _userRepository = locator<UserRepository>();
   final _secureStorage = locator<SecureStorage>();
-  final _language = locator<LanguageModel>();
-  final _auth = locator<AuthModel>();
 
-  // User get user => _auth.currentUser;
 
   Future<User?> getById(int id) async {
     return await _userRepository.getById(id);
@@ -43,7 +38,7 @@ class UserModel {
       // if no return throw an exception
       if (user == null) {
         Logging.messages('user not found when modify');
-        throw cottonException('could not find user with id $id');
+        throw CottonException('could not find user with id $id');
       }
 
       // make a copy to the existing data
@@ -56,7 +51,7 @@ class UserModel {
 
       Logging.messages(
         'modify user with id $id field username successful',
-        LoggingInfo.SUCCESS,
+        LoggingInfo.success,
       );
       return updatedUser;
     } catch (e) {
@@ -77,7 +72,7 @@ class UserModel {
 
       if (user == null) {
         Logging.messages('user not found when modify');
-        throw cottonException('could not find user with id $id');
+        throw CottonException('could not find user with id $id');
       }
 
       // make a copy to the existing data to be renewal user with updated data
@@ -108,7 +103,7 @@ class UserModel {
 
       // throw exception when not valid
       if (isValid != null) {
-        throw cottonException(
+        throw CottonException(
           'pin maybe empty and must have exactly 7 character',
         );
       }

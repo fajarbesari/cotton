@@ -27,6 +27,6 @@ abstract class AvatarStorePlatform {
   Future<ImageProvider?> resolveFile(String fileName);
 
   /// Reads an arbitrary source path chosen by the user (picker output).
-  /// Throws `cottonException` when the path does not exist or is unreadable.
+  /// Throws `CottonException` when the path does not exist or is unreadable.
   Future<Uint8List> readFile(String sourcePath);
 }

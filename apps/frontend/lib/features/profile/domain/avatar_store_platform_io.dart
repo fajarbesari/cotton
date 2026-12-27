@@ -29,8 +29,8 @@ class AvatarStorePlatformImpl implements AvatarStorePlatform {
       }
       return dir;
     } catch (e) {
-      if (e is cottonException) rethrow;
-      throw cottonException('Could not open the local avatar directory', e);
+      if (e is CottonException) rethrow;
+      throw CottonException('Could not open the local avatar directory', e);
     }
   }
 
@@ -42,8 +42,8 @@ class AvatarStorePlatformImpl implements AvatarStorePlatform {
       final dir = await _resolveAvatarsDirectory();
       await _file(dir, fileName).writeAsBytes(bytes, flush: true);
     } catch (e) {
-      if (e is cottonException) rethrow;
-      throw cottonException('Could not store the avatar file', e);
+      if (e is CottonException) rethrow;
+      throw CottonException('Could not store the avatar file', e);
     }
   }
 
@@ -101,24 +101,24 @@ class AvatarStorePlatformImpl implements AvatarStorePlatform {
   @override
   Future<Uint8List> readFile(String sourcePath) async {
     if (sourcePath.isEmpty) {
-      throw cottonException('The selected avatar source has no file path');
+      throw CottonException('The selected avatar source has no file path');
     }
     final file = File(sourcePath);
     if (!await file.exists()) {
-      throw cottonException(
+      throw CottonException(
         'The selected avatar file does not exist or was moved: $sourcePath',
       );
     }
     try {
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) {
-        throw cottonException('The selected avatar file is empty: $sourcePath');
+        throw CottonException('The selected avatar file is empty: $sourcePath');
       }
       return bytes;
-    } on cottonException {
+    } on CottonException {
       rethrow;
     } catch (e) {
-      throw cottonException('Could not read the selected avatar file', e);
+      throw CottonException('Could not read the selected avatar file', e);
     }
   }
 }
