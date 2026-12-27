@@ -2145,9 +2145,45 @@ class AppDb {
     return v is String ? v : null;
   }
 
+  static bool _sameContent(EncryptBoxDto a, EncryptBoxDto b) {
+    bool sameBytes(List<int> x, List<int> y) {
+      if (identical(x, y)) return true;
+      if (x.length != y.length) return false;
+      for (var i = 0; i < x.length; i++) {
+        if (x[i] != y[i]) return false;
+      }
+      return true;
+    }
+
+    bool sameDt(DateTime? x, DateTime? y) {
+      if (x == null && y == null) return true;
+      if (x == null || y == null) return false;
+      return x.toUtc().isAtSameMomentAs(y.toUtc());
+    }
+
+    return a.userId == b.userId &&
+        a.algorithm == b.algorithm &&
+        a.codecrypt == b.codecrypt &&
+        sameBytes(a.cipherText, b.cipherText) &&
+        sameBytes(a.nonce, b.nonce) &&
+        sameBytes(a.mac, b.mac) &&
+        sameDt(a.latestDecryptionAt, b.latestDecryptionAt) &&
+        sameDt(a.scheduleAt, b.scheduleAt) &&
+        sameDt(a.deletedAt, b.deletedAt) &&
+        a.reminderEnabled == b.reminderEnabled &&
+        // updatedAt intentionally ignored: a re-push of the same payload is
+        // idempotent even if timestamps were clamped/normalized differently.
+        a.keyVersion == b.keyVersion &&
+        a.dekWrapAlg == b.dekWrapAlg &&
+        a.dekWrapNonce == b.dekWrapNonce &&
+        a.dekWrapCipherText == b.dekWrapCipherText &&
+        a.dekWrapMac == b.dekWrapMac;
+  }
+
   /// LWW upsert by updatedAt. Returns the stored record and whether it was accepted.
-  /// Server is authoritative on tie-breaker: when timestamps are equal, existing wins
-  /// (stable/idempotent) unless there is no existing record.
+  /// Server is authoritative on tie-breaker: when timestamps are equal, existing wins.
+  /// Re-pushing an identical record is treated as an idempotent accept (no-op) so
+  /// sync retries do not surface spurious conflicts.
   ({EncryptBoxDto record, bool accepted, bool conflict}) upsertLww(
       EncryptBoxDto dto,
       {bool touchUpdatedAt = true}) {
@@ -2176,6 +2212,16 @@ class AppDb {
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
       // LWW: accept only if incoming is strictly newer.
       if (!incomingUpdatedAt.isAfter(existingUpdatedAt)) {
+        // Idempotent replay: the client is re-sending a record the server
+        // already has (common after pull-then-push). Treat as accepted no-op
+        // to avoid endless "synced conflicts" while keeping real conflicts.
+        final incoming = dto.copyWith(
+          userId: dto.userId,
+          updatedAt: incomingUpdatedAt,
+        );
+        if (_sameContent(existing, incoming)) {
+          return (record: existing, accepted: true, conflict: false);
+        }
         return (record: existing, accepted: false, conflict: true);
       }
     }
