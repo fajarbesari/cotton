@@ -224,6 +224,90 @@ void main() {
       expect(eqServer['cipherText'], [2]);
     });
 
+    test(
+        'idempotent replay: re-pushing an identical record is accepted (no conflict)',
+        () async {
+      final payload = box(
+        id: 'idem1',
+        cipherText: [1, 2, 3],
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      );
+
+      final first = await app.requestJson(
+        'POST',
+        '/api/sync/push',
+        bearerToken: tokenA,
+        body: {
+          'items': [payload],
+        },
+      );
+      expect((first['body'] as Map<String, dynamic>)['ok'], isTrue);
+      expect(
+          ((first['body'] as Map<String, dynamic>)['accepted'] as List).length,
+          1);
+
+      // Same record pushed again (e.g. client re-syncs / pushes after pull).
+      final replay = await app.requestJson(
+        'POST',
+        '/api/sync/push',
+        bearerToken: tokenA,
+        body: {
+          'items': [payload],
+        },
+      );
+      final replayBody = replay['body'] as Map<String, dynamic>;
+      expect(replayBody['ok'], isTrue);
+      expect((replayBody['conflicts'] as List), isEmpty);
+      expect((replayBody['errors'] as List), isEmpty);
+      expect((replayBody['accepted'] as List), hasLength(1));
+      final accepted =
+          (replayBody['accepted'] as List).first as Map<String, dynamic>;
+      expect(accepted['id'], 'idem1');
+      expect(accepted['cipherText'], [1, 2, 3]);
+      expect(accepted['updatedAt'], '2026-01-01T00:00:00.000Z');
+
+      // Pull still returns the single record and it was not duplicated/changed.
+      final pull =
+          await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenA);
+      final items = ((pull['body'] as Map<String, dynamic>)['items'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(items.where((e) => e['id'] == 'idem1'), hasLength(1));
+      final pulled = items.firstWhere((e) => e['id'] == 'idem1');
+      expect(pulled['cipherText'], [1, 2, 3]);
+    });
+
+    test('pull then push back same records does not produce conflicts', () async {
+      await app.requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
+        'items': [
+          box(id: 'p1', cipherText: [1], updatedAt: '2026-01-01T00:00:00.000Z'),
+          box(
+            id: 'p2',
+            cipherText: [2],
+            updatedAt: '2026-01-02T00:00:00.000Z',
+            deletedAt: '2026-01-02T00:00:00.000Z',
+          ),
+        ],
+      });
+
+      final pull =
+          await app.requestJson('GET', '/api/sync/pull', bearerToken: tokenA);
+      final items = ((pull['body'] as Map<String, dynamic>)['items'] as List)
+          .cast<Map<String, dynamic>>();
+
+      // Simulate a client that pushes back what it just pulled.
+      final pushBack = await app.requestJson(
+        'POST',
+        '/api/sync/push',
+        bearerToken: tokenA,
+        body: {'items': items},
+      );
+      final body = pushBack['body'] as Map<String, dynamic>;
+      expect(body['ok'], isTrue);
+      expect((body['conflicts'] as List), isEmpty);
+      expect((body['errors'] as List), isEmpty);
+      expect((body['accepted'] as List), hasLength(2));
+    });
+
     test('ownership: cannot overwrite or read other user\'s records', () async {
       // User A creates record.
       final aPush = await app.requestJson(
