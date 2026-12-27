@@ -61,7 +61,8 @@ export class ApiError extends Error {
 
 const MESSAGES = {
   forbidden: 'Your role does not allow this. Ask an owner if you need it.',
-  invalid_code: 'That code did not work. Each code works only once, so wait for the next one in your app and try again.',
+  invalid_code: 'That code did not work. Each code works only once. If you just used a code, wait for your authenticator app to show a new 6-digit code (they change about every 30 seconds), then try again.',
+  mfa_code_replayed: 'This code was already used. Wait for your authenticator app to show a new 6-digit code (they change about every 30 seconds), then enter that new code and try again.',
   mfa_locked: 'Too many wrong codes. Wait a few minutes and try again.',
   mfa_required_by_policy: 'Two-step sign-in is required on this server, so it cannot be turned off.',
   weak_password: 'Choose a password of at least 12 characters.',

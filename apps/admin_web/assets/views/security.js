@@ -81,7 +81,19 @@ export function security({ signal }) {
       fields: [code],
       reason: false,
       check: () => [[code, !code.input.value.trim() && 'Enter a code.']],
-      run: () => api(path, { method: 'POST', body: { code: code.input.value.trim(), reason: OWN, ...extra } }),
+      run: async () => {
+        try {
+          return await api(path, { method: 'POST', body: { code: code.input.value.trim(), reason: OWN, ...extra } });
+        } catch (error) {
+          // A code is single-use. If it was just used (common after setup) or
+          // was wrong, clear it so the admin waits for a fresh 30-second code.
+          if (error?.code === 'invalid_code' || error?.code === 'mfa_code_replayed') {
+            code.input.value = '';
+            code.input.focus();
+          }
+          throw error;
+        }
+      },
     });
   };
 

@@ -1074,7 +1074,11 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
         metadata: {'reason': 'replayed_code'},
       );
       return jsonResponse(
-        {'error': 'Invalid code', 'code': 'invalid_code'},
+        {
+          'error':
+              'This code was already used. Wait for the next code and try again.',
+          'code': 'mfa_code_replayed',
+        },
         statusCode: 400,
       );
     }
@@ -1234,6 +1238,7 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
         maxAttempts: config.adminMfaMaxAttempts,
         lockDuration: Duration(minutes: config.adminMfaLockMinutes),
       );
+      final replayed = mfaMethod == 'totp_replay';
       writeAdminAuditLog(
         db,
         request,
@@ -1244,10 +1249,18 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
         targetId: admin.id,
         reason: reason,
         outcome: 'failure',
-        metadata: {'reason': 'invalid_code', 'method': mfaMethod},
+        metadata: {
+          'reason': replayed ? 'replayed_code' : 'invalid_code',
+          'method': mfaMethod,
+        },
       );
       return jsonResponse(
-        {'error': 'Invalid code', 'code': 'invalid_code'},
+        {
+          'error': replayed
+              ? 'This code was already used. Wait for the next code and try again.'
+              : 'Invalid code',
+          'code': replayed ? 'mfa_code_replayed' : 'invalid_code',
+        },
         statusCode: 400,
       );
     }
@@ -1396,6 +1409,7 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
         maxAttempts: config.adminMfaMaxAttempts,
         lockDuration: Duration(minutes: config.adminMfaLockMinutes),
       );
+      final replayed = mfaMethod == 'totp_replay';
       writeAdminAuditLog(
         db,
         request,
@@ -1406,10 +1420,18 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
         targetId: admin.id,
         reason: reason,
         outcome: 'failure',
-        metadata: {'reason': 'invalid_code', 'method': mfaMethod},
+        metadata: {
+          'reason': replayed ? 'replayed_code' : 'invalid_code',
+          'method': mfaMethod,
+        },
       );
       return jsonResponse(
-        {'error': 'Invalid code', 'code': 'invalid_code'},
+        {
+          'error': replayed
+              ? 'This code was already used. Wait for the next code and try again.'
+              : 'Invalid code',
+          'code': replayed ? 'mfa_code_replayed' : 'invalid_code',
+        },
         statusCode: 400,
       );
     }
@@ -2076,6 +2098,30 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
       }
     }
     final oldRole = target.role;
+    if (oldRole == role) {
+      writeAdminAuditLog(db, request,
+          actorAdminId: actorId,
+          actorRole: actorRole,
+          action: 'admin.admin_user.role_change',
+          targetType: 'admin_user',
+          targetId: id,
+          reason: reason,
+          outcome: 'success',
+          metadata: {
+            'targetUsername': target.username,
+            'oldRole': oldRole,
+            'newRole': role,
+            'sessionsRevoked': false,
+            'noop': true,
+          });
+      final fresh = db.findAdminUserById(id) ?? target;
+      return jsonResponse({
+        'ok': true,
+        'admin': safeAdminJson(fresh),
+        'sessionsRevoked': false,
+        'noop': true,
+      });
+    }
     db.updateAdminUserRole(id, role);
     // Role change revokes target sessions (privilege change).
     db.revokeAllAdminSessionsForUser(id);
