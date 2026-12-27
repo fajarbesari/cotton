@@ -20,6 +20,11 @@ class Clock extends HookWidget {
       return timer.cancel;
     }, const []);
 
-    return Text(time.value, style: style);
+    return Text(
+      time.value,
+      style: style,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
   }
 }
