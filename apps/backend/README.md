@@ -76,6 +76,18 @@ Forbidden fields (e.g. `secretKey`, `plaintext`/`note`, `pin`, `key`, `amk`, `de
 - `GET /v1/sync/pull?since=&sinceId=&limit=&cursor=` (auth)
 - `POST /v1/sync/push` (auth)
 
+## Admin console (`/admin/v1`, off by default)
+Separate accounts, sessions and roles (`owner`, `ops`, `support_readonly`, `auditor`). It shows metadata only: never note content, keys, hashes, codes or MFA secrets. Every change needs a `reason` and writes an audit entry, except on the admin's own account.
+
+- `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD` create the first owner at startup. They do nothing once an owner exists.
+- An admin whose password was chosen by somebody else (bootstrap, create, reset) must change it first: other calls answer 403 `password_change_required`. With `ADMIN_MFA_REQUIRED=true` they must then enrol MFA: 403 `mfa_required`.
+- `POST /admin/v1/me/password` (`current_password`, `new_password`, `otp` with MFA) keeps the current session and revokes the others.
+- `POST /admin/v1/auth/mfa/enroll` needs `code` (from the authenticator or a recovery code) when MFA is already on.
+- `GET /admin/v1/overview` holds aggregates; `version` is `IMAGE_TAG`, and the email counters start at zero with every start.
+- `GET /admin/v1/registrations/pending` lists sign-ups waiting for their email code under ids that work only in the console; `POST .../<id>/cancel` removes one.
+
+Turning it on in production, the first sign-in and locked-out owners: see `deploy/README.md`.
+
 ## Configuration
 Environment variables (process env takes precedence, `.env` local fallback):
 
@@ -98,6 +110,10 @@ Environment variables (process env takes precedence, `.env` local fallback):
 - `RESEND_API_KEY` / `EMAIL_FROM` (set both to verify the email of new accounts through [Resend](https://resend.com); `EMAIL_FROM` looks like `Cotton <noreply@example.com>` and must use a domain verified there; each send logs `verification_email_accepted` with the `resend_id` to look up under Emails in Resend, or `verification_email_failed` with the reason)
 - `EMAIL_LOG_CODES` (default `false`; verifies emails but prints the codes instead of sending them; refused in production)
 - `RATE_LIMIT_EMAIL_MAX` / `RATE_LIMIT_EMAIL_WINDOW_SECONDS` (default `20` / `3600`; requests per client that send an email)
+- `ADMIN_CONSOLE_ENABLED` (default `false`; in production the server refuses to start with it on unless the next two are set)
+- `ADMIN_MFA_REQUIRED` (default `false`) and `ADMIN_MFA_ENCRYPTION_KEY` (32 bytes in base64; encrypts authenticator secrets; `ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS` holds older keys during a rotation)
+- Other `ADMIN_*` settings: see `.env.example`
+- `IMAGE_TAG` (optional; shown as the version in the admin console)
 - `DATABASE_URL` (reserved)
 
 ## Run

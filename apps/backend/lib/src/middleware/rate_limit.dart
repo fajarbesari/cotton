@@ -156,7 +156,8 @@ class RateLimiter {
         path.startsWith('admin/v1/auth/passkey')) {
       return 'admin_mfa';
     }
-    if (path.startsWith('admin/v1/auth')) {
+    // Changing the password checks the current one, like signing in does.
+    if (path.startsWith('admin/v1/auth') || path == 'admin/v1/me/password') {
       return 'admin_auth';
     }
     if (path.startsWith('admin/v1')) {
