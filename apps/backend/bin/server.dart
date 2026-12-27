@@ -43,15 +43,7 @@ Future<void> main(List<String> args) async {
 
   // Admin bootstrap (first owner only). Never log passwords/secrets.
   if (config.adminConsoleEnabled) {
-    final bootstrapUser = config.adminBootstrapUsername?.trim().toLowerCase();
-    final bootstrapPass = config.adminBootstrapPassword;
-    if (bootstrapUser != null && bootstrapPass != null && db.countAdminUsers() == 0) {
-      db.createAdminUser(
-        id: randomHex(16),
-        username: bootstrapUser,
-        passwordHash: hashAdminPassword(bootstrapPass),
-        role: 'owner',
-      );
+    if (bootstrapAdminOwner(db, config)) {
       stdout.writeln('admin bootstrap owner created');
     }
   }
@@ -76,8 +68,10 @@ Future<void> main(List<String> args) async {
       ? ResendMailer(
           apiKey: config.resendApiKey!,
           from: config.emailFrom!,
-          onAccepted: (id) =>
-              logger.info('verification_email_accepted', {'resend_id': id}),
+          onAccepted: (id) {
+            metrics.recordEmailAccepted();
+            logger.info('verification_email_accepted', {'resend_id': id});
+          },
         )
       : config.emailLogCodes
           ? LogMailer(stdout.writeln)
@@ -90,8 +84,10 @@ Future<void> main(List<String> args) async {
         : EmailVerification(
             db,
             mailer,
-            onSendFailure: (reason) => logger
-                .error('verification_email_failed', {'reason': reason}),
+            onSendFailure: (reason) {
+              metrics.recordEmailFailed();
+              logger.error('verification_email_failed', {'reason': reason});
+            },
           ),
   );
 

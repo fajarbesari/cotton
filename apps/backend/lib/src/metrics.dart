@@ -19,6 +19,22 @@ class AppMetrics {
   int rateLimitStoreErrors = 0;
   int requestTimeouts = 0;
 
+  // Verification emails, for the admin console. Not part of [toJson].
+  int emailsAccepted = 0;
+  int emailsFailed = 0;
+  DateTime? lastEmailAcceptedAt;
+  DateTime? lastEmailFailedAt;
+
+  void recordEmailAccepted() {
+    emailsAccepted++;
+    lastEmailAcceptedAt = DateTime.now().toUtc();
+  }
+
+  void recordEmailFailed() {
+    emailsFailed++;
+    lastEmailFailedAt = DateTime.now().toUtc();
+  }
+
   /// Increment by named key (used for domain-specific safe counters).
   final Map<String, int> named = <String, int>{};
 

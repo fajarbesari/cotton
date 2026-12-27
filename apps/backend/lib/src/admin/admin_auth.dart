@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:shelf/shelf.dart';
 
 import '../auth.dart';
+import '../config.dart';
 import '../db.dart';
 import '../http.dart';
 import '../metrics.dart';
@@ -13,6 +14,7 @@ const adminIdContextKey = 'cotton.adminId';
 const adminRoleContextKey = 'cotton.adminRole';
 const adminSessionIdContextKey = 'cotton.adminSessionId';
 const adminMfaEnabledContextKey = 'cotton.adminMfaEnabled';
+const adminMustChangePasswordContextKey = 'cotton.adminMustChangePassword';
 
 /// RBAC permissions (deny by default).
 class AdminPermissions {
@@ -96,6 +98,8 @@ String? currentAdminSessionId(Request request) =>
     request.context[adminSessionIdContextKey] as String?;
 bool currentAdminMfaEnabled(Request request) =>
     request.context[adminMfaEnabledContextKey] == true;
+bool currentAdminMustChangePassword(Request request) =>
+    request.context[adminMustChangePasswordContextKey] == true;
 
 String? adminBearerToken(Request request) {
   final auth = request.headers['authorization'] ?? '';
@@ -150,6 +154,7 @@ Middleware requireAdmin(AppDb db, {String? permission}) {
         adminRoleContextKey: admin.role,
         adminSessionIdContextKey: session.id,
         adminMfaEnabledContextKey: admin.mfaEnabled,
+        adminMustChangePasswordContextKey: admin.mustChangePassword,
       });
       return innerHandler(authed);
     };
@@ -161,6 +166,53 @@ String hashAdminPassword(String password) => hashPassword(password);
 bool verifyAdminPassword(String password, String stored) =>
     verifyPassword(password, '', stored);
 bool needsAdminPasswordRehash(String stored) => needsPasswordRehash(stored);
+
+const minAdminPasswordLength = 12;
+
+/// Creates the first owner from ADMIN_BOOTSTRAP_*. Does nothing once an owner
+/// exists, so a bootstrap password left in the environment opens nothing.
+bool bootstrapAdminOwner(AppDb db, AppConfig config) {
+  final username = config.adminBootstrapUsername?.trim().toLowerCase();
+  final password = config.adminBootstrapPassword;
+  if (username == null || password == null || db.hasAdminOwner()) return false;
+  if (db.findAdminUserByUsername(username) != null) return false;
+  final id = randomHex(16);
+  db.createAdminUser(
+    id: id,
+    username: username,
+    passwordHash: hashAdminPassword(password),
+    role: 'owner',
+    mustChangePassword: true,
+  );
+  db.insertAdminAuditLog(AdminAuditRecord(
+    id: randomHex(16),
+    createdAt: DateTime.now().toUtc(),
+    action: 'admin.bootstrap.owner_created',
+    targetType: 'admin_user',
+    targetId: id,
+    outcome: 'success',
+  ));
+  return true;
+}
+
+/// While somebody else chose the admin's password, only replacing it works.
+/// Login/logout are outside the authenticated mount and are unaffected.
+Middleware requireAdminPasswordChangePolicy() {
+  return (Handler innerHandler) {
+    return (Request request) async {
+      if (!currentAdminMustChangePassword(request)) return innerHandler(request);
+      const allowed = {'me', 'me/password'};
+      if (allowed.contains(request.url.path)) return innerHandler(request);
+      return jsonResponse(
+        {
+          'error': 'Change your password first',
+          'code': 'password_change_required',
+        },
+        statusCode: 403,
+      );
+    };
+  };
+}
 
 /// When [mfaRequired] is true, admins who have not enabled MFA may only access
 /// a small allowlist (me + MFA enroll/confirm) so they can bootstrap MFA.
@@ -174,6 +226,10 @@ Middleware requireAdminMfaPolicy({required bool mfaRequired}) {
       final path = request.url.path; // relative to mount
       const allowed = {'me', 'auth/mfa/enroll', 'auth/mfa/confirm'};
       if (allowed.contains(path)) return innerHandler(request);
+      // A required password change comes before enrollment.
+      if (path == 'me/password' && currentAdminMustChangePassword(request)) {
+        return innerHandler(request);
+      }
       return jsonResponse(
         {
           'error': 'Multi-factor authentication is required',
@@ -280,6 +336,12 @@ void writeAdminAuditLog(
 
 String? _requestIp(Request request) {
   // Minimal metadata only. Correlate full client IP via reverse-proxy logs using requestId.
+  // Cloudflare sets this itself; the first X-Forwarded-For entry can be made up
+  // by the client.
+  final cf = request.headers['cf-connecting-ip']?.trim();
+  if (cf != null && cf.isNotEmpty) {
+    return cf.length > 64 ? cf.substring(0, 64) : cf;
+  }
   final xff = request.headers['x-forwarded-for'];
   if (xff != null && xff.trim().isNotEmpty) {
     final v = xff.split(',').first.trim();
