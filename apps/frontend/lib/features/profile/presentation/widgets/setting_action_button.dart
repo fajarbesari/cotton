@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'package:cotton/features/cotton/presentation/screens/modify_encryptor_screen.dart';
-import 'package:cotton/features/profile/presentation/screens/modify_profile_screen.dart';
 import 'package:cotton/features/profile/presentation/widgets/about_lisence_dialog.dart';
 import 'package:cotton/features/profile/presentation/widgets/logout_dialog.dart';
 import 'package:cotton/l10n/app_localization.dart';
