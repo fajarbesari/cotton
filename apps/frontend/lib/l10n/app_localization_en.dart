@@ -1202,4 +1202,96 @@ class AppLocalizationsEn extends AppLocalizations {
   String avatarPresetSemantics(int index) {
     return 'Preset avatar $index';
   }
+
+  @override
+  String get syncSection => 'Sync';
+
+  @override
+  String get syncIdleTitle => 'Automatic sync';
+
+  @override
+  String get syncIdleMessage =>
+      'Runs on its own when possible. You can also sync now.';
+
+  @override
+  String get syncRunningTitle => 'Syncing…';
+
+  @override
+  String get syncRunningMessage => 'You can keep using the app.';
+
+  @override
+  String get syncDoneTitle => 'Sync complete';
+
+  @override
+  String get syncDoneConflictsTitle => 'Synced with conflicts';
+
+  @override
+  String syncCounts(int pushed, int pulled) {
+    return 'Uploaded: $pushed · Downloaded: $pulled';
+  }
+
+  @override
+  String get syncNoChanges => 'Nothing was uploaded or downloaded.';
+
+  @override
+  String syncConflicts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes had conflicts and weren\'t uploaded.',
+      one: '1 note had a conflict and wasn\'t uploaded.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncSkippedTitle => 'Nothing synced';
+
+  @override
+  String get syncSkippedMessage =>
+      'Another sync was already running, or this device isn\'t signed in to sync. Try again, and sign in again if this keeps happening.';
+
+  @override
+  String get syncSessionTitle => 'Couldn\'t connect to sync';
+
+  @override
+  String get syncSessionMessage =>
+      'Check your connection and try again. If this keeps happening, sign in again.';
+
+  @override
+  String get syncKeyTitle => 'Sign in again to sync';
+
+  @override
+  String get syncKeyMessage =>
+      'The key that protects your synced notes isn\'t unlocked on this device. Signing in again unlocks it.';
+
+  @override
+  String get syncFailedTitle => 'Sync failed';
+
+  @override
+  String get syncFailedMessage =>
+      'Your notes are still on this device. Check your connection and try again.';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String get syncTryAgain => 'Try again';
+
+  @override
+  String get syncSignIn => 'Sign in again';
+
+  @override
+  String get syncSignInDialogTitle => 'Sign in again?';
+
+  @override
+  String get syncSignInDialogMessage =>
+      'You\'ll be signed out and taken to the sign-in screen. Your encrypted notes stay on this device.';
+
+  @override
+  String get syncNowTooltip => 'Upload your changes and get new ones';
+
+  @override
+  String get syncPrivacy =>
+      'Only encrypted data is synced. Your secret key is never sent unencrypted.';
 }

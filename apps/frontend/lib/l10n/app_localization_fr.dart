@@ -1220,4 +1220,98 @@ class AppLocalizationsFr extends AppLocalizations {
   String avatarPresetSemantics(int index) {
     return 'Avatar prédéfini $index';
   }
+
+  @override
+  String get syncSection => 'Synchronisation';
+
+  @override
+  String get syncIdleTitle => 'Synchronisation automatique';
+
+  @override
+  String get syncIdleMessage =>
+      'Elle se lance d\'elle-même quand c\'est possible. Vous pouvez aussi synchroniser maintenant.';
+
+  @override
+  String get syncRunningTitle => 'Synchronisation…';
+
+  @override
+  String get syncRunningMessage =>
+      'Vous pouvez continuer à utiliser l\'application.';
+
+  @override
+  String get syncDoneTitle => 'Synchronisation terminée';
+
+  @override
+  String get syncDoneConflictsTitle => 'Synchronisé avec des conflits';
+
+  @override
+  String syncCounts(int pushed, int pulled) {
+    return 'Envoyées : $pushed · Reçues : $pulled';
+  }
+
+  @override
+  String get syncNoChanges => 'Rien n\'a été envoyé ni reçu.';
+
+  @override
+  String syncConflicts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes en conflit n\'ont pas été envoyées.',
+      one: '1 note en conflit n\'a pas été envoyée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncSkippedTitle => 'Rien n\'a été synchronisé';
+
+  @override
+  String get syncSkippedMessage =>
+      'Une autre synchronisation était déjà en cours, ou cet appareil n\'est pas connecté au service. Réessayez, puis reconnectez-vous si cela se reproduit.';
+
+  @override
+  String get syncSessionTitle => 'Connexion au service impossible';
+
+  @override
+  String get syncSessionMessage =>
+      'Vérifiez votre connexion et réessayez. Si cela se reproduit, reconnectez-vous.';
+
+  @override
+  String get syncKeyTitle => 'Reconnectez-vous pour synchroniser';
+
+  @override
+  String get syncKeyMessage =>
+      'La clé qui protège vos notes synchronisées n\'est pas déverrouillée sur cet appareil. Une nouvelle connexion la déverrouille.';
+
+  @override
+  String get syncFailedTitle => 'Échec de la synchronisation';
+
+  @override
+  String get syncFailedMessage =>
+      'Vos notes sont toujours sur cet appareil. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get syncNow => 'Synchroniser';
+
+  @override
+  String get syncTryAgain => 'Réessayer';
+
+  @override
+  String get syncSignIn => 'Se reconnecter';
+
+  @override
+  String get syncSignInDialogTitle => 'Se reconnecter ?';
+
+  @override
+  String get syncSignInDialogMessage =>
+      'Vous serez déconnecté et redirigé vers l\'écran de connexion. Vos notes chiffrées restent sur cet appareil.';
+
+  @override
+  String get syncNowTooltip =>
+      'Envoyer vos modifications et recevoir les nouvelles';
+
+  @override
+  String get syncPrivacy =>
+      'Seules des données chiffrées sont synchronisées. Votre clé secrète n\'est jamais envoyée sans être chiffrée.';
 }
