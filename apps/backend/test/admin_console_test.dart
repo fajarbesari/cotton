@@ -810,6 +810,41 @@ void main() {
           reason: 'same TOTP step must not be accepted twice');
     });
 
+    test('MFA disable rejects replayed TOTP step with machine-detectable code', () async {
+      seedAdmin();
+      final token = ((await adminLogin())['body']
+          as Map<String, dynamic>)['accessToken'] as String;
+      final enroll = await app.requestJson(
+        'POST', '/admin/v1/auth/mfa/enroll', bearerToken: token);
+      final secret =
+          ((enroll['body'] as Map<String, dynamic>)['secret_base32'] as String);
+      final confirmCode = Totp.codeAt(secret);
+      final confirm = await app.requestJson('POST', '/admin/v1/auth/mfa/confirm',
+          bearerToken: token, body: {'code': confirmCode});
+      expect(confirm['status'], 200);
+
+      // Same TOTP window step was consumed by confirm; disable must reject it
+      // as a replay (not as a generic invalid code) so UI can guide the user.
+      final usedStep = app.db.findAdminUserById('admin-1')!.mfaLastUsedStep!;
+      final replayTime =
+          DateTime.fromMillisecondsSinceEpoch(usedStep * 30 * 1000, isUtc: true);
+      final replayCode = Totp.codeAt(secret, time: replayTime);
+      final replay = await app.requestJson(
+        'POST',
+        '/admin/v1/auth/mfa/disable',
+        bearerToken: token,
+        body: {'code': replayCode, 'reason': 'replay check'},
+      );
+      expect(replay['status'], 400);
+      final body = replay['body'] as Map<String, dynamic>;
+      expect(body['code'], 'mfa_code_replayed');
+      expect(body['error'], contains('Wait for the next code'));
+
+      // MFA must still be enabled (replay was rejected, not accepted).
+      final me = await app.requestJson('GET', '/admin/v1/me', bearerToken: token);
+      expect((me['body'] as Map<String, dynamic>)['admin']['mfa_enabled'], isTrue);
+    });
+
     test('confirm revokes other admin sessions but keeps current', () async {
       seedAdmin();
       final login1 = await adminLogin();
@@ -1952,6 +1987,122 @@ void main() {
       expect(combined.contains('otpauth_uri'), isFalse);
       expect(combined.contains('recovery_codes'), isFalse);
       expect(combined.contains('mfa_secret'), isFalse);
+    });
+
+    test('owner can change admin user role (happy path, no-op, invalid, non-owner forbidden)', () async {
+      seedAdmin(id: 'owner-1', username: 'owner', password: 'owner-password-123', role: 'owner');
+      seedAdmin(id: 'ops-1', username: 'ops1', password: 'ops-password-123', role: 'ops');
+
+      final ownerLogin = await app.requestJson('POST', '/admin/v1/auth/login', body: {
+        'username': 'owner',
+        'password': 'owner-password-123',
+      });
+      expect(ownerLogin['status'], 200);
+      final ownerToken =
+          (ownerLogin['body'] as Map<String, dynamic>)['accessToken'] as String;
+
+      // Create a target admin to mutate.
+      final create = await app.requestJson(
+        'POST',
+        '/admin/v1/admin-users',
+        bearerToken: ownerToken,
+        body: {
+          'username': 'aud1',
+          'password': 'aud-password-123',
+          'role': 'auditor',
+          'reason': 'create auditor',
+        },
+      );
+      expect(create['status'], 201);
+      final audId =
+          ((create['body'] as Map<String, dynamic>)['admin'] as Map<String, dynamic>)['id'] as String;
+
+      // Non-owner forbidden.
+      final opsLogin = await app.requestJson('POST', '/admin/v1/auth/login', body: {
+        'username': 'ops1',
+        'password': 'ops-password-123',
+      });
+      final opsToken = (opsLogin['body'] as Map<String, dynamic>)['accessToken'] as String;
+      final denied = await app.requestJson(
+        'POST',
+        '/admin/v1/admin-users/$audId/role',
+        bearerToken: opsToken,
+        body: {'role': 'ops', 'reason': 'should not work'},
+      );
+      expect(denied['status'], 403);
+
+      // Invalid role.
+      final badRole = await app.requestJson(
+        'POST',
+        '/admin/v1/admin-users/$audId/role',
+        bearerToken: ownerToken,
+        body: {'role': 'superadmin', 'reason': 'bad role'},
+      );
+      expect(badRole['status'], 400);
+
+      // Happy path: auditor -> support_readonly, revokes target sessions.
+      final audLogin = await app.requestJson('POST', '/admin/v1/auth/login', body: {
+        'username': 'aud1',
+        'password': 'aud-password-123',
+      });
+      expect(audLogin['status'], 200);
+      final audToken =
+          (audLogin['body'] as Map<String, dynamic>)['accessToken'] as String;
+      final changed = await app.requestJson(
+        'POST',
+        '/admin/v1/admin-users/$audId/role',
+        bearerToken: ownerToken,
+        body: {'role': 'support_readonly', 'reason': 'least privilege'},
+      );
+      expect(changed['status'], 200);
+      final changedBody = changed['body'] as Map<String, dynamic>;
+      expect(changedBody['ok'], isTrue);
+      expect(changedBody['sessionsRevoked'], isTrue);
+      expect((changedBody['admin'] as Map<String, dynamic>)['role'], 'support_readonly');
+
+      // Target session should be revoked by privilege change.
+      final meAfter = await app.requestJson('GET', '/admin/v1/me', bearerToken: audToken);
+      expect(meAfter['status'], 401);
+
+      // Same-role/no-op: no session revocation, returns noop.
+      final ownerToken2 = (await app.requestJson('POST', '/admin/v1/auth/login', body: {
+        'username': 'owner',
+        'password': 'owner-password-123',
+      }))['body']['accessToken'] as String;
+      final same = await app.requestJson(
+        'POST',
+        '/admin/v1/admin-users/$audId/role',
+        bearerToken: ownerToken2,
+        body: {'role': 'support_readonly', 'reason': 'confirm same role'},
+      );
+      expect(same['status'], 200);
+      final sameBody = same['body'] as Map<String, dynamic>;
+      expect(sameBody['ok'], isTrue);
+      expect(sameBody['sessionsRevoked'], isFalse);
+      expect(sameBody['noop'], isTrue);
+
+      // Audit contains role change entries.
+      final audit = await app.requestJson(
+        'GET',
+        '/admin/v1/audit?action=admin.admin_user.role_change&limit=50',
+        bearerToken: ownerToken2,
+      );
+      expect(audit['status'], 200);
+      final items = ((audit['body'] as Map<String, dynamic>)['items'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(items.any((e) => e['targetId'] == audId && e['outcome'] == 'success'), isTrue);
+      final deniedAudit = await app.requestJson(
+        'GET',
+        '/admin/v1/audit?action=admin.authz.denied&limit=50',
+        bearerToken: ownerToken2,
+      );
+      expect(deniedAudit['status'], 200);
+      final deniedItems = ((deniedAudit['body'] as Map<String, dynamic>)['items'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(
+        deniedItems.any((e) => e['targetId'] == audId),
+        isTrue,
+      );
     });
 
     test('owner can list admin users and reset MFA; non-owner denied', () async {
