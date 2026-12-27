@@ -41,12 +41,21 @@ export function mfaSetup({ ondone }) {
       }));
       showKey(data);
     } catch (error) {
-      problem.replaceChildren(notice('bad', 'Could not start the setup', error.code === 'invalid_credentials' ? 'That code did not work. Each code works once, so wait for the next one.' : errorText(error)));
+      const staleCode = error.code === 'invalid_credentials' || error.code === 'invalid_code' || error.code === 'mfa_code_replayed';
+      if (old && staleCode) {
+        old.input.value = '';
+        old.input.focus();
+      }
+      problem.replaceChildren(notice('bad', 'Could not start the setup', staleCode
+        ? 'That code did not work. Each code works only once. If you just used a code, wait for your authenticator app to show a new 6-digit code (they change about every 30 seconds), then try again.'
+        : errorText(error)));
     }
   });
   box.append(
     h('p', { class: 'muted' }, 'You need an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or 1Password. The key is shown once, so have the app ready.'),
-    old, problem, h('div', { class: 'actions' }, start),
+    ...(old ? [old] : []),
+    problem,
+    h('div', { class: 'actions' }, start),
   );
 
   function showKey(data) {
@@ -73,7 +82,8 @@ export function mfaSetup({ ondone }) {
         usesCode.set(true);
         ondone(result.recovery_codes ?? []);
       } catch (error) {
-        code.input.select();
+        code.input.value = '';
+        code.input.focus();
         failed.replaceChildren(notice('bad', null, errorText(error)));
       }
     });
