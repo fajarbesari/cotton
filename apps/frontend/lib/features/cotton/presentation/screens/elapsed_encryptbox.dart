@@ -1,4 +1,4 @@
-﻿import 'package:cotton/core/utils/responsive.dart';
+import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/elapsed_vault_controller.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/countdown.dart';
@@ -7,8 +7,8 @@ import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class ElapsedcottonScreen extends ConsumerWidget {
-  const ElapsedcottonScreen({super.key});
+class ElapsedCottonScreen extends ConsumerWidget {
+  const ElapsedCottonScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -107,7 +107,7 @@ class ElapsedcottonScreen extends ConsumerWidget {
                   return ListView.separated(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     itemCount: state.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       return PageBodyContainer(
                         maxWidth: CottonLayout.maxPageWidth,

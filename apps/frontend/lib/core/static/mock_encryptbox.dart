@@ -11,8 +11,8 @@ class MockEncryptbox {
 
   final now = DateTime.now();
 
-  List<cotton> get cottons => [
-    cotton(
+  List<Cotton> get cottons => [
+    Cotton(
       id: UuidValue.fromString('1'),
       userId: 1,
       body: "cotton message 1",
@@ -20,7 +20,7 @@ class MockEncryptbox {
       isCompleted: false,
       importanceLevel: ImportanceLevel.levelOne,
     ),
-    cotton(
+    Cotton(
       id: UuidValue.fromString('2'),
       userId: 1,
       body: "cotton message 2",
@@ -28,7 +28,7 @@ class MockEncryptbox {
       isCompleted: true,
       importanceLevel: ImportanceLevel.levelTwo,
     ),
-    cotton(
+    Cotton(
       id: UuidValue.fromString('3'),
       userId: 1,
       body: "cotton message 3",
@@ -36,7 +36,7 @@ class MockEncryptbox {
       isCompleted: false,
       importanceLevel: ImportanceLevel.levelThree,
     ),
-    cotton(
+    Cotton(
       id: UuidValue.fromString('4'),
       userId: 1,
       body: "cotton message 4",
@@ -44,7 +44,7 @@ class MockEncryptbox {
       isCompleted: true,
       importanceLevel: ImportanceLevel.levelFour,
     ),
-    cotton(
+    Cotton(
       id: UuidValue.fromString('5'),
       userId: 1,
       body: "cotton message 5",
@@ -52,7 +52,7 @@ class MockEncryptbox {
       isCompleted: false,
       importanceLevel: ImportanceLevel.levelOne,
     ),
-    cotton(
+    Cotton(
       id: UuidValue.fromString('6'),
       userId: 1,
       body: "cotton message 6",
@@ -60,7 +60,7 @@ class MockEncryptbox {
       isCompleted: true,
       importanceLevel: ImportanceLevel.levelTwo,
     ),
-    cotton(
+    Cotton(
       id: UuidValue.fromString('7'),
       userId: 1,
       body: "cotton message 7",
@@ -68,7 +68,7 @@ class MockEncryptbox {
       isCompleted: false,
       importanceLevel: ImportanceLevel.levelThree,
     ),
-    cotton(
+    Cotton(
       id: UuidValue.fromString('8'),
       userId: 1,
       body: "cotton message 8",
@@ -76,7 +76,7 @@ class MockEncryptbox {
       isCompleted: true,
       importanceLevel: ImportanceLevel.levelFour,
     ),
-    cotton(
+    Cotton(
       id: UuidValue.fromString('9'),
       userId: 1,
       body: "cotton message 9",
@@ -84,7 +84,7 @@ class MockEncryptbox {
       isCompleted: false,
       importanceLevel: ImportanceLevel.levelOne,
     ),
-    cotton(
+    Cotton(
       id: UuidValue.fromString('10'),
       userId: 1,
       body: "cotton message 10",
@@ -94,7 +94,7 @@ class MockEncryptbox {
     ),
   ];
 
-  Future<List<cotton>> mockCrypotes(int userId) async {
+  Future<List<Cotton>> mockCrypotes(int userId) async {
     return cottons.where((e) => e.userId == userId).toList();
   }
 

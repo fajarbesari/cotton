@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:cotton/features/authentication/providers/current_user_controller.dart';
 import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
 import 'package:cotton/features/dashboard/domain/models/dashboard_model.dart';
-import 'package:cotton/core/usesCase/date_and_time_use_case.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../../core/locator_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -26,7 +25,6 @@ abstract class DashboardState with _$DashboardState {
 
 @riverpod
 class DashboardController extends _$DashboardController {
-  final _dateAndTime = locator<DateAndTimeUseCase>();
   final _dashboard = locator<DashboardModel>();
 
   bool _loading = false;

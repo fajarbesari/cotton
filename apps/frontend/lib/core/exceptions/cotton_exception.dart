@@ -1,9 +1,9 @@
-class cottonException implements Exception {
+class CottonException implements Exception {
   final String message;
   final Object? exception;
   final String? code;
 
-  cottonException(this.message, [this.exception, this.code]);
+  CottonException(this.message, [this.exception, this.code]);
 
   @override
   String toString() {
@@ -13,14 +13,14 @@ class cottonException implements Exception {
   }
 }
 
-class AuthException extends cottonException {
+class AuthException extends CottonException {
   AuthException(super.message, [super.exception, super.code]);
 }
 
-class CryptoException extends cottonException {
+class CryptoException extends CottonException {
   CryptoException(super.message, [super.exception, super.code]);
 }
 
-class StorageException extends cottonException {
+class StorageException extends CottonException {
   StorageException(super.message, [super.exception, super.code]);
 }

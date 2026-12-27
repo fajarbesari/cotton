@@ -5,7 +5,7 @@ import 'package:cotton/repositories/encryptbox_repository.dart';
 import '../../../../core/locator_service.dart';
 
 class DashboardModel {
-  final cottonsRepository = locator<cottonRepository>();
+  final cottonsRepository = locator<CottonRepository>();
   final _encryptBoxRepository = locator<EncryptBoxRepository>();
 
   Future<int> total(int userId) async {

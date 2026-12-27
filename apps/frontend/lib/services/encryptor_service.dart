@@ -13,7 +13,7 @@ class EncryptorService {
 
   Cipher? _algorithm;
   SecretKey? _secretKey;
-  List<int>? _modifiedKey;
+  List<int>? modifiedKey;
 
   bool get isInitialized => _algorithm != null && _secretKey != null;
 
@@ -33,8 +33,6 @@ class EncryptorService {
     return value;
   }
 
-  List<int>? get modifiedKey => _modifiedKey;
-  set modifiedKey(List<int>? value) => _modifiedKey = value;
 
   static const String cipherKey = 'CIPHER_KEY';
   static const String secretKeyKey = 'SECRET_KEY';
@@ -93,7 +91,7 @@ class EncryptorService {
     try {
       await _ensureInitialized();
       final sc = await secretKeyHelper.keyChanger(algorithm, secretKey);
-      _modifiedKey = await sc.extractBytes();
+      modifiedKey = await sc.extractBytes();
 
       final wand = await algorithm.newCipherWandFromSecretKey(sc);
       return await wand.encryptString(cotton);

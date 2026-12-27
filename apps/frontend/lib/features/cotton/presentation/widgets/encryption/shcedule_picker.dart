@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cotton/core/utils/extensions_date_time.dart';
 import 'package:cotton/features/cotton/providers/current_encryption_controller.dart';
 import 'package:cotton/features/cotton/providers/schedule_options_provider.dart';
@@ -85,7 +86,7 @@ class SchedulePicker extends HookConsumerWidget {
                   label: l10n?.pickTime ?? 'Pick time',
                   variant: CottonButtonVariant.text,
                   height: 36,
-                  onPressed: () { pick(); },
+                  onPressed: () { unawaited(pick()); },
                 ),
               ],
             ),

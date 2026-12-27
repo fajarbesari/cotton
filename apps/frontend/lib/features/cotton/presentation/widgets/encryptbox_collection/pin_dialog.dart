@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton_ui/cotton_ui.dart';
@@ -17,7 +17,6 @@ class PinDialogDecryption extends ConsumerWidget {
     final pin = state.pin;
     final l10n = AppLocalizations.of(context);
     final wrongPin = state.isPinValid == false && (state.error == null);
-    final p = CottonPalette.of(context);
 
     ref.listen(decryptionControllerProvider, (_, value) {
       if (value.isPinValid == true) {
@@ -71,7 +70,7 @@ class PinDialogDecryption extends ConsumerWidget {
                       Navigator.of(context).pop(false);
                       unawaited(router.push('/createPin'));
                     } else {
-                      router.pushReplacement('/createPin');
+                      unawaited(router.pushReplacement('/createPin'));
                     }
                   },
                 ),
@@ -82,7 +81,7 @@ class PinDialogDecryption extends ConsumerWidget {
             obscureText: true,
             onChanged: (value) {
               if (value.length == 7) {
-                notifier.pinValidation(value);
+                unawaited(notifier.pinValidation(value));
               }
             },
             onCompleted: (value) => notifier.pinValidation(value),

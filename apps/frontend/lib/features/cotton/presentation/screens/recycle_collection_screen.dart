@@ -1,4 +1,5 @@
-﻿import 'package:cotton/core/utils/extensions_date_time.dart';
+import 'dart:async';
+import 'package:cotton/core/utils/extensions_date_time.dart';
 import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/recycle_encryptbox_controller.dart';
 import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
@@ -196,7 +197,7 @@ class _RecycleTile extends ConsumerWidget {
                   height: 40,
                   icon: Icons.restore_rounded,
                   onPressed: () {
-                    restore();
+                    unawaited(restore());
                   },
                 ),
               ),
@@ -208,7 +209,7 @@ class _RecycleTile extends ConsumerWidget {
                   height: 40,
                   icon: Icons.delete_forever_rounded,
                   onPressed: () {
-                    destroy();
+                    unawaited(destroy());
                   },
                 ),
               ),

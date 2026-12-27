@@ -3,8 +3,8 @@ import 'package:cotton/core/static/text_themize.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class cottonIconTextButton extends ConsumerWidget {
-  const cottonIconTextButton({
+class CottonIconTextButton extends ConsumerWidget {
+  const CottonIconTextButton({
     super.key,
     required this.onPressed,
     required this.label,

@@ -7,59 +7,59 @@ class ThemeModel {
 
   final String _themeModeKey = 'themeMode';
 
-  late cottonThemeMode currentMode;
+  late CottonThemeMode currentMode;
 
   // initialize thememode from secure storage
-  Future<cottonThemeMode> initialize() async {
+  Future<CottonThemeMode> initialize() async {
     final themeModeString = await _prefs.get(_themeModeKey);
 
     // if no exist, return default (system)
     if (themeModeString == null || themeModeString.isEmpty) {
-      currentMode = cottonThemeMode.system;
+      currentMode = CottonThemeMode.system;
       await _prefs.send(_themeModeKey, currentMode.name);
       return currentMode;
     }
 
-    currentMode = cottonThemeMode.fromString(themeModeString);
+    currentMode = CottonThemeMode.fromString(themeModeString);
 
     return currentMode;
   }
 
   // toggle theme and persist to secure storage
-  Future<cottonThemeMode> toggleTheme() async {
+  Future<CottonThemeMode> toggleTheme() async {
     switch (currentMode) {
-      case cottonThemeMode.light:
-        currentMode = cottonThemeMode.dark;
+      case CottonThemeMode.light:
+        currentMode = CottonThemeMode.dark;
         break;
-      case cottonThemeMode.dark:
-        currentMode = cottonThemeMode.system;
+      case CottonThemeMode.dark:
+        currentMode = CottonThemeMode.system;
         break;
-      case cottonThemeMode.system:
-        currentMode = cottonThemeMode.light;
+      case CottonThemeMode.system:
+        currentMode = CottonThemeMode.light;
         break;
     }
 
     // store to secure storage
     await _prefs.send(_themeModeKey, currentMode.name);
 
-    Logging.messages('stored current theme', LoggingInfo.SUCCESS);
+    Logging.messages('stored current theme', LoggingInfo.success);
 
     return currentMode;
   }
 }
 
 // an enum to be saved in the secure storage
-enum cottonThemeMode {
+enum CottonThemeMode {
   light,
   dark,
   system;
 
-  const cottonThemeMode();
+  const CottonThemeMode();
 
-  static cottonThemeMode fromString(String value) {
-    return cottonThemeMode.values.firstWhere(
+  static CottonThemeMode fromString(String value) {
+    return CottonThemeMode.values.firstWhere(
       (theme) => theme.name == value,
-      orElse: () => cottonThemeMode.system,
+      orElse: () => CottonThemeMode.system,
     );
   }
 }

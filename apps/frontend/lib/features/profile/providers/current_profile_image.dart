@@ -51,7 +51,7 @@ class CurrentProfileImage extends _$CurrentProfileImage {
   /// Any previously stored custom file is cleaned up.
   Future<void> setFromPreset(String assetName) async {
     if (!AvatarStore.isAssetValue(assetName)) {
-      throw cottonException('Unknown preset avatar "$assetName"');
+      throw CottonException('Unknown preset avatar "$assetName"');
     }
     await _store.writeValue(assetName);
     _apply(assetName, AssetImage(assetName));
@@ -59,13 +59,13 @@ class CurrentProfileImage extends _$CurrentProfileImage {
 
   /// Persists the image behind [sourcePath] (a path returned by [AvatarPicker])
   /// as the new local avatar: read → compress/resize → store → cleanup old.
-  /// Throws [cottonException] when the source is missing, unreadable or is not
+  /// Throws [CottonException] when the source is missing, unreadable or is not
   /// a decodable image.
   Future<void> setFromPickedFile(String sourcePath) async {
     final value = await _store.saveFromSource(sourcePath);
     final resolved = await _store.resolve(value);
     if (resolved == null) {
-      throw cottonException('Could not load the avatar that was just saved');
+      throw CottonException('Could not load the avatar that was just saved');
     }
     _apply(value, resolved);
   }
@@ -84,13 +84,13 @@ class CurrentProfileImage extends _$CurrentProfileImage {
       if (resolved == null) {
         Logging.messages(
           'stored avatar could not be resolved, using default',
-          LoggingInfo.WARNING,
+          LoggingInfo.warning,
         );
         return;
       }
       _apply(value, resolved);
     } catch (e) {
-      Logging.messages('avatar restore failed: $e', LoggingInfo.FAIL);
+      Logging.messages('avatar restore failed: $e', LoggingInfo.fail);
     }
   }
 

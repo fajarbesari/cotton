@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cotton/features/cotton/providers/current_encryption_controller.dart';
 import 'package:cotton/features/authentication/providers/current_user_controller.dart';
 import 'package:cotton/features/cotton/domain/entities/cotton.dart';
@@ -54,7 +55,7 @@ class EncryptionButton extends ConsumerWidget {
       }
 
       final reminderEnabled = ref.read(scheduleReminderEnabledProvider);
-      final newCotton = cotton(
+      final newCotton = Cotton(
         id: Uuid().v8obj(),
         userId: currentUser!.id!,
         body: note.text,
@@ -79,7 +80,7 @@ class EncryptionButton extends ConsumerWidget {
       icon: Icons.lock_outline_rounded,
       expand: true,
       isLoading: state.isLoading == true,
-      onPressed: state.isLoading == true ? null : () { onEncryption(); },
+      onPressed: state.isLoading == true ? null : () { unawaited(onEncryption()); },
     );
   }
 }

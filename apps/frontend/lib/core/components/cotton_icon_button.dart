@@ -1,8 +1,8 @@
 import '../static/text_themize.dart';
 import 'package:material_ui/material_ui.dart';
 
-class cottonIconButton extends StatelessWidget {
-  const cottonIconButton({
+class CottonIconButton extends StatelessWidget {
+  const CottonIconButton({
     super.key,
     required this.icon,
     required this.onPressed,

@@ -6,7 +6,7 @@ part of 'cotton.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_cotton _$cottonFromJson(Map<String, dynamic> json) => _cotton(
+_Cotton _$CottonFromJson(Map<String, dynamic> json) => _Cotton(
   id: const UuidValueConverter().fromJson(json['id'] as String),
   userId: (json['userId'] as num).toInt(),
   body: json['body'] as String,
@@ -19,7 +19,7 @@ _cotton _$cottonFromJson(Map<String, dynamic> json) => _cotton(
       ImportanceLevel.levelFour,
 );
 
-Map<String, dynamic> _$cottonToJson(_cotton instance) => <String, dynamic>{
+Map<String, dynamic> _$CottonToJson(_Cotton instance) => <String, dynamic>{
   'id': const UuidValueConverter().toJson(instance.id),
   'userId': instance.userId,
   'body': instance.body,

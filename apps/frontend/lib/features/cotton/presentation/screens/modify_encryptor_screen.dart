@@ -1,4 +1,5 @@
-﻿import 'package:cotton/core/utils/responsive.dart';
+import 'dart:async';
+import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/current_cipher_controller.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/services/encryptor_service.dart';
@@ -172,7 +173,7 @@ class GenerateScreetKey extends HookConsumerWidget {
             onPressed: state.isLoading == true
                 ? null
                 : () {
-                    onGenerate();
+                    unawaited(onGenerate());
                   },
           ),
         ],

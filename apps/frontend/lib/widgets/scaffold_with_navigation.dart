@@ -1,4 +1,4 @@
-﻿// for implementing shell route, persisted navbar
+// for implementing shell route, persisted navbar
 import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/presentation/screens/modify_encryptor_screen.dart';
 import 'package:cotton/features/profile/presentation/screens/modify_profile_screen.dart';
@@ -116,7 +116,7 @@ class _NavDest {
 final List<NavigationBottomBar> navbar = [
   NavigationBottomBar(
     path: '/cotton',
-    child: cottonScreen(),
+    child: CottonScreen(),
     label: 'Home',
     icon: Icons.home_outlined,
     activatedIcon: Icons.home_rounded,
@@ -128,7 +128,7 @@ final List<NavigationBottomBar> navbar = [
     icon: Icons.shield_outlined,
     activatedIcon: Icons.shield_rounded,
     routes: [
-      GoRoute(path: '/create', builder: (_, _) => CreatecottonScreen()),
+      GoRoute(path: '/create', builder: (_, _) => CreateCottonScreen()),
     ],
   ),
   NavigationBottomBar(

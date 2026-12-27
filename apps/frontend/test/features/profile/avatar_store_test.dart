@@ -196,7 +196,7 @@ void main() {
     test('refuses to persist unknown value shapes', () async {
       await expectLater(
         store.writeValue('not-a-valid-avatar-value'),
-        throwsA(isA<cottonException>()),
+        throwsA(isA<CottonException>()),
       );
     });
 
@@ -219,11 +219,11 @@ void main() {
       expect(storedFiles(), hasLength(1));
     });
 
-    test('throws a clear cottonException for a missing source path', () async {
+    test('throws a clear CottonException for a missing source path', () async {
       final missing = '${tempDir.path}${Platform.pathSeparator}nope.jpg';
       await expectLater(
         store.saveFromSource(missing),
-        throwsA(isA<cottonException>().having(
+        throwsA(isA<CottonException>().having(
           (e) => e.message,
           'message',
           contains('does not exist'),
@@ -234,13 +234,13 @@ void main() {
       expect(storedFiles(), isEmpty);
     });
 
-    test('throws a clear cottonException for undecodable bytes', () async {
+    test('throws a clear CottonException for undecodable bytes', () async {
       final junk = File('${tempDir.path}${Platform.pathSeparator}junk.bin');
       await junk.writeAsBytes(Uint8List.fromList([1, 2, 3, 4, 5]));
 
       await expectLater(
         store.saveFromSource(junk.path),
-        throwsA(isA<cottonException>()),
+        throwsA(isA<CottonException>()),
       );
       expect(prefs.store[AvatarStore.profileImageKey], isNull);
     });
@@ -287,10 +287,10 @@ void main() {
       expect(decoded.height, 48);
     });
 
-    test('non-image bytes are rejected with cottonException', () async {
+    test('non-image bytes are rejected with CottonException', () async {
       await expectLater(
         store.saveFromBytes(Uint8List.fromList([9, 9])),
-        throwsA(isA<cottonException>()),
+        throwsA(isA<CottonException>()),
       );
       expect(prefs.store[AvatarStore.profileImageKey], isNull);
     });

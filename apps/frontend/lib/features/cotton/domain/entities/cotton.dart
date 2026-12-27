@@ -6,18 +6,18 @@ part 'cotton.freezed.dart';
 part 'cotton.g.dart';
 
 @freezed
-abstract class cotton with _$cotton {
-  const factory cotton({
+abstract class Cotton with _$Cotton {
+  const factory Cotton({
     @UuidValueConverter() required UuidValue id,
     required int userId,
     required String body,
     DateTime? createdAt,
     @Default(false) bool isCompleted,
     @Default(ImportanceLevel.levelFour) ImportanceLevel importanceLevel,
-  }) = _cotton;
+  }) = _Cotton;
 
-  factory cotton.fromJson(Map<String, dynamic> json) =>
-      _$cottonFromJson(json);
+  factory Cotton.fromJson(Map<String, dynamic> json) =>
+      _$CottonFromJson(json);
 }
 
 enum ImportanceLevel {
@@ -45,7 +45,7 @@ enum ImportanceLevel {
   }
 }
 
-extension cottonDbX on cotton {
+extension CottonDbX on Cotton {
   /// Convert to a [Map<String, dynamic>] for sqflite
   Map<String, dynamic> toDbMap() => {
     "id": id.toString(),
@@ -57,7 +57,7 @@ extension cottonDbX on cotton {
   };
 
   /// Reconstruct from a sqflite row
-  static cotton fromDbMap(Map<String, dynamic> map) => cotton(
+  static Cotton fromDbMap(Map<String, dynamic> map) => Cotton(
     id: UuidValue.fromString(map['id'] as String),
     userId: map["userId"] as int,
     body: map["body"] as String,

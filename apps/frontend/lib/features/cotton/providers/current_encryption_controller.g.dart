@@ -43,7 +43,7 @@ final class CurrentEncryptionControllerProvider
 }
 
 String _$currentEncryptionControllerHash() =>
-    r'41b3a3bff84ec36484e72a7c83c62cd2fe58b186';
+    r'98aeec6788f540b537aa545dc3b4276eeceaf035';
 
 abstract class _$CurrentEncryptionController
     extends $Notifier<EncryptionState> {

@@ -203,7 +203,7 @@ void main() {
 
     await expectLater(
       notifier.setFromPreset('avatars/hacked.jpg'),
-      throwsA(isA<cottonException>()),
+      throwsA(isA<CottonException>()),
     );
     expect(prefs.store[AvatarStore.profileImageKey], isNull);
   });
@@ -239,7 +239,7 @@ void main() {
 
     await expectLater(
       notifier.setFromPickedFile(missing),
-      throwsA(isA<cottonException>()),
+      throwsA(isA<CottonException>()),
     );
 
     final state = container.read(currentProfileImageProvider);

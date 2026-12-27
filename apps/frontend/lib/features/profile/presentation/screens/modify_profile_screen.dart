@@ -1,4 +1,5 @@
-﻿import 'package:cotton/core/providers/text_editing_provider.dart';
+import 'dart:async';
+import 'package:cotton/core/providers/text_editing_provider.dart';
 import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/page_body_container.dart';
@@ -80,7 +81,7 @@ class ModifyProfileScreen extends HookConsumerWidget {
                   expand: true,
                   onPressed: isValid
                       ? () {
-                          onModify();
+                          unawaited(onModify());
                         }
                       : null,
                 ),
@@ -119,7 +120,7 @@ class _ModifyForm extends HookConsumerWidget {
       // Defer to after frame so TextFields are mounted.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (didPrefill.value) return;
-        username.text = u.login.username ?? '';
+        username.text = u.login.username;
         firstname.text = u.firstname ?? '';
         lastname.text = u.lastname ?? '';
         didPrefill.value = true;

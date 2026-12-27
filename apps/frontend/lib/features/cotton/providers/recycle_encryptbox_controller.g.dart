@@ -43,7 +43,7 @@ final class RecycleEncryptBoxControllerProvider
 }
 
 String _$recycleEncryptBoxControllerHash() =>
-    r'a84cfbb083fde1cbbf95d21e87964c3b4d750622';
+    r'99b57c752d25a2c9fa558bff0fa2d8b74ca2bc7c';
 
 abstract class _$RecycleEncryptBoxController
     extends $Notifier<List<EncryptBox>> {

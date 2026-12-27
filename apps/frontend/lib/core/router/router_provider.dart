@@ -59,7 +59,7 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: '/elapsedEncryptBox',
-        builder: (context, state) => ElapsedcottonScreen(),
+        builder: (context, state) => ElapsedCottonScreen(),
       ),
 
       StatefulShellRoute.indexedStack(
@@ -86,7 +86,6 @@ GoRouter router(Ref ref) {
     ],
 
     redirect: (_, state) {
-      print(refreshable.value);
       if (!refreshable.value.allowedPath.contains(state.fullPath)) {
         return refreshable.value.redirectPath;
       }

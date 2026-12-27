@@ -1,4 +1,4 @@
-﻿import 'package:cotton/core/utils/responsive.dart';
+import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/current_cipher_controller.dart';
 import 'package:cotton/features/profile/providers/current_theme_controller.dart';
 import 'package:cotton/core/usesCase/theme_model.dart';
@@ -147,9 +147,9 @@ class ThemePreferences extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final theme = ref.watch(currentThemeControllerProvider);
     final name = switch (theme) {
-      cottonThemeMode.light => l10n?.themeLight ?? 'Light',
-      cottonThemeMode.dark => l10n?.themeDark ?? 'Dark',
-      cottonThemeMode.system => l10n?.themeSystem ?? 'System',
+      CottonThemeMode.light => l10n?.themeLight ?? 'Light',
+      CottonThemeMode.dark => l10n?.themeDark ?? 'Dark',
+      CottonThemeMode.system => l10n?.themeSystem ?? 'System',
     };
     return CottonCard(
       padding: const EdgeInsets.all(16),

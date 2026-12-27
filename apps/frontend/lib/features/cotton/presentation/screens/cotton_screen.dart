@@ -18,8 +18,8 @@ import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class cottonScreen extends HookConsumerWidget {
-  const cottonScreen({super.key});
+class CottonScreen extends HookConsumerWidget {
+  const CottonScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -103,7 +103,7 @@ class NearestContainer extends HookConsumerWidget {
         near.encryptBox,
         context,
         onDue: () {
-          ref.read(currentNearestEncryptBoxControllerProvider.notifier).refresh();
+          unawaited(ref.read(currentNearestEncryptBoxControllerProvider.notifier).refresh());
         },
       );
     });

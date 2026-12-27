@@ -255,7 +255,7 @@ class _AvatarChangeContentState extends ConsumerState<AvatarChangeContent> {
   /// covers failures thrown while saving.
   String _messageFor(Object error, {required String fallback}) {
     final l10n = _l10n;
-    final text = (error is cottonException ? error.message : error.toString())
+    final text = (error is CottonException ? error.message : error.toString())
         .toLowerCase();
     if (error is PlatformException) {
       final code = error.code.toLowerCase();

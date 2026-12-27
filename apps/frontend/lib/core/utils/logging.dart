@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
+
 class Logging {
   final String message;
-  LoggingInfo? loggingInfo = LoggingInfo.DEBUG;
+  LoggingInfo? loggingInfo = LoggingInfo.debug;
   DateTime? logAt;
 
   Logging({required this.message, this.loggingInfo, this.logAt});
@@ -10,13 +12,13 @@ class Logging {
 
   static void messages(
     String msg, [
-    LoggingInfo? loggingInfo = LoggingInfo.DEBUG,
-  ]) => print(Logging._msg(msg: msg, loggingInfo: loggingInfo).toString());
+    LoggingInfo? loggingInfo = LoggingInfo.debug,
+  ]) => debugPrint(Logging._msg(msg: msg, loggingInfo: loggingInfo).toString());
 
   @override
   String toString() {
-    return '[${loggingInfo?.name}] $message ${logAt?.toIso8601String()}';
+    return '[${loggingInfo?.name.toUpperCase()}] $message ${logAt?.toIso8601String()}';
   }
 }
 
-enum LoggingInfo { WARNING, DEBUG, FAIL, SUCCESS }
+enum LoggingInfo { warning, debug, fail, success }

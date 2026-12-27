@@ -40,7 +40,7 @@ class CurrentEncryptionController extends _$CurrentEncryptionController {
   }
 
   Future<EncryptBox?> encryption(
-    cotton cotton,
+    Cotton cotton,
     DateTime? scheduleAt, {
     bool reminderEnabled = true,
   }) async {

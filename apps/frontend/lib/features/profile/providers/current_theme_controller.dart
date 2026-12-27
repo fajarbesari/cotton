@@ -11,17 +11,17 @@ class CurrentThemeController extends _$CurrentThemeController {
   final _theme = locator<ThemeModel>();
 
   @override
-  cottonThemeMode build() {
+  CottonThemeMode build() {
     // Preloaded in main(); fall back to async init to avoid a theme flash.
     try {
       return _theme.currentMode;
     } catch (_) {
       unawaited(initialize());
-      return cottonThemeMode.system;
+      return CottonThemeMode.system;
     }
   }
 
-  cottonThemeMode get current => _theme.currentMode;
+  CottonThemeMode get current => _theme.currentMode;
 
   Future<void> initialize() async {
     final theme = await _theme.initialize();

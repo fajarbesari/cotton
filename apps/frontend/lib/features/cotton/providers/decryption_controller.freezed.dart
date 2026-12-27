@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$DecryptionState {
 
- EncryptBox? get encryptBox; cotton? get decryptedCotton; Pin? get pin; bool? get isPinValid; bool? get isLoading; String? get error;
+ EncryptBox? get encryptBox; Cotton? get decryptedCotton; Pin? get pin; bool? get isPinValid; bool? get isLoading; String? get error;
 /// Create a copy of DecryptionState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -51,11 +51,11 @@ abstract mixin class $DecryptionStateCopyWith<$Res>  {
   factory $DecryptionStateCopyWith(DecryptionState value, $Res Function(DecryptionState) _then) = _$DecryptionStateCopyWithImpl;
 @useResult
 $Res call({
- EncryptBox? encryptBox, cotton? decryptedCotton, Pin? pin, bool? isPinValid, bool? isLoading, String? error
+ EncryptBox? encryptBox, Cotton? decryptedCotton, Pin? pin, bool? isPinValid, bool? isLoading, String? error
 });
 
 
-$EncryptBoxCopyWith<$Res>? get encryptBox;$cottonCopyWith<$Res>? get decryptedCotton;$PinCopyWith<$Res>? get pin;
+$EncryptBoxCopyWith<$Res>? get encryptBox;$CottonCopyWith<$Res>? get decryptedCotton;$PinCopyWith<$Res>? get pin;
 
 }
 /// @nodoc
@@ -72,7 +72,7 @@ class _$DecryptionStateCopyWithImpl<$Res>
   return _then(DecryptionState(
 encryptBox: freezed == encryptBox ? _self.encryptBox : encryptBox // ignore: cast_nullable_to_non_nullable
 as EncryptBox?,decryptedCotton: freezed == decryptedCotton ? _self.decryptedCotton : decryptedCotton // ignore: cast_nullable_to_non_nullable
-as cotton?,pin: freezed == pin ? _self.pin : pin // ignore: cast_nullable_to_non_nullable
+as Cotton?,pin: freezed == pin ? _self.pin : pin // ignore: cast_nullable_to_non_nullable
 as Pin?,isPinValid: freezed == isPinValid ? _self.isPinValid : isPinValid // ignore: cast_nullable_to_non_nullable
 as bool?,isLoading: freezed == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
 as bool?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
@@ -95,12 +95,12 @@ $EncryptBoxCopyWith<$Res>? get encryptBox {
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$cottonCopyWith<$Res>? get decryptedCotton {
+$CottonCopyWith<$Res>? get decryptedCotton {
     if (_self.decryptedCotton == null) {
     return null;
   }
 
-  return $cottonCopyWith<$Res>(_self.decryptedCotton!, (value) {
+  return $CottonCopyWith<$Res>(_self.decryptedCotton!, (value) {
     return _then(_self.copyWith(decryptedCotton: value));
   });
 }/// Create a copy of DecryptionState
@@ -197,7 +197,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( EncryptBox? encryptBox,  cotton? decryptedCotton,  Pin? pin,  bool? isPinValid,  bool? isLoading,  String? error)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( EncryptBox? encryptBox,  Cotton? decryptedCotton,  Pin? pin,  bool? isPinValid,  bool? isLoading,  String? error)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DecryptionState() when $default != null:
 return $default(_that.encryptBox,_that.decryptedCotton,_that.pin,_that.isPinValid,_that.isLoading,_that.error);case _:
@@ -218,7 +218,7 @@ return $default(_that.encryptBox,_that.decryptedCotton,_that.pin,_that.isPinVali
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( EncryptBox? encryptBox,  cotton? decryptedCotton,  Pin? pin,  bool? isPinValid,  bool? isLoading,  String? error)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( EncryptBox? encryptBox,  Cotton? decryptedCotton,  Pin? pin,  bool? isPinValid,  bool? isLoading,  String? error)  $default,) {final _that = this;
 switch (_that) {
 case _DecryptionState():
 return $default(_that.encryptBox,_that.decryptedCotton,_that.pin,_that.isPinValid,_that.isLoading,_that.error);case _:
@@ -238,7 +238,7 @@ return $default(_that.encryptBox,_that.decryptedCotton,_that.pin,_that.isPinVali
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( EncryptBox? encryptBox,  cotton? decryptedCotton,  Pin? pin,  bool? isPinValid,  bool? isLoading,  String? error)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( EncryptBox? encryptBox,  Cotton? decryptedCotton,  Pin? pin,  bool? isPinValid,  bool? isLoading,  String? error)?  $default,) {final _that = this;
 switch (_that) {
 case _DecryptionState() when $default != null:
 return $default(_that.encryptBox,_that.decryptedCotton,_that.pin,_that.isPinValid,_that.isLoading,_that.error);case _:
@@ -257,7 +257,7 @@ class _DecryptionState implements DecryptionState {
   
 
 @override final  EncryptBox? encryptBox;
-@override final  cotton? decryptedCotton;
+@override final  Cotton? decryptedCotton;
 @override final  Pin? pin;
 @override final  bool? isPinValid;
 @override final  bool? isLoading;
@@ -295,11 +295,11 @@ abstract mixin class _$DecryptionStateCopyWith<$Res> implements $DecryptionState
   factory _$DecryptionStateCopyWith(_DecryptionState value, $Res Function(_DecryptionState) _then) = __$DecryptionStateCopyWithImpl;
 @override @useResult
 $Res call({
- EncryptBox? encryptBox, cotton? decryptedCotton, Pin? pin, bool? isPinValid, bool? isLoading, String? error
+ EncryptBox? encryptBox, Cotton? decryptedCotton, Pin? pin, bool? isPinValid, bool? isLoading, String? error
 });
 
 
-@override $EncryptBoxCopyWith<$Res>? get encryptBox;@override $cottonCopyWith<$Res>? get decryptedCotton;@override $PinCopyWith<$Res>? get pin;
+@override $EncryptBoxCopyWith<$Res>? get encryptBox;@override $CottonCopyWith<$Res>? get decryptedCotton;@override $PinCopyWith<$Res>? get pin;
 
 }
 /// @nodoc
@@ -316,7 +316,7 @@ class __$DecryptionStateCopyWithImpl<$Res>
   return _then(_DecryptionState(
 encryptBox: freezed == encryptBox ? _self.encryptBox : encryptBox // ignore: cast_nullable_to_non_nullable
 as EncryptBox?,decryptedCotton: freezed == decryptedCotton ? _self.decryptedCotton : decryptedCotton // ignore: cast_nullable_to_non_nullable
-as cotton?,pin: freezed == pin ? _self.pin : pin // ignore: cast_nullable_to_non_nullable
+as Cotton?,pin: freezed == pin ? _self.pin : pin // ignore: cast_nullable_to_non_nullable
 as Pin?,isPinValid: freezed == isPinValid ? _self.isPinValid : isPinValid // ignore: cast_nullable_to_non_nullable
 as bool?,isLoading: freezed == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
 as bool?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
@@ -340,12 +340,12 @@ $EncryptBoxCopyWith<$Res>? get encryptBox {
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$cottonCopyWith<$Res>? get decryptedCotton {
+$CottonCopyWith<$Res>? get decryptedCotton {
     if (_self.decryptedCotton == null) {
     return null;
   }
 
-  return $cottonCopyWith<$Res>(_self.decryptedCotton!, (value) {
+  return $CottonCopyWith<$Res>(_self.decryptedCotton!, (value) {
     return _then(_self.copyWith(decryptedCotton: value));
   });
 }/// Create a copy of DecryptionState

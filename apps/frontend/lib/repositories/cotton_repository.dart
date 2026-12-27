@@ -11,14 +11,14 @@ import '../features/cotton/domain/entities/encryptbox.dart';
 import '../services/encryptor_service.dart';
 import '../services/sqflite_service.dart';
 
-class cottonRepository {
+class CottonRepository {
   final SqfliteService _sqfliteService = locator<SqfliteService>();
   final EncryptorService _encryptor = locator<EncryptorService>();
 
   Cipher get cipher => _encryptor.algorithm;
   List<int>? get modifiedSecretKey => _encryptor.modifiedKey;
 
-  Future<List<cotton>> getById(int userId) async {
+  Future<List<Cotton>> getById(int userId) async {
     final records = await _sqfliteService.take(
       SqfliteService.databasecottonTableName,
       where: 'userId = ?',
@@ -30,7 +30,7 @@ class cottonRepository {
         .where((e) => e.deletedAt == null)
         .toList();
 
-    final cottons = <cotton>[];
+    final cottons = <Cotton>[];
     var skipped = 0;
     for (final box in encryptboxes) {
       try {
@@ -47,13 +47,13 @@ class cottonRepository {
       }
     }
     if (skipped > 0) {
-      dev.log('Skipped  undecryptable/corrupted record(s) for userId=', name: 'cottonRepository');
+      dev.log('Skipped  undecryptable/corrupted record(s) for userId=', name: 'CottonRepository');
     }
 
     return cottons;
   }
 
-  Future<EncryptBox> updateById(int encryptBoxId, cotton updatedcotton) async {
+  Future<EncryptBox> updateById(int encryptBoxId, Cotton updatedcotton) async {
     try {
       final records = await _sqfliteService.take(
         SqfliteService.databasecottonTableName,
@@ -90,13 +90,13 @@ class cottonRepository {
 
       return EncryptBoxDbX.fromDbMap(result);
     } catch (e) {
-      if (e is cottonException) rethrow;
+      if (e is CottonException) rethrow;
       throw StorageException('Encryptbox with id $encryptBoxId could not be updated', e, 'storage.encryptbox_update_failed');
     }
   }
 
   Future<EncryptBox> encryption(
-    cotton cotton,
+    Cotton cotton,
     DateTime? scheduleAt, {
     bool reminderEnabled = true,
   }) async {
@@ -130,17 +130,17 @@ class cottonRepository {
       );
       return EncryptBoxDbX.fromDbMap(result);
     } catch (e) {
-      if (e is cottonException) rethrow;
+      if (e is CottonException) rethrow;
       throw StorageException('Failed to encrypt and store cotton', e, 'storage.encryptbox_insert_failed');
     }
   }
 
-  cotton _decodecotton(Map<String, dynamic> map) {
+  Cotton _decodecotton(Map<String, dynamic> map) {
     // Supports both Freezed JSON and legacy/db-map shapes.
     try {
-      return cotton.fromJson(map);
+      return Cotton.fromJson(map);
     } catch (_) {
-      return cottonDbX.fromDbMap(map);
+      return CottonDbX.fromDbMap(map);
     }
   }
 }

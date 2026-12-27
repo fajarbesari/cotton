@@ -42,7 +42,7 @@ final class CurrentLanguageControllerProvider
 }
 
 String _$currentLanguageControllerHash() =>
-    r'e3b7f2ea0a0059309cc1791f2a77fc953b55f44b';
+    r'14b381ee567ca91709e1f6bd46f9ddfcc96ded65';
 
 abstract class _$CurrentLanguageController extends $Notifier<Lang?> {
   Lang? build();
