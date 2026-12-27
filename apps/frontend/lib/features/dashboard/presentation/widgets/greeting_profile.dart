@@ -68,10 +68,12 @@ class GreetingProfile extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Clock(
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: p.textSecondary,
-                          ),
+                    Flexible(
+                      child: Clock(
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              color: p.textSecondary,
+                            ),
+                      ),
                     ),
                   ],
                 ),

@@ -41,7 +41,7 @@ class CardDashboard extends StatelessWidget {
       showBorder: true,
       padding: const EdgeInsets.all(16),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ExcludeSemantics(
@@ -54,7 +54,7 @@ class CardDashboard extends StatelessWidget {
               child: Icon(icon, color: p.primaryOnSurface, size: 20),
             ),
           ),
-          const SizedBox(height: 12),
+          const Spacer(),
           if (isLoading)
             const CottonSkeleton(height: 32, width: 56)
           else
@@ -67,11 +67,13 @@ class CardDashboard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 6),
-          Text(
-            description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: descStyle,
+          Flexible(
+            child: Text(
+              description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: descStyle,
+            ),
           ),
         ],
       ),

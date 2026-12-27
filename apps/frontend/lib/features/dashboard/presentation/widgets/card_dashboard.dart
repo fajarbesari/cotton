@@ -47,7 +47,7 @@ class DashboardGrid extends HookConsumerWidget {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= CottonBreakpoints.medium;
         final crossAxisCount = wide ? 4 : 2;
-        final aspect = wide ? 1.25 : 1.0;
+        final aspect = wide ? 1.25 : 0.9;
         return GridView.count(
           physics: const NeverScrollableScrollPhysics(),
           shrinkWrap: true,
