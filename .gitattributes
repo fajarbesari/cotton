@@ -1,2 +1,2 @@
-﻿# Ensure shell scripts keep LF line endings (deployed/executed on Linux hosts).
+# Ensure shell scripts keep LF line endings (deployed/executed on Linux hosts).
 *.sh text eol=lf
