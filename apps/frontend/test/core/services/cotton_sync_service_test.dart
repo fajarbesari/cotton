@@ -919,6 +919,125 @@ void main() {
     });
   });
 
+  group('a note the server already has', () {
+    const at = '2026-03-01T00:00:00.000Z';
+    late Database db;
+    late FakeSecureStorage storage;
+    late int pushes;
+
+    setUp(() async {
+      db = await _openTestDb();
+      storage = _signedInStorage();
+      pushes = 0;
+    });
+    tearDown(() => db.close());
+
+    /// Syncs with a server that answers every push with its own record.
+    Future<CottonSyncResult> sync({
+      required String updatedAt,
+      List<int> nonce = const [9, 9],
+    }) {
+      final client = MockClient((request) async {
+        final Object body;
+        if (request.url.path == '/v1/sync/pull') {
+          body = {'items': <Object>[], 'hasMore': false};
+        } else {
+          pushes++;
+          body = {
+            'accepted': <Object>[],
+            'conflicts': [
+              {
+                'id': _remoteId,
+                'reason': 'conflict_lww_or_ownership',
+                'server': {
+                  'id': _remoteId,
+                  'algorithm': 'xchacha20',
+                  'codecrypt': 1,
+                  'cipherText': [1, 2, 3],
+                  'nonce': nonce,
+                  'mac': [8, 8],
+                  'deletedAt': updatedAt,
+                  'reminderEnabled': true,
+                  'updatedAt': updatedAt,
+                },
+              },
+            ],
+          };
+        }
+        return http.Response(
+          jsonEncode(body),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      return CottonSyncService(
+        CottonApiClient(client: client, baseUrl: 'http://localhost:3000'),
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      ).syncNow(db);
+    }
+
+    Future<void> insertDeleted() => db.insert(
+      'encryptbox',
+      _localRow(id: 1, updatedAt: at, deletedAt: at),
+    );
+
+    test('stays in the recycle bin and is not pushed again', () async {
+      await insertDeleted();
+
+      final result = await sync(updatedAt: at);
+      await sync(updatedAt: at);
+
+      expect(result.ok, isTrue);
+      expect(result.conflicts, 0);
+      expect(await db.query('encryptbox'), hasLength(1));
+      expect(storage.store[_scoped('cotton.sync.lastPushAt')], at);
+      expect(pushes, 1);
+    });
+
+    test('is purged when it was to be deleted forever', () async {
+      await insertDeleted();
+      await db.insert('sync_outbox', {
+        'entity': 'encryptbox',
+        'local_id': 1,
+        'remote_id': _remoteId,
+        'op': 'destroy',
+        'updated_at': at,
+        'deleted_at': at,
+        'payload_json': jsonEncode({
+          'algorithm': 'xchacha20',
+          'codecrypt': 1,
+          'cipherText': [1, 2, 3],
+          'nonce': [9, 9],
+          'mac': [8, 8],
+          'deletedAt': at,
+          'reminderEnabled': true,
+          'updatedAt': at,
+        }),
+        'created_at': at,
+      });
+
+      await sync(updatedAt: at);
+
+      expect(await db.query('encryptbox'), isEmpty);
+      expect(await db.query('sync_outbox'), isEmpty);
+    });
+
+    test('a newer deletion elsewhere still removes it', () async {
+      await insertDeleted();
+      final result = await sync(updatedAt: '2026-03-02T00:00:00.000Z');
+      expect(result.conflicts, 1);
+      expect(await db.query('encryptbox'), isEmpty);
+    });
+
+    test('other content with the same time is a real conflict', () async {
+      await insertDeleted();
+      final result = await sync(updatedAt: at, nonce: [5, 5]);
+      expect(result.conflicts, 1);
+      expect(storage.store, isNot(contains(_scoped('cotton.sync.lastPushAt'))));
+    });
+  });
+
   group('note keys', () {
     const noteKey = [
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, //

@@ -850,10 +850,19 @@ class CottonSyncService {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      final conflictItems = ((res['conflicts'] as List?) ?? const [])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+      final sent = {for (final item in chunk) item['id']: item};
+      final conflictItems = <Map<String, dynamic>>[];
+      for (final raw in ((res['conflicts'] as List?) ?? const []).whereType<Map>()) {
+        final conflict = Map<String, dynamic>.from(raw);
+        final id = conflict['id'];
+        if (id is String && _isSameVersion(sent[id], conflict['server'])) {
+          // The server already has exactly this. Applying it as a conflict
+          // would purge a note that is only in the recycle bin.
+          acceptedIds.add(id);
+        } else {
+          conflictItems.add(conflict);
+        }
+      }
 
       for (final a in acceptedItems) {
         final id = a['id'];
@@ -924,6 +933,22 @@ class CottonSyncService {
     await _markOutboxAttempts(db, outboxByRemoteId, acceptedIds: acceptedIds, conflictIds: conflictIds);
 
     return _PushStats(pushed, conflicts);
+  }
+
+  /// Whether the server's record is the one just sent. A new encryption always
+  /// has a new nonce, so the content itself need not be compared.
+  static bool _isSameVersion(Map<String, dynamic>? sent, Object? server) {
+    if (sent == null || server is! Map) return false;
+    bool sameMoment(String key) =>
+        _parseDate(sent[key]) == _parseDate(server[key]);
+    bool sameBytes(String key) =>
+        server[key] is List &&
+        listEquals(_decodeBytes(sent[key]), _decodeBytes(server[key]));
+    return sent['updatedAt'] != null &&
+        sameMoment('updatedAt') &&
+        sameMoment('deletedAt') &&
+        sameBytes('nonce') &&
+        sameBytes('mac');
   }
 
   static DateTime? _computePushWatermark({

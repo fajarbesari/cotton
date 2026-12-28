@@ -2175,9 +2175,9 @@ class AppDb {
         // idempotent even if timestamps were clamped/normalized differently.
         a.keyVersion == b.keyVersion &&
         a.dekWrapAlg == b.dekWrapAlg &&
-        a.dekWrapNonce == b.dekWrapNonce &&
-        a.dekWrapCipherText == b.dekWrapCipherText &&
-        a.dekWrapMac == b.dekWrapMac;
+        // Clients wrap the note key again for every push, with a new nonce, so
+        // the wrapped bytes differ although the key inside is the same.
+        (a.dekWrapCipherText == null) == (b.dekWrapCipherText == null);
   }
 
   /// LWW upsert by updatedAt. Returns the stored record and whether it was accepted.

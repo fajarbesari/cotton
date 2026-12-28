@@ -17,6 +17,7 @@ import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/core/locator_service.dart';
 import 'package:cotton/core/services/cotton_sync_service.dart';
 import 'package:cotton/features/cotton/domain/entities/cotton.dart';
+import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
 import 'package:cotton/repositories/cotton_repository.dart';
 import 'package:cotton/repositories/encryptbox_repository.dart';
 import 'package:cotton/services/encryptor_service.dart';
@@ -248,6 +249,8 @@ class Device {
     await _boxes.deleteById(id);
   }
 
+  Future<List<EncryptBox>> recycled() => _boxes.recycle(1);
+
   Future<void> restore(int id) async {
     await _tick();
     await _boxes.restoreById(id);
@@ -470,6 +473,40 @@ void main() {
     expect(await a.notes(), isEmpty);
   });
 
+  test('a note recycled on a second device can be restored later', () async {
+    final user = newUser();
+    final a = await Device.create();
+    await a.signIn(user);
+    await a.add('from A');
+    await a.doSync();
+    final b = await Device.create();
+    await b.signIn(user);
+    expect((await b.doSync()).conflicts, 0);
+    await b.add('from B');
+    await b.doSync();
+
+    final id = await b.idOf('from A');
+    await b.recycle(id);
+    for (var i = 0; i < 3; i++) {
+      expect((await b.doSync()).conflicts, 0);
+      expect((await b.recycled()).map((box) => box.id), [id]);
+    }
+    await b.restore(id);
+    await b.doSync();
+    await a.doSync();
+    expect(await a.notes(), ['from A', 'from B']);
+    expect(await b.notes(), ['from A', 'from B']);
+
+    // Deleting forever from the bin still reaches the other device.
+    await b.recycle(id);
+    await b.doSync();
+    await b.destroy(id);
+    await b.doSync();
+    expect(await b.recycled(), isEmpty);
+    await a.doSync();
+    expect(await a.db.query('encryptbox'), hasLength(1));
+  });
+
   test('users on different devices do not affect each other', () async {
     final a = await Device.create();
     final b = await Device.create();
@@ -617,7 +654,9 @@ void main() {
       EncryptBoxRepository(),
     );
     await after.signIn(user);
-    expect((await after.doSync()).pushed, 0);
+    await after.doSync();
+    final onServer = (await a.api.pullSync(limit: 100))['items'] as List;
+    expect(onServer, hasLength(1), reason: 'the unreadable note stays here');
     await after.add('written afterwards');
     await after.doSync();
 

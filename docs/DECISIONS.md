@@ -34,6 +34,7 @@ Dokumen kerja untuk TODO 1-3. Keputusan security-critical di bawah sudah diputus
   - Pagination: `limit` (max 500), response `nextSince` + `hasMore`.
   - Urutan pull memakai waktu terima server (`received_at`, selalu naik), bukan `updatedAt` dari client, supaya perubahan yang terlambat diunggah (device offline) tetap sampai ke device lain. Cursor bersifat opaque bagi client.
   - Conflict resolution: **LWW (last-write-wins)** berdasarkan `updatedAt`; tie/older => conflict, server record authoritative. Tombstone (`deletedAt`) ikut tersync.
+  - Push ulang record yang sama bukan konflik, walau envelope DEK-nya dibungkus ulang (nonce baru tiap push). Client juga tidak menerapkan "konflik" yang isinya sama persis: tombstone server bisa berarti hanya di recycle bin, dan server tidak membedakannya dari hapus permanen.
   - Ownership per-user enforced; server menolak overwrite lintas user.
   - `updatedAt` future-skew di-clamp (max +5 menit) untuk mitigasi abuse clock skew.
 - **ID strategy sync:** client-provided **string ID (UUID direkomendasikan)** sebagai identitas canonical sync untuk encryptbox; backend menerima string ID non-UUID legacy untuk kompatibilitas/migrasi. SQLite schema tetap TEXT PK (UUID-friendly).
