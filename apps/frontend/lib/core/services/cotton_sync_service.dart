@@ -74,6 +74,10 @@ class CottonSyncService {
 
   Future<void>? _inFlight;
   Timer? _debounce;
+  final _pulledNotes = StreamController<void>.broadcast();
+
+  /// Fires when a sync changed notes on this device, so screens can reload.
+  Stream<void> get pulledNotes => _pulledNotes.stream;
   UnlockedAmk? _cachedAmk;
 
   /// IDs that releases before random remote IDs gave to a local row. They are
@@ -563,6 +567,7 @@ class CottonSyncService {
 
   void dispose() {
     _debounce?.cancel();
+    unawaited(_pulledNotes.close());
   }
 
   /// Best-effort sync. Never throws to callers that want fire-and-forget.
@@ -647,9 +652,15 @@ class CottonSyncService {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      for (final item in items) {
-        final applied = await _applyRemoteItem(db, item);
-        if (applied) pulled++;
+      final before = pulled;
+      try {
+        for (final item in items) {
+          final applied = await _applyRemoteItem(db, item);
+          if (applied) pulled++;
+        }
+      } finally {
+        // Also when a later note fails: the earlier ones are stored.
+        if (pulled > before && !_pulledNotes.isClosed) _pulledNotes.add(null);
       }
 
       // Advance cursor only after the whole page was applied successfully.

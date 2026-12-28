@@ -4,6 +4,7 @@ import 'package:cotton/core/router/router_provider.dart';
 import 'package:cotton/features/authentication/providers/auth_controller.dart';
 import 'package:cotton/features/cotton/providers/current_localization_controller.dart';
 import 'package:cotton/features/cotton/providers/os_notification_service_provider.dart';
+import 'package:cotton/features/cotton/providers/refresh_after_pull.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -91,6 +92,7 @@ class _MainApp extends HookConsumerWidget {
     final locale = ref.watch(currentLocalizationControllerProvider);
 
     final route = ref.watch(routerProvider);
+    ref.watch(refreshAfterPullProvider);
 
     // Registering asks for the emailed code, and so does signing in to an
     // account that was created offline.

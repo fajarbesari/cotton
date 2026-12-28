@@ -29,6 +29,9 @@ class DashboardController extends _$DashboardController {
 
   bool _loading = false;
 
+  /// The notes changed while they were being counted: count them again.
+  bool _stale = false;
+
   @override
   DashboardState build() {
     ref.listen(currentUserControllerProvider, (_, next) {
@@ -39,14 +42,19 @@ class DashboardController extends _$DashboardController {
 
     final userId = ref.read(currentUserControllerProvider).value?.id;
     if (userId != null) {
-      unawaited(initialize());
+      // Not before build returns: there is no state to update until then.
+      unawaited(Future.microtask(initialize));
     }
 
     return const DashboardState();
   }
 
   Future<void> initialize() async {
-    if (_loading) return;
+    if (!ref.mounted) return;
+    if (_loading) {
+      _stale = true;
+      return;
+    }
     final userId = ref.read(currentUserControllerProvider).value?.id;
     if (userId == null) return;
 
@@ -75,6 +83,10 @@ class DashboardController extends _$DashboardController {
       state = state.copyWith(isLoading: false, error: 'Could not load vault overview');
     } finally {
       _loading = false;
+      if (_stale) {
+        _stale = false;
+        if (ref.mounted) unawaited(initialize());
+      }
     }
   }
 
