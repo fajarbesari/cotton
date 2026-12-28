@@ -131,6 +131,9 @@ void main() {
     final subscription =
         container.listen(currentProfileImageProvider, (_, _) {});
     addTearDown(subscription.close);
+    // Restoring reads real files, which takes longer on a busy machine than
+    // pumping the event queue does.
+    await container.read(currentProfileImageProvider.notifier).initialize();
     await pumpEventQueue();
     return container;
   }
