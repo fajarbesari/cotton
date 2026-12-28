@@ -276,6 +276,50 @@ void main() {
       expect(pulled['cipherText'], [1, 2, 3]);
     });
 
+    test('a record whose key was wrapped again is still the same record',
+        () async {
+      Map<String, Object?> wrapped(String wrap, {int keyVersion = 1}) => {
+            ...box(
+              id: 'wrap1',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+              deletedAt: '2026-01-01T00:00:00.000Z',
+            ),
+            'keyVersion': keyVersion,
+            'dekWrapAlg': 'aes-256-gcm',
+            'dekWrapNonce': wrap,
+            'dekWrapCipherText': wrap,
+            'dekWrapMac': wrap,
+          };
+      Future<Map<String, dynamic>> push(Map<String, Object?> item) async {
+        final res = await app.requestJson(
+          'POST',
+          '/api/sync/push',
+          bearerToken: tokenA,
+          body: {
+            'items': [item],
+          },
+        );
+        return res['body'] as Map<String, dynamic>;
+      }
+
+      await push(wrapped('Zmlyc3Q='));
+
+      final again = await push(wrapped('c2Vjb25k'));
+      expect(again['conflicts'], isEmpty);
+      final accepted = (again['accepted'] as List).single as Map;
+      expect(accepted['dekWrapCipherText'], 'Zmlyc3Q=', reason: 'unchanged');
+
+      // Another account key, or no key at all, is a real difference.
+      final rotated = await push(wrapped('c2Vjb25k', keyVersion: 2));
+      expect(rotated['conflicts'], hasLength(1));
+      final keyless = await push(box(
+        id: 'wrap1',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        deletedAt: '2026-01-01T00:00:00.000Z',
+      ));
+      expect(keyless['conflicts'], hasLength(1));
+    });
+
     test('pull then push back same records does not produce conflicts', () async {
       await app.requestJson('POST', '/api/sync/push', bearerToken: tokenA, body: {
         'items': [
