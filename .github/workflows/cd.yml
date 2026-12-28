@@ -56,14 +56,21 @@ jobs:
         id: meta_tag
         shell: bash
         run: |
+          set -euo pipefail
           short_sha="$(echo "${{ github.sha }}" | cut -c1-7)"
+          pubspec_version="$(grep '^version:' apps/frontend/pubspec.yaml | sed 's/version:[[:space:]]*//' | tr -d '\r' | cut -d'+' -f1)"
+          build_number="${{ github.run_number }}"
           echo "tag=sha-${short_sha}" >> "$GITHUB_OUTPUT"
           echo "short_sha=${short_sha}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${build_number}" >> "$GITHUB_OUTPUT"
+          echo "pubspec_version=${pubspec_version}" >> "$GITHUB_OUTPUT"
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             version="${GITHUB_REF_NAME#v}"
             echo "version=${version}" >> "$GITHUB_OUTPUT"
+            echo "build_name=${version}" >> "$GITHUB_OUTPUT"
           else
             echo "version=sha-${short_sha}" >> "$GITHUB_OUTPUT"
+            echo "build_name=${pubspec_version}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Java (Android build)
@@ -85,7 +92,10 @@ jobs:
           set -euo pipefail
           flutter --version
           flutter pub get
-          flutter build apk --release --dart-define=COTTON_API_BASE_URL="$PUBLIC_BASE_URL"
+          flutter build apk --release \
+            --build-name="${{ steps.meta_tag.outputs.build_name }}" \
+            --build-number="${{ steps.meta_tag.outputs.build_number }}" \
+            --dart-define=COTTON_API_BASE_URL="$PUBLIC_BASE_URL"
           mkdir -p ../../dist/apk
           cp build/app/outputs/flutter-apk/app-release.apk ../../dist/apk/cotton.apk
           cp build/app/outputs/flutter-apk/app-release.apk "../../dist/apk/cotton-release-${{ steps.meta_tag.outputs.version }}.apk"
@@ -246,6 +256,7 @@ jobs:
             echo "- Landing page image: \`${{ steps.names.outputs.landing_page }}\`"
             echo "- SHA tag: \`sha-${{ steps.meta_tag.outputs.short_sha }}\`"
             echo "- Ref: \`${{ github.ref }}\`"
+            echo "- Android version: \`${{ steps.meta_tag.outputs.build_name }}+${{ steps.meta_tag.outputs.build_number }}\`"
             echo "- Android APK artifact: \`cotton-android-apk-${{ steps.meta_tag.outputs.short_sha }}\`"
             echo "- Landing page APK URL (when deployed): \`/downloads/cotton.apk\`"
             echo ""
