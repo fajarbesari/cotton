@@ -94,6 +94,17 @@ class NoteKeyVault {
     return raw;
   }
 
+  /// The length of a wrapped key, readable without opening it. Null when
+  /// [wrapped] is not in the form made by [wrap].
+  static int? keyLengthOf(String wrapped) {
+    if (_versionOf(wrapped) == null) return null;
+    try {
+      return base64Decode(wrapped.split('.')[3]).length;
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Lets a user compare account keys without showing the key itself.
   Future<String> fingerprint(DatabaseExecutor db, int userId) async {
     final ring = await _locked(() => _readOrCreate(db, userId));

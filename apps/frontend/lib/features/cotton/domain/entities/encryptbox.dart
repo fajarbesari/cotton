@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../../../services/note_cipher.dart';
+import '../../../../services/note_key_vault.dart';
+
 part 'encryptbox.freezed.dart';
 part 'encryptbox.g.dart';
 
@@ -47,25 +50,36 @@ extension EncryptBoxDbX on EncryptBox {
     "reminderEnabled": reminderEnabled ? 1 : 0,
   };
 
-  static EncryptBox fromDbMap(Map<String, dynamic> map) => EncryptBox(
-    id: map["id"] as int?,
-    algorithm: map['algorithm'],
-    userId: map["userId"] as int,
-    codecrypt: map["codecrypt"],
-    cipherText: List<int>.from(jsonDecode(map["cipherText"] as String)),
-    nonce: List<int>.from(jsonDecode(map["nonce"] as String)),
-    mac: List<int>.from(jsonDecode(map["mac"] as String)),
-    secretKey: List<int>.from(jsonDecode(map["secretKey"] as String)),
-    wrappedKey: map["wrappedKey"] as String?,
-    latestDecryptionAt: map["latestDecryptionAt"] != null
-        ? DateTime.parse(map["latestDecryptionAt"] as String)
-        : null,
-    scheduleAt: map["scheduleAt"] != null
-        ? DateTime.parse(map["scheduleAt"] as String)
-        : null,
-    deletedAt: map["deletedAt"] != null
-        ? DateTime.parse(map["deletedAt"] as String)
-        : null,
-    reminderEnabled: (map["reminderEnabled"] as int?) != 0,
-  );
+  static EncryptBox fromDbMap(Map<String, dynamic> map) {
+    final nonce = List<int>.from(jsonDecode(map["nonce"] as String));
+    final secretKey = List<int>.from(jsonDecode(map["secretKey"] as String));
+    final wrappedKey = map["wrappedKey"] as String?;
+    return EncryptBox(
+      id: map["id"] as int?,
+      algorithm: CipherX.repairName(
+        map['algorithm'] as String,
+        keyLength: wrappedKey == null
+            ? secretKey.length
+            : NoteKeyVault.keyLengthOf(wrappedKey),
+        nonceLength: nonce.length,
+      ),
+      userId: map["userId"] as int,
+      codecrypt: map["codecrypt"],
+      cipherText: List<int>.from(jsonDecode(map["cipherText"] as String)),
+      nonce: nonce,
+      mac: List<int>.from(jsonDecode(map["mac"] as String)),
+      secretKey: secretKey,
+      wrappedKey: wrappedKey,
+      latestDecryptionAt: map["latestDecryptionAt"] != null
+          ? DateTime.parse(map["latestDecryptionAt"] as String)
+          : null,
+      scheduleAt: map["scheduleAt"] != null
+          ? DateTime.parse(map["scheduleAt"] as String)
+          : null,
+      deletedAt: map["deletedAt"] != null
+          ? DateTime.parse(map["deletedAt"] as String)
+          : null,
+      reminderEnabled: (map["reminderEnabled"] as int?) != 0,
+    );
+  }
 }

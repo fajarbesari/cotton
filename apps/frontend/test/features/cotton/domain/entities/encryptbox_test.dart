@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -81,6 +83,55 @@ void main() {
       };
 
       expect(() => EncryptBoxDbX.fromDbMap(bad), throwsA(isA<FormatException>()));
+    });
+
+    group('a shortened algorithm name from an earlier web release', () {
+      Map<String, dynamic> row({
+        required int nonce,
+        int key = 0,
+        String? wrappedKey,
+      }) => {
+        ...sample().toDbMap(),
+        'algorithm': 'minified:Zd',
+        'nonce': '${List.filled(nonce, 1)}',
+        'secretKey': '${List.filled(key, 2)}',
+        'wrappedKey': wrappedKey,
+      };
+      String wrapped(int key) =>
+          '1.3.bm9uY2U=.${base64Encode(List.filled(key, 9))}.bWFj';
+
+      for (final (name, key, nonce) in [
+        ('AesGcm', 16, 12),
+        ('Chacha20', 32, 12),
+        ('Xchacha20', 32, 24),
+      ]) {
+        test('is read as $name', () {
+          for (final map in [
+            row(nonce: nonce, key: key),
+            row(nonce: nonce, wrappedKey: wrapped(key)),
+          ]) {
+            final box = EncryptBoxDbX.fromDbMap(map);
+            expect(box.algorithm, name);
+            expect(box.toDbMap()['algorithm'], name);
+          }
+        });
+      }
+
+      test('stays when the lengths fit no cipher', () {
+        for (final map in [
+          row(nonce: 12),
+          row(nonce: 7, key: 16),
+          row(nonce: 12, wrappedKey: 'damaged'),
+          row(nonce: 12, wrappedKey: '1.1.n.?.m'),
+        ]) {
+          expect(EncryptBoxDbX.fromDbMap(map).algorithm, 'minified:Zd');
+        }
+      });
+
+      test('other names are never changed', () {
+        final map = {...row(nonce: 12, key: 16), 'algorithm': 'Future'};
+        expect(EncryptBoxDbX.fromDbMap(map).algorithm, 'Future');
+      });
     });
 
     test('happy path: JSON serialization roundtrip', () {
