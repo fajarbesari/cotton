@@ -7,9 +7,16 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 class SecretKeyView extends HookConsumerWidget {
-  const SecretKeyView({super.key, required this.secretKey});
+  const SecretKeyView({
+    super.key,
+    required this.secretKey,
+    this.alignEnd = false,
+  });
 
   final SecretKey? secretKey;
+
+  /// Lines the key up with values on the end side of a label/value row.
+  final bool alignEnd;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,14 +53,16 @@ class SecretKeyView extends HookConsumerWidget {
           );
         }
         final value = snapshot.data!.formattedBase64Encode;
-        final masked = '????????????????';
+        final masked = '•' * 16;
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment:
+              alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             Text(
               revealed.value ? value : masked,
               maxLines: revealed.value ? 3 : 1,
-              overflow: TextOverflow.ellipsis,
+              overflow: revealed.value ? TextOverflow.ellipsis : TextOverflow.clip,
+              textAlign: alignEnd ? TextAlign.end : TextAlign.start,
               style: Theme.of(context)
                   .textTheme
                   .labelMedium
@@ -61,14 +70,18 @@ class SecretKeyView extends HookConsumerWidget {
             ),
             const SizedBox(height: 6),
             Align(
-              alignment: Alignment.centerLeft,
-              child: CottonButton(
-                label: revealed.value
-                    ? (l10n?.hide ?? 'Hide')
-                    : (l10n?.reveal ?? 'Reveal'),
-                variant: CottonButtonVariant.text,
-                height: 32,
-                onPressed: () => revealed.value = !revealed.value,
+              alignment: alignEnd
+                  ? AlignmentDirectional.centerEnd
+                  : AlignmentDirectional.centerStart,
+              child: IntrinsicWidth(
+                child: CottonButton(
+                  label: revealed.value
+                      ? (l10n?.hide ?? 'Hide')
+                      : (l10n?.reveal ?? 'Reveal'),
+                  variant: CottonButtonVariant.text,
+                  height: 32,
+                  onPressed: () => revealed.value = !revealed.value,
+                ),
               ),
             ),
           ],

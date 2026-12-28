@@ -58,7 +58,7 @@
   "@applicationVersion": {
     "description": "label application version"
   },
-  "applicationLegalese": "? 2026 Cotton. All rights reserved.",
+  "applicationLegalese": "© 2026 Cotton. All rights reserved.",
   "@applicationLegalese": {
     "description": "label legale and lisence"
   },
@@ -666,8 +666,8 @@
       }
     }
   },
-  "fiveMinuteWarning": "You?ll have 5 minutes to decrypt before the note is permanently erased.",
-  "decryptBeforeErased": "Decrypt before it?s erased",
+  "fiveMinuteWarning": "You'll have 5 minutes to decrypt before the note is permanently erased.",
+  "decryptBeforeErased": "Decrypt before it's erased",
   "autoErasesIn": "Auto-erases in",
   "decryptNow": "Decrypt now",
   "scheduledBadge": "Scheduled",
@@ -765,7 +765,7 @@
   "couldNotUnlockNote": "Couldn't unlock this note. Try again.",
   "details": "Details",
   "createEncryptedNoteTitle": "Create encrypted note",
-  "createNoteTrust": "Your note will be encrypted and stored only on this device.",
+  "createNoteTrust": "Your note is encrypted on this device before it is saved or synced.",
   "secretNoteLabel": "Secret note",
   "secretNoteHint": "Write the note you want to keep safe...",
   "secretNoteHelper": "Max 1000 characters.",
@@ -827,11 +827,11 @@
   "lastNameLabel": "Last name",
   "optional": "Optional",
   "usernameHelper": "Use a name you'll recognize.",
-  "nameValidation": "Name can only contain letters and spaces.",
+  "nameValidation": "Name can't contain special characters.",
   "usernameMinValidation": "Username must be at least 3 characters.",
   "encryptionSettingsTitle": "Encryption settings",
   "sensitiveSettings": "Sensitive settings",
-  "sensitiveKeyWarning": "Your encryption key is stored locally on this device. Changing it may make older notes unreadable.",
+  "sensitiveKeyWarning": "These settings apply to new notes. Notes you already have keep their own key and algorithm, and still open.",
   "algorithmHelper": "The algorithm used to encrypt new notes.",
   "encryptionKeyLabel": "Encryption key",
   "keyHiddenSafety": "Hidden for safety",
@@ -839,7 +839,7 @@
   "hide": "Hide",
   "generateNewKey": "Generate new key",
   "generateKeyTitle": "Generate a new encryption key?",
-  "generateKeyBody": "A new key will be stored on this device. Make sure you understand the impact before continuing.",
+  "generateKeyBody": "New notes will use the new key. Notes you already have keep their own key and still open.",
   "newKeyGenerated": "New encryption key generated.",
   "keyGenerateFailed": "Couldn't generate key. Try again.",
   "scheduledNotesTitle": "Scheduled notes",
@@ -986,9 +986,17 @@
   "@syncSkippedTitle": {
     "description": "Sync card title when the sync was skipped without a stated reason"
   },
-  "syncSkippedMessage": "Another sync was already running, or this device isn't signed in to sync. Try again, and sign in again if this keeps happening.",
+  "syncSkippedMessage": "Another sync was already running. Try again in a moment.",
   "@syncSkippedMessage": {
     "description": "Sync card text when the sync was skipped without a stated reason"
+  },
+  "syncSignedOutTitle": "Not signed in to sync",
+  "@syncSignedOutTitle": {
+    "description": "Sync status: the account has no session with the sync service on this device"
+  },
+  "syncSignedOutMessage": "Sign in again while you're online to start syncing. Until then your notes stay on this device only.",
+  "@syncSignedOutMessage": {
+    "description": "Explains how to start syncing"
   },
   "syncSessionTitle": "Couldn't connect to sync",
   "@syncSessionTitle": {
@@ -1041,5 +1049,54 @@
   "syncPrivacy": "Only encrypted data is synced. Your secret key is never sent unencrypted.",
   "@syncPrivacy": {
     "description": "Privacy note under the sync status"
+  },
+  "couldNotUnlockNoteBody": "Please go back and try again.",
+  "@couldNotUnlockNoteBody": {
+    "description": "Shown when a note could not be decrypted"
+  },
+  "signInEmailHelper": "You sign in with this email. It can't be changed here.",
+  "@signInEmailHelper": {
+    "description": "Under the read-only email in Edit profile"
+  },
+  "keyDontShare": "Your encryption key is stored locally on this device. Don't share it.",
+  "@keyDontShare": {
+    "description": "Above the encryption key"
+  },
+  "exactReminderTitle": "Get reminders on time?",
+  "@exactReminderTitle": {
+    "description": "Asks for Android's exact alarm permission"
+  },
+  "exactReminderBody": "Android may deliver reminders late, after the 5-minute unlock window has closed. Allow alarms and reminders for Cotton to get them on time.",
+  "@exactReminderBody": {
+    "description": "Explains Android's exact alarm permission"
+  },
+  "notNow": "Not now",
+  "@notNow": {
+    "description": "Declines an optional permission"
+  },
+  "openSettings": "Open settings",
+  "@openSettings": {
+    "description": "Opens the Android settings"
+  },
+  "reminderSoonTitle": "Scheduled note",
+  "@reminderSoonTitle": {
+    "description": "Title of the notification 10 minutes before a note is ready"
+  },
+  "reminderSoonBody": "A scheduled note will be ready to decrypt in 10 minutes.",
+  "@reminderSoonBody": {
+    "description": "Notification 10 minutes before a note is ready"
+  },
+  "reminderReadyTitle": "Scheduled note ready",
+  "@reminderReadyTitle": {
+    "description": "Title of the notification when a note is ready"
+  },
+  "reminderReadyBody": "Open it before {time}. After that it is permanently erased.",
+  "@reminderReadyBody": {
+    "description": "Notification when a note is ready; time is when it is erased",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

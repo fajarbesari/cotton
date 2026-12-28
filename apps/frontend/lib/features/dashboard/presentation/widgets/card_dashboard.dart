@@ -46,24 +46,35 @@ class DashboardGrid extends HookConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= CottonBreakpoints.medium;
-        final crossAxisCount = wide ? 4 : 2;
-        final aspect = wide ? 1.25 : 0.9;
-        return GridView.count(
-          physics: const NeverScrollableScrollPhysics(),
-          shrinkWrap: true,
-          crossAxisCount: crossAxisCount,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: aspect,
+        // Half a phone's width is too narrow for labels in very large text.
+        final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+        final columns = wide ? 4 : (largeText ? 1 : 2);
+
+        // Rows as tall as their content, so large text sizes never overflow.
+        return Column(
           children: [
-            for (final item in items)
-              CardDashboard(
-                dashboard: item.$1,
-                icon: item.$2,
-                label: item.$3,
-                description: item.$4,
-                isLoading: loading,
+            for (var i = 0; i < items.length; i += columns) ...[
+              if (i > 0) const SizedBox(height: 12),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var j = i; j < i + columns; j++) ...[
+                      if (j > i) const SizedBox(width: 12),
+                      Expanded(
+                        child: CardDashboard(
+                          dashboard: items[j].$1,
+                          icon: items[j].$2,
+                          label: items[j].$3,
+                          description: items[j].$4,
+                          isLoading: loading,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
+            ],
           ],
         );
       },

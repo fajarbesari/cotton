@@ -73,7 +73,14 @@ class _ScaffoldWithNavigationState extends State<ScaffoldWithNavigation> {
                   selectedIndex: widget.statefulNavigationShell.currentIndex,
                   onItemSelected: widget.statefulNavigationShell.goBranch,
                 ),
-                Expanded(child: widget.statefulNavigationShell),
+                // Pages block the semantics of everything painted before
+                // them. Their own container keeps the sidebar readable.
+                Expanded(
+                  child: Semantics(
+                    container: true,
+                    child: widget.statefulNavigationShell,
+                  ),
+                ),
               ],
             ),
           );

@@ -17,6 +17,7 @@ export 'components/cotton_badge.dart';
 export 'components/cotton_bottom_nav_bar.dart';
 export 'components/cotton_breadcrumbs.dart';
 export 'components/cotton_button.dart';
+export 'components/cotton_button_pair.dart';
 export 'components/cotton_card.dart';
 export 'components/cotton_checkbox.dart';
 export 'components/cotton_context_menu.dart';

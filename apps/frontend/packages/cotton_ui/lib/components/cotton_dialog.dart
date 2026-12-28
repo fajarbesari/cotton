@@ -1,9 +1,10 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../theme/cotton_palette.dart';
 import 'cotton_button.dart';
+import 'cotton_button_pair.dart';
 
 /// Shows a themed centered Cotton dialog.
 Future<T?> showCottonDialog<T>({
@@ -79,6 +80,19 @@ class CottonDialog extends StatelessWidget {
     final p = CottonPalette.of(context);
     final accent = isDanger ? AppColors.error : p.primaryOnSurface;
 
+    // Next to the keyboard of a small phone the icon would push the content out
+    // of view.
+    final media = MediaQuery.of(context);
+    final showIcon =
+        icon != null && media.size.height - media.viewInsets.bottom >= 400;
+
+    final primary = CottonButton(
+      label: primaryLabel,
+      variant: primaryVariant,
+      expand: true,
+      onPressed: onPrimary ?? () => Navigator.of(context).pop(true),
+    );
+
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -98,68 +112,60 @@ class CottonDialog extends StatelessWidget {
               ),
             ],
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (icon != null) ...[
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: accent.withValues(alpha: 0.22)),
+          // Scrolls when the keyboard or large text leaves too little room.
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (showIcon) ...[
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: accent.withValues(alpha: 0.22)),
+                    ),
+                    child: Icon(icon, color: iconColor ?? accent, size: 22),
                   ),
-                  child: Icon(icon, color: iconColor ?? accent, size: 22),
-                ),
-                const SizedBox(height: 14),
-              ],
-              Text(
-                title,
-                style: AppTypography.titleMedium.copyWith(color: p.textPrimary),
-              ),
-              if (message != null) ...[
-                const SizedBox(height: 8),
+                  const SizedBox(height: 14),
+                ],
                 Text(
-                  message!,
+                  title,
                   style:
-                      AppTypography.bodyMedium.copyWith(color: p.textSecondary),
+                      AppTypography.titleMedium.copyWith(color: p.textPrimary),
                 ),
-              ],
-              if (content != null) ...[
-                const SizedBox(height: 16),
-                content!,
-              ],
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  if (secondaryLabel != null) ...[
-                    Expanded(
-                      child: CottonButton(
-                        label: secondaryLabel!,
-                        variant: CottonButtonVariant.secondary,
-                        onPressed: onSecondary ??
-                            () => Navigator.of(context).pop(false),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  Expanded(
-                    child: CottonButton(
-                      label: primaryLabel,
-                      variant: primaryVariant,
-                      onPressed:
-                          onPrimary ?? () => Navigator.of(context).pop(true),
-                    ),
+                if (message != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    message!,
+                    style: AppTypography.bodyMedium
+                        .copyWith(color: p.textSecondary),
                   ),
                 ],
-              ),
-            ],
+                if (content != null) ...[
+                  const SizedBox(height: 16),
+                  content!,
+                ],
+                const SizedBox(height: 20),
+                if (secondaryLabel == null)
+                  primary
+                else
+                  CottonButtonPair(
+                    secondary: CottonButton(
+                      label: secondaryLabel!,
+                      variant: CottonButtonVariant.secondary,
+                      onPressed: onSecondary ??
+                          () => Navigator.of(context).pop(false),
+                    ),
+                    primary: primary,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 }
-

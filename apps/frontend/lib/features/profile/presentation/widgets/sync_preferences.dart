@@ -235,6 +235,13 @@ class _Look {
       tone: p.textSecondary,
       action: _Action.retry,
     ),
+    SyncSkipped(reason: SyncSkipReason.signedOut) => _Look(
+      l10n.syncSignedOutTitle,
+      [l10n.syncSignedOutMessage],
+      icon: Icons.cloud_off_rounded,
+      tone: AppColors.warning,
+      action: _Action.signIn,
+    ),
     SyncSkipped(reason: SyncSkipReason.session) => _Look(
       l10n.syncSessionTitle,
       [l10n.syncSessionMessage],

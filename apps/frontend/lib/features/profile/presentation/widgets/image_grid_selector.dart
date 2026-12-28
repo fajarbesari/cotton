@@ -55,19 +55,23 @@ class ImageGridSelector extends HookConsumerWidget {
             final label =
                 l10n?.avatarPresetSemantics(index + 1) ??
                 'Preset avatar ${index + 1}';
+            void select() {
+              selected.value = item;
+              onSelected(item);
+            }
+
             return Semantics(
               button: true,
               selected: isSelected,
               label: label,
+              // Repeated here: excluding the child drops its tap action too.
+              onTap: select,
               excludeSemantics: true,
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(16),
-                  onTap: () {
-                    selected.value = item;
-                    onSelected(item);
-                  },
+                  onTap: select,
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(

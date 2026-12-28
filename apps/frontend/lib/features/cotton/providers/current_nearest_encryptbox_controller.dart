@@ -33,6 +33,9 @@ class CurrentNearestEncryptBoxController
     ref.listen(currentUserControllerProvider, (_, next) {
       if (next.value?.id != null) {
         unawaited(get());
+      } else if (!next.isLoading) {
+        // Signed out: this outlives the session, the next user must not see it.
+        state = const NearestEncryptBoxState();
       }
     });
 
@@ -45,12 +48,17 @@ class CurrentNearestEncryptBoxController
     if (userId == null) return;
 
     final near = await _nearest.get(userId);
+    if (!ref.mounted ||
+        ref.read(currentUserControllerProvider).value?.id != userId) {
+      return;
+    }
     state = state.copyWith(encryptBox: near, scheduleAt: near?.scheduleAt);
 
     // Best-effort OS notification (re)schedule/cancel for nearest scheduled note.
     if (near != null) {
       final os = ref.read(osNotificationServiceProvider);
       await os.scheduleForEncryptBox(near);
+      if (!ref.mounted) return;
     }
 
     // If expired scheduled notes were cleaned up during get(), refresh dashboard stats.

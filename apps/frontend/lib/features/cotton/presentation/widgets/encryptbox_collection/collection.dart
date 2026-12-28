@@ -1,4 +1,6 @@
-﻿import 'package:cotton/core/utils/responsive.dart';
+import 'dart:async';
+
+import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/decryption_controller.dart';
 import 'package:cotton/features/cotton/providers/encryptbox_collection_controller.dart';
 import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
@@ -17,7 +19,8 @@ class CollectionView extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final collection = ref.watch(encryptBoxCollectionControllerProvider);
-    final notifier = ref.watch(decryptionControllerProvider.notifier);
+    // Keeps the provider alive from the dialog to the unlocked note.
+    ref.watch(decryptionControllerProvider.notifier);
     final validated = useState<bool?>(null);
     final l10n = AppLocalizations.of(context);
 
@@ -27,14 +30,23 @@ class CollectionView extends HookConsumerWidget {
         builder: (context) => const PinDialogDecryption(),
       );
 
-      if (validated.value == true && context.mounted) {
-        notifier.decryption(encryptBox);
-        context.push('/decryption');
+      if (!context.mounted) return;
+      if (validated.value != true) {
+        // However the dialog was closed, the next one starts without the
+        // error of this one.
+        ref.invalidate(decryptionControllerProvider);
+        return;
       }
+      unawaited(ref.read(decryptionControllerProvider.notifier).decryption(encryptBox));
+      unawaited(context.push('/decryption'));
     }
 
     final items = collection.encryptBoxCollection;
-    if (items == null || items.isEmpty) {
+    if (items == null) {
+      // Not loaded yet, which is not the same as having no notes.
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (items.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

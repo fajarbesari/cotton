@@ -395,10 +395,13 @@ void main() {
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
       final service = CottonSyncService(api, secureStorage: storage);
+      var refreshes = 0;
+      service.pulledNotes.listen((_) => refreshes++);
 
       final result = await service.syncNow(db);
       expect(result.ok, isTrue);
       expect(result.pulled, 1);
+      expect(refreshes, 1, reason: 'screens reload after a pull');
 
       final rows = await db.query('encryptbox', where: 'id = ?', whereArgs: [1]);
       expect(rows, hasLength(1));

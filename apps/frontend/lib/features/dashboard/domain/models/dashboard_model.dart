@@ -35,7 +35,11 @@ class DashboardModel {
     final cottons = await cottonsRepository.getById(userId);
 
     return cottons
-        .where((e) => e.importanceLevel == ImportanceLevel.levelOne)
+        .where(
+          (e) =>
+              e.importanceLevel == ImportanceLevel.levelThree ||
+              e.importanceLevel == ImportanceLevel.levelFour,
+        )
         .toList()
         .length;
   }

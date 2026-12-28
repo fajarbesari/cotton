@@ -130,7 +130,12 @@ class EncryptorPreferences extends ConsumerWidget {
                           .bodyMedium
                           ?.copyWith(color: p.textSecondary))),
               const SizedBox(width: 12),
-              Flexible(child: SecretKeyView(secretKey: encryptor.secretKey)),
+              Expanded(
+                child: SecretKeyView(
+                  secretKey: encryptor.secretKey,
+                  alignEnd: true,
+                ),
+              ),
             ],
           ),
         ],
@@ -173,9 +178,13 @@ class _Row extends StatelessWidget {
                     .textTheme
                     .bodyMedium
                     ?.copyWith(color: p.textSecondary))),
-        Text(value,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: p.textPrimary, fontWeight: FontWeight.w600)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(value,
+              textAlign: TextAlign.end,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: p.textPrimary, fontWeight: FontWeight.w600)),
+        ),
       ],
     );
   }

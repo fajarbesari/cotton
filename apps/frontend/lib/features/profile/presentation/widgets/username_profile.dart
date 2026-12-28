@@ -37,10 +37,28 @@ class UserProfile extends HookConsumerWidget {
 
   Widget _row(BuildContext context, String label, String value) {
     final p = CottonPalette.of(context);
+    final style = Theme.of(context).textTheme.bodyMedium;
+    // In very large text the two would break mid-word side by side.
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
+      return SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: style?.copyWith(color: p.textSecondary)),
+            Text(value, style: style?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      );
+    }
     return Row(
       children: [
         Expanded(child: Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.textSecondary))),
-        Text(value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w600)),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 2,
+          child: Text(value, textAlign: TextAlign.end, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w600)),
+        ),
       ],
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cotton/core/providers/text_editing_provider.dart';
+import 'package:cotton/core/utils/email.dart';
 import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/page_body_container.dart';
@@ -31,21 +32,32 @@ class ModifyProfileScreen extends HookConsumerWidget {
     String? nameValidator(String? value) {
       final v = (value ?? '').trim();
       if (v.isEmpty) return null;
-      final ok = RegExp(r"^[a-zA-Z\s'-]+$").hasMatch(v);
+      // Any alphabet, and the digits and dots that an email can bring into the
+      // name an account starts with.
+      final ok = RegExp(r"^[\p{L}\p{M}\p{N}\s.'’_+-]+$", unicode: true)
+          .hasMatch(v);
       return ok
           ? null
-          : (l10n?.nameValidation ?? 'Name can only contain letters and spaces.');
+          : (l10n?.nameValidation ?? "Name can't contain special characters.");
     }
 
-    final isValid = notifier.usernameValidator(username.text) == null &&
+    final saving = useState(false);
+    final currentUsername =
+        ref.watch(currentUserControllerProvider).value?.login.username;
+    final isUsernameValid = username.text == currentUsername ||
+        notifier.usernameValidator(username.text) == null;
+    final isValid = isUsernameValid &&
         nameValidator(firstname.text) == null &&
         nameValidator(lastname.text) == null;
 
     Future<void> onModify() async {
+      saving.value = true;
       try {
-        await notifier.modifyUsername(username.text);
+        if (username.text != currentUsername) {
+          await notifier.modifyUsername(username.text);
+        }
         await notifier.modifyName(
-            firstname: firstname.text, lastname: lastname.text);
+            firstname: firstname.text.trim(), lastname: lastname.text.trim());
         if (context.mounted) {
           context.showSnackBar(l10n?.profileUpdated ?? 'Profile updated.');
           context.pop();
@@ -55,6 +67,8 @@ class ModifyProfileScreen extends HookConsumerWidget {
           context.showSnackBar(
               l10n?.profileUpdateFailed ?? "Couldn't update profile. Try again.");
         }
+      } finally {
+        if (context.mounted) saving.value = false;
       }
     }
 
@@ -79,6 +93,7 @@ class ModifyProfileScreen extends HookConsumerWidget {
                   label: l10n?.saveChanges ?? 'Save changes',
                   icon: Icons.check_rounded,
                   expand: true,
+                  isLoading: saving.value,
                   onPressed: isValid
                       ? () {
                           unawaited(onModify());
@@ -128,13 +143,21 @@ class _ModifyForm extends HookConsumerWidget {
       return null;
     }, [user?.login.username, user?.firstname, user?.lastname, user != null]);
 
+    // The backend knows the account by this email. Changing it here alone would
+    // lock the user out of sign-in and sync.
+    final isEmail = normalizeEmail(user?.login.username ?? '') != null;
+
     return Column(
       children: [
         CottonTextField(
           controller: username,
           label: l10n?.username ?? 'Username',
           hintText: l10n?.username ?? 'Username',
-          helperText: l10n?.usernameHelper ?? "Use a name you'll recognize.",
+          helperText: isEmail
+              ? (l10n?.signInEmailHelper ??
+                  "You sign in with this email. It can't be changed here.")
+              : (l10n?.usernameHelper ?? "Use a name you'll recognize."),
+          readOnly: isEmail,
           prefixIcon: Icons.person_outline_rounded,
           textInputAction: TextInputAction.next,
           validator: (value) => notifier.usernameValidator(value),

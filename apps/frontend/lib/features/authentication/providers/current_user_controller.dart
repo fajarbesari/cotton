@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:cotton/core/controllers/current_language_controller.dart';
 import 'package:cotton/core/entities/lang.dart';
 import 'package:cotton/core/usesCase/validator_use_case.dart';
-import 'package:cotton/features/cotton/providers/decryption_controller.dart';
 import 'auth_controller.dart';
 import '../domain/entities/user.dart';
 import '../../../core/exceptions/cotton_exception.dart';
@@ -21,11 +20,9 @@ class CurrentUserController extends _$CurrentUserController {
   Future<User?> build() async {
     final userId = ref.watch(authStateControllerProvider).user?.id;
 
-    if (userId == null) {
-      ref.read(authStateControllerProvider.notifier).relog();
-    }
+    if (userId == null) return null;
 
-    final currentUser = await _user.getById(userId!);
+    final currentUser = await _user.getById(userId);
 
     return currentUser;
   }
@@ -44,7 +41,7 @@ class CurrentUserController extends _$CurrentUserController {
       value,
       currentLang?.emptyUsernameValidation ?? 'Username cannot be empty',
       currentLang?.charUsernameValidation ??
-          'Username must be at least 4 characters',
+          'Username must be at least 5 characters',
     );
   }
 
@@ -57,14 +54,7 @@ class CurrentUserController extends _$CurrentUserController {
     if (current?.id == null) {
       throw CottonException('Could not modify username');
     }
-    try {
-      state = const AsyncValue.loading();
-      state = await AsyncValue.guard(() async {
-        return await _user.modifyUsername(current!.id!, username);
-      });
-    } catch (e) {
-      throw CottonException('Could not modify username');
-    }
+    await _modify(current!, () => _user.modifyUsername(current.id!, username));
   }
 
   Future<void> modifyName({String? firstname, String? lastname}) async {
@@ -73,14 +63,27 @@ class CurrentUserController extends _$CurrentUserController {
       throw CottonException('Could not modify name');
     }
 
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
-      return await _user.modifyName(
-        id: current!.id!,
+    await _modify(
+      current!,
+      () => _user.modifyName(
+        id: current.id!,
         firstname: firstname ?? current.firstname,
         lastname: lastname ?? current.lastname,
-      );
-    });
+      ),
+    );
+  }
+
+  /// Saves a change. When that fails the caller is told, and the user stays as
+  /// it was.
+  Future<void> _modify(User current, Future<User> Function() save) async {
+    state = const AsyncValue.loading();
+    try {
+      final updated = await save();
+      if (ref.mounted) state = AsyncValue.data(updated);
+    } catch (e) {
+      if (ref.mounted) state = AsyncValue.data(current);
+      throw CottonException('Could not modify user');
+    }
   }
 
   Future<void> createPin(String pin) async {
@@ -92,7 +95,5 @@ class CurrentUserController extends _$CurrentUserController {
       final updated = await _user.createPin(pin, current);
       return updated;
     });
-
-    ref.invalidate(decryptionControllerProvider);
   }
 }

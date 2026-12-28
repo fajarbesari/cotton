@@ -50,7 +50,7 @@ class _SecurityWarning extends ConsumerWidget {
       type: CottonInlineAlertType.warning,
       title: l10n?.sensitiveSettings ?? 'Sensitive settings',
       message: l10n?.sensitiveKeyWarning ??
-          'Your encryption key is stored locally on this device. Changing it may make older notes unreadable.',
+          'These settings apply to new notes. Notes you already have keep their own key and algorithm, and still open.',
     );
   }
 }
@@ -84,9 +84,10 @@ class EncryptorRadio extends ConsumerWidget {
                   .bodySmall
                   ?.copyWith(color: p.textSecondary)),
           const SizedBox(height: 12),
+          // As wide as the card below, however few chips there are.
+          const SizedBox(width: double.infinity),
           Wrap(
             spacing: 8,
-            runSpacing: 8,
             children: notifier.ciphers.map((e) {
               final selected = e == state.cipher?.name;
               return ChoiceChip(
@@ -128,7 +129,7 @@ class GenerateScreetKey extends HookConsumerWidget {
           isDanger: true,
           title: l10n?.generateKeyTitle ?? 'Generate a new encryption key?',
           message: l10n?.generateKeyBody ??
-              'A new key will be stored on this device. Make sure you understand the impact before continuing.',
+              'New notes will use the new key. Notes you already have keep their own key and still open.',
           secondaryLabel: l10n?.cancel ?? 'Cancel',
           primaryLabel: l10n?.generateNewKey ?? 'Generate new key',
           onSecondary: () => Navigator.pop(ctx, false),
@@ -156,7 +157,8 @@ class GenerateScreetKey extends HookConsumerWidget {
                   ?.copyWith(color: p.textPrimary, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(
-            "Your encryption key is stored locally on this device. Don't share it.",
+            l10n?.keyDontShare ??
+                "Your encryption key is stored locally on this device. Don't share it.",
             style: Theme.of(context)
                 .textTheme
                 .bodySmall

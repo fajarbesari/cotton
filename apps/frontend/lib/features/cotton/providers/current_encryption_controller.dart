@@ -45,7 +45,7 @@ class CurrentEncryptionController extends _$CurrentEncryptionController {
     bool reminderEnabled = true,
   }) async {
     try {
-      state = state.copyWith(isLoading: true);
+      state = state.copyWith(isLoading: true, error: null);
       final user = ref.read(currentUserControllerProvider).value ?? state.user;
 
       if (user == null || user.id == null) {

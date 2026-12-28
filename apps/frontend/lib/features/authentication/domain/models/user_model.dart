@@ -22,7 +22,7 @@ class UserModel {
   String? usernameValidator(String? value, String empty, String char) {
     if (value == null || value.isEmpty) {
       return empty;
-    } else if (value.length <= _usernameLength) {
+    } else if (value.length < _usernameLength) {
       return char;
     }
     return null;
@@ -30,8 +30,6 @@ class UserModel {
 
   Future<User> modifyUsername(int id, String username) async {
     try {
-      await Future.delayed(Duration(seconds: 4));
-
       // fetch user by id
       final user = await _userRepository.getById(id);
 
@@ -65,8 +63,6 @@ class UserModel {
     String? lastname,
   }) async {
     try {
-      await Future.delayed(Duration(seconds: 3));
-
       // fetch user by id to be modified
       final user = await _userRepository.getById(id);
 
