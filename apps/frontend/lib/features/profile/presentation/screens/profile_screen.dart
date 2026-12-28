@@ -132,7 +132,7 @@ class EncryptorPreferences extends ConsumerWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: SecretKeyView(
-                  secretKey: encryptor.secretKey,
+                  fingerprint: encryptor.keyFingerprint,
                   alignEnd: true,
                 ),
               ),

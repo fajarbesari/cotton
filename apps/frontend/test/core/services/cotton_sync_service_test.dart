@@ -3,6 +3,8 @@
 import 'package:cotton/core/api/cotton_api_client.dart';
 import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/core/services/cotton_sync_service.dart';
+import 'package:cotton/core/services/key_envelope_service.dart';
+import 'package:cotton/services/note_key_vault.dart';
 import 'package:cotton/services/secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -11,6 +13,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:uuid/uuid.dart';
 
 const _remoteId = 'remote-1';
+
+/// A note key as older releases stored it.
+const _localKey = '[11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26]';
 
 /// Per-account storage key, as built by CottonSyncService.
 String _scoped(String key) =>
@@ -63,6 +68,7 @@ Future<Database> _openTestDb() async {
       nonce TEXT NOT NULL,
       mac TEXT NOT NULL,
       secretKey TEXT NOT NULL,
+      wrappedKey TEXT,
       latestDecryptionAt TEXT,
       scheduleAt TEXT,
       deletedAt TEXT,
@@ -108,7 +114,7 @@ Future<Database> _openTestDb() async {
 
 Map<String, dynamic> _localRow({
   required int id,
-  String secretKey = 'LOCAL_SECRET',
+  String secretKey = _localKey,
   String updatedAt = '2026-01-01T00:00:00.000Z',
   String? deletedAt,
   List<int> cipherText = const [1, 2, 3],
@@ -162,7 +168,11 @@ void main() {
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
       final storage = FakeSecureStorage();
-      final service = CottonSyncService(api, secureStorage: storage);
+      final service = CottonSyncService(
+        api,
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      );
 
       final ok = await service.signInOrRegisterBackend(
         username: 'alice',
@@ -189,6 +199,7 @@ void main() {
         return CottonSyncService(
           CottonApiClient(client: client, baseUrl: 'http://localhost:3000'),
           secureStorage: FakeSecureStorage(),
+          vault: NoteKeyVault(secureStorage: FakeSecureStorage()),
         );
       }
 
@@ -263,7 +274,11 @@ void main() {
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
       final storage = FakeSecureStorage();
-      final service = CottonSyncService(api, secureStorage: storage);
+      final service = CottonSyncService(
+        api,
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      );
 
       final ok = await service.signInOrRegisterBackend(
         username: 'alice',
@@ -290,7 +305,11 @@ void main() {
       });
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
-      final result = await CottonSyncService(api, secureStorage: storage).syncNow(db);
+      final result = await CottonSyncService(
+        api,
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      ).syncNow(db);
       expect(result.skipped, isTrue);
       expect(result.error, isNotNull);
       expect(calls, 0, reason: 'pulled notes would be skipped for good');
@@ -299,7 +318,7 @@ void main() {
     test('pull apply preserves local secretKey and applies tombstone/conflict metadata', () async {
       final db = await _openTestDb();
       addTearDown(() async => db.close());
-      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET'));
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: _localKey));
 
       final storage = _signedInStorage();
 
@@ -338,7 +357,11 @@ void main() {
       });
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
-      final service = CottonSyncService(api, secureStorage: storage);
+      final service = CottonSyncService(
+        api,
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      );
 
       final result = await service.syncNow(db);
       expect(result.ok, isTrue);
@@ -355,7 +378,7 @@ void main() {
     test('pull apply preserves local secretKey for non-tombstone updates', () async {
       final db = await _openTestDb();
       addTearDown(() async => db.close());
-      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET'));
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: _localKey));
 
       final storage = _signedInStorage();
 
@@ -394,7 +417,11 @@ void main() {
       });
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
-      final service = CottonSyncService(api, secureStorage: storage);
+      final service = CottonSyncService(
+        api,
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      );
       var refreshes = 0;
       service.pulledNotes.listen((_) => refreshes++);
 
@@ -406,7 +433,7 @@ void main() {
       final rows = await db.query('encryptbox', where: 'id = ?', whereArgs: [1]);
       expect(rows, hasLength(1));
       final row = rows.single;
-      expect(row['secretKey'], 'LOCAL_SECRET', reason: 'secretKey must never be overwritten by remote');
+      expect(row['secretKey'], _localKey, reason: 'secretKey must never be overwritten by remote');
       expect(row['deletedAt'], isNull);
       expect(row['reminderEnabled'], 0);
       expect(row['cipherText'], jsonEncode([7, 7, 7]));
@@ -415,7 +442,7 @@ void main() {
     test('push does not advance watermark when item is not accepted', () async {
       final db = await _openTestDb();
       addTearDown(() async => db.close());
-      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET', updatedAt: '2026-03-01T00:00:00.000Z'));
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: _localKey, updatedAt: '2026-03-01T00:00:00.000Z'));
 
       final storage = _signedInStorage();
 
@@ -441,7 +468,11 @@ void main() {
       });
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
-      final service = CottonSyncService(api, secureStorage: storage);
+      final service = CottonSyncService(
+        api,
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      );
 
       final result = await service.syncNow(db);
       expect(result.ok, isTrue);
@@ -463,7 +494,7 @@ void main() {
         'encryptbox',
         _localRow(
           id: 1,
-          secretKey: 'LOCAL_SECRET',
+          secretKey: _localKey,
           updatedAt: '2026-03-01T00:00:00.000Z',
           cipherText: const [1, 1, 1],
         ),
@@ -508,7 +539,11 @@ void main() {
       });
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
-      final service = CottonSyncService(api, secureStorage: storage);
+      final service = CottonSyncService(
+        api,
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      );
 
       final result = await service.syncNow(db);
       expect(result.ok, isTrue);
@@ -516,7 +551,7 @@ void main() {
 
       final rows = await db.query('encryptbox', where: 'id = ?', whereArgs: [1]);
       final row = rows.single;
-      expect(row['secretKey'], 'LOCAL_SECRET', reason: 'conflict apply must not overwrite secretKey');
+      expect(row['secretKey'], _localKey, reason: 'conflict apply must not overwrite secretKey');
       expect(row['cipherText'], jsonEncode([9, 9, 9]));
       expect(row['updatedAt'], '2026-03-02T00:00:00.000Z');
       // Conflict item was not accepted; watermark must not advance.
@@ -526,7 +561,7 @@ void main() {
     test('pull persists composite cursor and resumes with sinceId/cursor', () async {
       final db = await _openTestDb();
       addTearDown(() async => db.close());
-      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET'));
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: _localKey));
 
       final storage = _signedInStorage();
 
@@ -585,7 +620,11 @@ void main() {
       });
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
-      final service = CottonSyncService(api, secureStorage: storage);
+      final service = CottonSyncService(
+        api,
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      );
 
       final first = await service.syncNow(db);
       expect(first.ok, isTrue);
@@ -635,7 +674,11 @@ void main() {
       });
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
-      final service = CottonSyncService(api, secureStorage: storage);
+      final service = CottonSyncService(
+        api,
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      );
 
       final result = await service.syncNow(db);
       expect(result.ok, isTrue);
@@ -647,7 +690,7 @@ void main() {
     test('destroy outbox is pushed, cleared on acceptance, and local tombstone row purged', () async {
       final db = await _openTestDb();
       addTearDown(() async => db.close());
-      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET', updatedAt: '2026-03-01T00:00:00.000Z', deletedAt: '2026-03-01T00:00:00.000Z'));
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: _localKey, updatedAt: '2026-03-01T00:00:00.000Z', deletedAt: '2026-03-01T00:00:00.000Z'));
 
       final storage = _signedInStorage();
 
@@ -677,7 +720,11 @@ void main() {
       });
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
-      final service = CottonSyncService(api, secureStorage: storage);
+      final service = CottonSyncService(
+        api,
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      );
 
       await db.insert('sync_outbox', {
         'entity': 'encryptbox',
@@ -722,7 +769,7 @@ void main() {
     test('pull tombstone clears matching destroy outbox and purges local row', () async {
       final db = await _openTestDb();
       addTearDown(() async => db.close());
-      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET', updatedAt: '2026-03-01T00:00:00.000Z', deletedAt: '2026-03-01T00:00:00.000Z'));
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: _localKey, updatedAt: '2026-03-01T00:00:00.000Z', deletedAt: '2026-03-01T00:00:00.000Z'));
 
       final storage = _signedInStorage();
 
@@ -761,7 +808,11 @@ void main() {
       });
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
-      final service = CottonSyncService(api, secureStorage: storage);
+      final service = CottonSyncService(
+        api,
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      );
       await db.insert('sync_outbox', {
         'entity': 'encryptbox',
         'local_id': 1,
@@ -790,7 +841,7 @@ void main() {
       final db = await _openTestDb();
       addTearDown(() async => db.close());
       // Restored local row: deletedAt null, newer updatedAt.
-      await db.insert('encryptbox', _localRow(id: 1, secretKey: 'LOCAL_SECRET', updatedAt: '2026-03-05T00:00:00.000Z', deletedAt: null));
+      await db.insert('encryptbox', _localRow(id: 1, secretKey: _localKey, updatedAt: '2026-03-05T00:00:00.000Z', deletedAt: null));
 
       final storage = _signedInStorage();
 
@@ -820,7 +871,11 @@ void main() {
       });
 
       final api = CottonApiClient(client: client, baseUrl: 'http://localhost:3000');
-      final service = CottonSyncService(api, secureStorage: storage);
+      final service = CottonSyncService(
+        api,
+        secureStorage: storage,
+        vault: NoteKeyVault(secureStorage: storage),
+      );
 
       // Stale destroy outbox (older than restore).
       await db.insert('sync_outbox', {
@@ -863,4 +918,222 @@ void main() {
       expect(rows.single['deletedAt'], isNull);
     });
   });
+
+  group('note keys', () {
+    const noteKey = [
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, //
+      17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
+    ];
+    final amk = List.filled(32, 7);
+    late Database db;
+    late FakeSecureStorage storage;
+    late NoteKeyVault vault;
+    late List<Map<String, dynamic>> serverNotes;
+    late List<Map<String, dynamic>> pushed;
+    late List<Uri> pulls;
+
+    /// A note on the server as any release uploads it.
+    Future<Map<String, dynamic>> serverNote({
+      String updatedAt = '2026-01-01T00:00:00.000Z',
+      List<int> key = noteKey,
+    }) async {
+      final wrapped = await KeyEnvelopeService().wrapDek(
+        dekBytes: key,
+        amkBytes: amk,
+      );
+      return {
+        'id': _remoteId,
+        'algorithm': 'Xchacha20',
+        'codecrypt': 1,
+        'cipherText': [7, 7, 7],
+        'nonce': [1, 1],
+        'mac': [2, 2],
+        'deletedAt': null,
+        'reminderEnabled': true,
+        'updatedAt': updatedAt,
+        'dekWrapNonce': wrapped.nonceB64,
+        'dekWrapCipherText': wrapped.cipherTextB64,
+        'dekWrapMac': wrapped.macB64,
+      };
+    }
+
+    Future<CottonSyncResult> sync() {
+      final client = MockClient((request) async {
+        final Object body;
+        if (request.url.path == '/v1/sync/pull') {
+          pulls.add(request.url);
+          final fromStart = !request.url.queryParameters.containsKey('since');
+          body = {
+            'items': fromStart ? serverNotes : <Object>[],
+            'nextSince': '2026-06-01T00:00:00.000Z',
+            'hasMore': false,
+          };
+        } else {
+          final items = ((jsonDecode(request.body) as Map)['items'] as List)
+              .cast<Map<String, dynamic>>();
+          pushed.addAll(items);
+          body = {
+            'accepted': [
+              for (final i in items) {'id': i['id']},
+            ],
+            'conflicts': <Object>[],
+          };
+        }
+        return http.Response(
+          jsonEncode(body),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      return CottonSyncService(
+        CottonApiClient(client: client, baseUrl: 'http://localhost:3000'),
+        secureStorage: storage,
+        vault: vault,
+      ).syncNow(db);
+    }
+
+    Future<Map<String, Object?>> row() async =>
+        (await db.query('encryptbox')).single;
+
+    /// A local note whose account key no longer exists.
+    Future<void> insertUnreadable({
+      String updatedAt = '2026-01-01T00:00:00.000Z',
+      String? deletedAt,
+    }) async {
+      final gone = NoteKeyVault(secureStorage: FakeSecureStorage());
+      await db.insert('encryptbox', {
+        ..._localRow(
+          id: 1,
+          secretKey: '[]',
+          updatedAt: updatedAt,
+          deletedAt: deletedAt,
+        ),
+        'wrappedKey': await gone.wrap(db, 1, noteKey),
+      });
+      storage.store[_scoped('cotton.sync.cursorSince')] =
+          '2026-05-01T00:00:00.000Z';
+    }
+
+    setUp(() async {
+      db = await _openTestDb();
+      storage = _signedInStorage();
+      vault = NoteKeyVault(secureStorage: storage);
+      serverNotes = [];
+      pushed = [];
+      pulls = [];
+    });
+    tearDown(() => db.close());
+
+    test('a pulled note is stored without its readable key', () async {
+      await db.delete('sync_remote_map');
+      serverNotes = [await serverNote()];
+
+      expect((await sync()).pulled, 1);
+
+      final stored = await row();
+      expect(stored['secretKey'], '[]');
+      expect(await vault.openRow(stored), noteKey);
+    });
+
+    test('a pulled edit replaces the key together with the content', () async {
+      await db.insert('encryptbox', _localRow(id: 1));
+      serverNotes = [await serverNote(updatedAt: '2026-02-01T00:00:00.000Z')];
+
+      expect((await sync()).pulled, 1);
+
+      final stored = await row();
+      expect(stored['cipherText'], '[7,7,7]');
+      expect(stored['secretKey'], '[]');
+      expect(await vault.openRow(stored), noteKey);
+    });
+
+    test('a pushed note carries the key in the form older releases read',
+        () async {
+      await db.insert('encryptbox', {
+        ..._localRow(id: 1, secretKey: '[]'),
+        'wrappedKey': await vault.wrap(db, 1, noteKey),
+      });
+
+      expect((await sync()).pushed, 1);
+
+      final item = pushed.single;
+      final key = await KeyEnvelopeService().unwrapDek(
+        wrapped: WrappedBlob(
+          nonceB64: item['dekWrapNonce'] as String,
+          cipherTextB64: item['dekWrapCipherText'] as String,
+          macB64: item['dekWrapMac'] as String,
+        ),
+        amkBytes: amk,
+      );
+      expect(key, noteKey);
+      expect(item.keys, isNot(contains('wrappedKey')));
+      expect(item.keys, isNot(contains('secretKey')));
+    });
+
+    test('a note without its key is not pushed over the server copy', () async {
+      await insertUnreadable(updatedAt: '2026-07-01T00:00:00.000Z');
+
+      final result = await sync();
+
+      expect(result.ok, isTrue);
+      expect(pushed, isEmpty);
+    });
+
+    test('a note without its key comes back from the server', () async {
+      await insertUnreadable();
+      serverNotes = [await serverNote()];
+
+      expect((await sync()).pulled, 1);
+
+      final stored = await row();
+      expect(stored['cipherText'], '[7,7,7]');
+      expect(await vault.openRow(stored), noteKey);
+      expect(stored['updatedAt'], '2026-01-01T00:00:00.000Z');
+    });
+
+    test('a deletion made here survives getting the content back', () async {
+      await insertUnreadable(
+        updatedAt: '2026-03-01T00:00:00.000Z',
+        deletedAt: '2026-03-01T00:00:00.000Z',
+      );
+      serverNotes = [await serverNote()];
+
+      await sync();
+
+      expect(await vault.openRow(await row()), noteKey);
+      expect(pushed.single['deletedAt'], '2026-03-01T00:00:00.000Z');
+    });
+
+    test('a note the server cannot restore is asked for only once', () async {
+      await insertUnreadable();
+
+      await sync();
+      await sync();
+
+      expect(pulls, hasLength(2));
+      expect(pulls[0].queryParameters, isNot(contains('since')));
+      expect(pulls[1].queryParameters, contains('since'));
+    });
+
+    test('a storage that fails stops the sync instead of losing notes',
+        () async {
+      await db.insert('encryptbox', {
+        ..._localRow(id: 1, secretKey: '[]'),
+        'wrappedKey': await vault.wrap(db, 1, noteKey),
+      });
+      final failing = _FailingVaultStorage();
+      vault = NoteKeyVault(secureStorage: failing);
+
+      final result = await sync();
+
+      expect(result.ok, isFalse);
+      expect(pushed, isEmpty);
+      expect(storage.store, isNot(contains(_scoped('cotton.sync.lastPushAt'))));
+    });
+  });
+}
+
+class _FailingVaultStorage extends FakeSecureStorage {
+  @override
+  Future<String?> read(String key) async => throw StateError('locked');
 }

@@ -6,6 +6,8 @@ import '../repositories/user_repository.dart';
 import '../services/encryptor_service.dart';
 import '../services/hive_box_service.dart';
 import '../services/local_file_service.dart';
+import '../services/note_key_migration.dart';
+import '../services/note_key_vault.dart';
 import '../services/sqflite_service.dart';
 import '../features/cotton/domain/models/cipher_model.dart';
 import '../services/preferences.dart';
@@ -33,6 +35,7 @@ Future<void> initializeServices() async {
   locator.registerSingleton(FlutterSecureStorage());
   locator.registerSingleton(SqfliteService());
   locator.registerSingleton(SecureStorage());
+  locator.registerSingleton(NoteKeyVault());
   locator.registerLazySingleton(() => LocalFileService());
   locator.registerLazySingleton(() => EncryptorService());
   locator.registerLazySingleton(() => HiveBoxService());
@@ -40,7 +43,6 @@ Future<void> initializeServices() async {
   locator.registerLazySingleton(() => CottonRepository());
   locator.registerLazySingleton(() => EncryptBoxRepository());
   locator.registerLazySingleton(() => UserRepository());
-  locator.registerLazySingleton(() => SecretKeyHelper());
   locator.registerLazySingleton(() => ValidatorUseCase());
   locator.registerLazySingleton(() => LanguageModel());
   locator.registerLazySingleton(() => AuthModel());
@@ -56,4 +58,11 @@ Future<void> initializeServices() async {
   locator.registerLazySingleton(() => DateAndTimeUseCase());
   locator.registerLazySingleton(() => NearestEncryptBoxModel());
   // locator.registerLazySingleton(() => MockEncryptbox());
+
+  await migrateNoteKeys(
+    db: await locator<SqfliteService>().initialize(),
+    vault: locator<NoteKeyVault>(),
+    preferences: locator<Preferences>(),
+    box: locator<HiveBoxService>(),
+  );
 }

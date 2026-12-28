@@ -11,6 +11,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../authentication/providers/current_user_controller.dart';
 import '../domain/entities/encryptbox.dart';
 import '../../../core/locator_service.dart';
+import '../../../services/note_key_vault.dart';
 import '../domain/models/decryption_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -26,6 +27,9 @@ abstract class DecryptionState with _$DecryptionState {
     bool? isPinValid,
     bool? isLoading,
     String? error,
+
+    /// The note cannot be opened because its key is gone from this device.
+    @Default(false) bool isKeyMissing,
   }) = _DecryptionState;
 }
 
@@ -58,7 +62,12 @@ class DecryptionController extends _$DecryptionController {
   }
 
   Future<void> decryption(EncryptBox encryptBox) async {
-    state = state.copyWith(isLoading: true, isPinValid: false, error: null);
+    state = state.copyWith(
+      isLoading: true,
+      isPinValid: false,
+      error: null,
+      isKeyMissing: false,
+    );
 
     // Leaving the screen resets this provider. `ref` then already belongs to the
     // next note, so hold on to the one of this note to notice that.
@@ -97,7 +106,11 @@ class DecryptionController extends _$DecryptionController {
       }
     } catch (e) {
       if (session.mounted) {
-        state = state.copyWith(isLoading: false, error: e.toString());
+        state = state.copyWith(
+          isLoading: false,
+          error: e.toString(),
+          isKeyMissing: e is NoteKeyUnavailableException,
+        );
       }
       return;
     }

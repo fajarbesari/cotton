@@ -20,6 +20,7 @@ import 'package:cotton/features/cotton/domain/entities/cotton.dart';
 import 'package:cotton/repositories/cotton_repository.dart';
 import 'package:cotton/repositories/encryptbox_repository.dart';
 import 'package:cotton/services/encryptor_service.dart';
+import 'package:cotton/services/note_key_vault.dart';
 import 'package:cotton/services/preferences.dart';
 import 'package:cotton/services/secure_storage.dart';
 import 'package:cotton/services/sqflite_service.dart';
@@ -145,11 +146,19 @@ class MemoryPreferences implements Preferences {
 
 /// One installation of the app: its own database, key and sync state.
 class Device {
-  Device._(this.db, this.api, this.sync, this._notes, this._boxes);
+  Device._(
+    this.db,
+    this.api,
+    this.sync,
+    this.vault,
+    this._notes,
+    this._boxes,
+  );
 
   final Database db;
   final CottonApiClient api;
   final CottonSyncService sync;
+  final NoteKeyVault vault;
   final CottonRepository _notes;
   final EncryptBoxRepository _boxes;
 
@@ -165,11 +174,12 @@ class Device {
 
     // Services read their dependencies from the locator when constructed, so
     // each device can be wired up in turn.
+    final vault = NoteKeyVault(secureStorage: MemorySecureStorage());
     await locator.reset();
     locator
       ..registerSingleton<SqfliteService>(sqflite)
       ..registerSingleton<Preferences>(MemoryPreferences())
-      ..registerSingleton(SecretKeyHelper())
+      ..registerSingleton(vault)
       ..registerSingleton(EncryptorService());
     final api = CottonApiClient(baseUrl: baseUrl);
     addTearDown(() async {
@@ -179,7 +189,12 @@ class Device {
     return Device._(
       db,
       api,
-      CottonSyncService(api, secureStorage: MemorySecureStorage()),
+      CottonSyncService(
+        api,
+        secureStorage: MemorySecureStorage(),
+        vault: vault,
+      ),
+      vault,
       CottonRepository(),
       EncryptBoxRepository(),
     );
@@ -541,7 +556,12 @@ void main() {
     final upgraded = Device._(
       a.db,
       a.api,
-      CottonSyncService(a.api, secureStorage: MemorySecureStorage()),
+      CottonSyncService(
+        a.api,
+        secureStorage: MemorySecureStorage(),
+        vault: a.vault,
+      ),
+      a.vault,
       a._notes,
       a._boxes,
     );
@@ -568,6 +588,65 @@ void main() {
     await b.doSync();
     await a.doSync();
     expect(await a.notes(), ['newer note on A', 'written offline on B']);
+  });
+
+  test('a device that lost its account key gets synced notes back', () async {
+    final user = newUser();
+    final a = await Device.create();
+    await a.signIn(user);
+    await a.add('synced note');
+    await a.doSync();
+    await a.add('never synced');
+
+    final fresh = NoteKeyVault(secureStorage: MemorySecureStorage());
+    await locator.unregister<NoteKeyVault>();
+    await locator.unregister<EncryptorService>();
+    locator
+      ..registerSingleton(fresh)
+      ..registerSingleton(EncryptorService());
+    final after = Device._(
+      a.db,
+      a.api,
+      CottonSyncService(
+        a.api,
+        secureStorage: MemorySecureStorage(),
+        vault: fresh,
+      ),
+      fresh,
+      CottonRepository(),
+      EncryptBoxRepository(),
+    );
+    await after.signIn(user);
+    expect((await after.doSync()).pushed, 0);
+    await after.add('written afterwards');
+    await after.doSync();
+
+    final readable = await CottonRepository().getById(1);
+    expect(
+      readable.map((n) => n.body),
+      unorderedEquals(['synced note', 'written afterwards']),
+    );
+
+    final b = await Device.create();
+    await b.signIn(user);
+    await b.doSync();
+    expect(await b.notes(), ['synced note', 'written afterwards']);
+  });
+
+  test('changing the account key keeps notes and sync working', () async {
+    final user = newUser();
+    final a = await Device.create();
+    await a.signIn(user);
+    await a.add('before');
+    await a.vault.rotate(a.db, 1);
+    await a.add('after');
+    expect(await a.notes(), ['after', 'before']);
+    await a.doSync();
+
+    final b = await Device.create();
+    await b.signIn(user);
+    await b.doSync();
+    expect(await b.notes(), ['after', 'before']);
   });
 
   test('the server stores no plaintext', () async {

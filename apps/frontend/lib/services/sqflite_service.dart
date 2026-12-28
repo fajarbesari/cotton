@@ -5,7 +5,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart' show databaseFactoryFfiWeb;
 
 class SqfliteService {
-  static const int databaseVersion = 6;
+  static const int databaseVersion = 7;
   static const String databasecottonTableName = 'encryptbox';
   static const String databaseUserTableName = 'user';
   static const String databaseSyncOutboxTableName = 'sync_outbox';
@@ -116,6 +116,19 @@ class SqfliteService {
     if (oldVersion < 6) {
       await _createRemoteMapSchema(db);
     }
+
+    // v6 -> v7: note keys wrapped with the account key; see NoteKeyVault, which
+    // fills the column. secretKey stays for keys that are not wrapped yet.
+    if (oldVersion < 7) {
+      final columns = await db.rawQuery(
+        'PRAGMA table_info($databasecottonTableName)',
+      );
+      if (!columns.any((column) => column['name'] == 'wrappedKey')) {
+        await db.execute(
+          'ALTER TABLE $databasecottonTableName ADD COLUMN wrappedKey TEXT',
+        );
+      }
+    }
   }
 
   Future<void> _createSchema(Database db, {bool safe = false}) async {
@@ -124,7 +137,7 @@ class SqfliteService {
       '$prefix $databaseUserTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, login TEXT NOT NULL, firstname TEXT, lastname TEXT , pin TEXT)',
     );
     await db.execute(
-      "$prefix $databasecottonTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, algorithm TEXT NOT NULL, userId INTEGER NOT NULL, codecrypt INTEGER NOT NULL, cipherText TEXT NOT NULL, nonce TEXT NOT NULL, mac TEXT NOT NULL, secretKey TEXT NOT NULL, latestDecryptionAt TEXT, scheduleAt TEXT, deletedAt TEXT, reminderEnabled INTEGER NOT NULL DEFAULT 1, updatedAt TEXT, FOREIGN KEY(userId) REFERENCES user(id))",
+      "$prefix $databasecottonTableName (id INTEGER PRIMARY KEY AUTOINCREMENT, algorithm TEXT NOT NULL, userId INTEGER NOT NULL, codecrypt INTEGER NOT NULL, cipherText TEXT NOT NULL, nonce TEXT NOT NULL, mac TEXT NOT NULL, secretKey TEXT NOT NULL, wrappedKey TEXT, latestDecryptionAt TEXT, scheduleAt TEXT, deletedAt TEXT, reminderEnabled INTEGER NOT NULL DEFAULT 1, updatedAt TEXT, FOREIGN KEY(userId) REFERENCES user(id))",
     );
     await _createOutboxSchema(db, safe: safe);
     await _createRemoteMapSchema(db, safe: safe);

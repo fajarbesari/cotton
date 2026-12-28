@@ -18,6 +18,7 @@ void main() {
         nonce: [5, 6, 7],
         mac: [8, 9, 10],
         secretKey: [11, 12, 13, 14],
+        wrappedKey: '1.1.n.c.m',
         latestDecryptionAt: latestDecryptionAt,
         scheduleAt: scheduleAt,
         deletedAt: deletedAt,

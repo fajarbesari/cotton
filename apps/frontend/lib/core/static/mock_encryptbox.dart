@@ -102,23 +102,23 @@ class MockEncryptbox {
     final cache = <EncryptBox>[];
 
     for (final note in cottons) {
-      final secretBox = await _encryptor.encrypt(jsonEncode(note.toJson()));
+      final encrypted = await _encryptor.encrypt(
+        jsonEncode(note.toJson()),
+        userId: note.userId,
+      );
+      final secretBox = encrypted.box;
       final now = DateTime.now();
       final code = CodecryptHelper.generate(secretBox.cipherText.length);
-      final modifiedKey = _encryptor.modifiedKey;
-      if (modifiedKey == null) {
-        throw StateError('Encryptor did not produce a modified key');
-      }
 
       cache.add(
         EncryptBox(
-          algorithm: _encryptor.algorithm.name,
+          algorithm: encrypted.algorithm,
           userId: note.userId,
           codecrypt: code,
           cipherText: secretBox.cipherText,
           nonce: secretBox.nonce,
           mac: secretBox.mac.bytes,
-          secretKey: modifiedKey,
+          wrappedKey: encrypted.wrappedKey,
           latestDecryptionAt: now.subtract(Duration(days: now.millisecond)),
         ),
       );

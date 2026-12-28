@@ -8,12 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// encrypt -> persist shape (db map) -> restore -> decrypt.
 void main() {
   group('Encryption feature integration', () {
-    final helper = SecretKeyHelper();
-
     Future<EncryptBox> createBox(String text, {DateTime? scheduleAt}) async {
       final algorithm = AesGcm.with128bits();
-      final secretKey = await helper.createSecretKey();
-      final sc = await helper.keyChanger(algorithm, secretKey);
+      final sc = await algorithm.newSecretKey();
       final wand = await algorithm.newCipherWandFromSecretKey(sc);
       final secretBox = await wand.encryptString(text);
 

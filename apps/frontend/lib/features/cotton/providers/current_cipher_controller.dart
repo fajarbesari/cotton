@@ -2,10 +2,11 @@
 
 import 'package:cryptography/cryptography.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/locator_service.dart';
-import '../../../services/encryptor_service.dart';
+import '../../authentication/providers/auth_controller.dart';
 import '../domain/models/cipher_model.dart';
 
 part 'current_cipher_controller.g.dart';
@@ -15,7 +16,9 @@ part 'current_cipher_controller.freezed.dart';
 sealed class CipherState with _$CipherState {
   const factory CipherState({
     Cipher? cipher,
-    SecretKey? secretKey,
+
+    /// Identifies the account key without revealing it.
+    String? keyFingerprint,
     bool? isLoading,
     String? error,
   }) = _CipherState;
@@ -24,10 +27,14 @@ sealed class CipherState with _$CipherState {
 @riverpod
 class CurrentCipherController extends _$CurrentCipherController {
   final _cipherModel = locator<CipherModel>();
-  final _encryptor = locator<EncryptorService>();
+
+  int? _userId;
 
   @override
   CipherState build() {
+    _userId = ref.watch(
+      authStateControllerProvider.select((auth) => auth.user?.id),
+    );
     unawaited(initialize());
     return const CipherState();
   }
@@ -35,13 +42,23 @@ class CurrentCipherController extends _$CurrentCipherController {
   List<String> get ciphers => _cipherModel.names;
 
   Future<void> initialize() async {
+    final session = ref;
+    final userId = _userId;
+    Cipher? cipher;
     try {
-      final values = await _encryptor.get();
-      final cipher = values.isNotEmpty ? values[0] as Cipher : null;
-      final secretKey = values.length > 1 ? values[1] as SecretKey : null;
-      state = state.copyWith(cipher: cipher, secretKey: secretKey, error: null);
+      cipher = await _cipherModel.currentAlgorithm();
+      final fingerprint = userId == null
+          ? null
+          : await _cipherModel.keyFingerprint(userId);
+      if (!session.mounted) return;
+      state = state.copyWith(
+        cipher: cipher,
+        keyFingerprint: fingerprint,
+        error: null,
+      );
     } catch (e) {
-      state = state.copyWith(error: e.toString());
+      if (!session.mounted) return;
+      state = state.copyWith(cipher: cipher, error: e.toString());
     }
   }
 
@@ -55,10 +72,12 @@ class CurrentCipherController extends _$CurrentCipherController {
   }
 
   Future<void> generateSecretKey() async {
+    final userId = _userId;
+    if (userId == null) return;
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final sk = await _cipherModel.generateSecretKey();
-      state = state.copyWith(secretKey: sk, isLoading: false);
+      final fingerprint = await _cipherModel.generateSecretKey(userId);
+      state = state.copyWith(keyFingerprint: fingerprint, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
     }

@@ -50,7 +50,7 @@ class _SecurityWarning extends ConsumerWidget {
       type: CottonInlineAlertType.warning,
       title: l10n?.sensitiveSettings ?? 'Sensitive settings',
       message: l10n?.sensitiveKeyWarning ??
-          'These settings apply to new notes. Notes you already have keep their own key and algorithm, and still open.',
+          'The algorithm applies to new notes. Notes you already have keep theirs, and still open.',
     );
   }
 }
@@ -129,7 +129,7 @@ class GenerateScreetKey extends HookConsumerWidget {
           isDanger: true,
           title: l10n?.generateKeyTitle ?? 'Generate a new encryption key?',
           message: l10n?.generateKeyBody ??
-              'New notes will use the new key. Notes you already have keep their own key and still open.',
+              'All your notes on this device will be locked with the new key. They still open as before.',
           secondaryLabel: l10n?.cancel ?? 'Cancel',
           primaryLabel: l10n?.generateNewKey ?? 'Generate new key',
           onSecondary: () => Navigator.pop(ctx, false),
@@ -138,11 +138,13 @@ class GenerateScreetKey extends HookConsumerWidget {
       );
       if (confirm != true) return;
       await notifier.generateSecretKey();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(
-                l10n?.newKeyGenerated ?? 'New encryption key generated.')));
-      }
+      if (!context.mounted) return;
+      final failed =
+          ref.read(currentCipherControllerProvider).error != null;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(failed
+              ? l10n?.keyGenerateFailed ?? "Couldn't generate key. Try again."
+              : l10n?.newKeyGenerated ?? 'New encryption key generated.')));
     }
 
     return CottonCard(
@@ -158,14 +160,14 @@ class GenerateScreetKey extends HookConsumerWidget {
           const SizedBox(height: 4),
           Text(
             l10n?.keyDontShare ??
-                "Your encryption key is stored locally on this device. Don't share it.",
+                'This key locks your notes on this device. It stays in secure storage, so Reveal shows only its fingerprint.',
             style: Theme.of(context)
                 .textTheme
                 .bodySmall
                 ?.copyWith(color: p.textSecondary),
           ),
           const SizedBox(height: 12),
-          SecretKeyView(secretKey: state.secretKey),
+          SecretKeyView(fingerprint: state.keyFingerprint),
           const SizedBox(height: 12),
           CottonButton(
             label: l10n?.generateNewKey ?? 'Generate new key',

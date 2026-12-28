@@ -1104,7 +1104,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sensitiveKeyWarning =>
-      'Ces paramètres s\'appliquent aux nouvelles notes. Vos notes existantes gardent leur propre clé et leur algorithme, et restent lisibles.';
+      'L\'algorithme s\'applique aux nouvelles notes. Vos notes existantes gardent le leur et restent lisibles.';
 
   @override
   String get algorithmHelper =>
@@ -1130,7 +1130,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get generateKeyBody =>
-      'Les nouvelles notes utiliseront la nouvelle clé. Vos notes existantes gardent leur propre clé et restent lisibles.';
+      'Toutes vos notes sur cet appareil seront verrouillées avec la nouvelle clé. Elles restent lisibles comme avant.';
 
   @override
   String get newKeyGenerated => 'Nouvelle clé de chiffrement générée.';
@@ -1326,12 +1326,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get couldNotUnlockNoteBody => 'Revenez en arrière et réessayez.';
 
   @override
+  String get noteKeyMissingBody =>
+      'La clé de cette note n\'est plus sur cet appareil. Si la note a été synchronisée, elle reviendra à la prochaine synchronisation.';
+
+  @override
   String get signInEmailHelper =>
       'Vous vous connectez avec cet e-mail. Il ne peut pas être modifié ici.';
 
   @override
   String get keyDontShare =>
-      'Votre clé de chiffrement est stockée localement sur cet appareil. Ne la partagez pas.';
+      'Cette clé verrouille vos notes sur cet appareil. Elle reste dans le stockage sécurisé : Afficher ne montre que son empreinte.';
 
   @override
   String get exactReminderTitle => 'Recevoir les rappels à l\'heure ?';

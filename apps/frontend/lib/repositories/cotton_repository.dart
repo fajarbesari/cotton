@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:developer' as dev;
 
 import 'package:cotton/core/utils/codecrypt.dart';
-import 'package:cryptography/cryptography.dart';
 
 import '../core/exceptions/cotton_exception.dart';
 import '../core/locator_service.dart';
@@ -14,9 +13,6 @@ import '../services/sqflite_service.dart';
 class CottonRepository {
   final SqfliteService _sqfliteService = locator<SqfliteService>();
   final EncryptorService _encryptor = locator<EncryptorService>();
-
-  Cipher get cipher => _encryptor.algorithm;
-  List<int>? get modifiedSecretKey => _encryptor.modifiedKey;
 
   Future<List<Cotton>> getById(int userId) async {
     final records = await _sqfliteService.take(
@@ -67,18 +63,18 @@ class CottonRepository {
       );
 
       final cottonString = jsonEncode(updatedcotton.toJson());
-      final encryption = await _encryptor.encrypt(cottonString);
-      final modifiedKey = _encryptor.modifiedKey;
-      if (modifiedKey == null) {
-        throw CryptoException('Missing derived encryption key', null, 'crypto.missing_derived_key');
-      }
+      final encrypted = await _encryptor.encrypt(
+        cottonString,
+        userId: find.userId,
+      );
 
       final updatedEncryptBox = find.copyWith(
-        algorithm: _encryptor.algorithm.name,
-        cipherText: encryption.cipherText,
-        nonce: encryption.nonce,
-        mac: encryption.mac.bytes,
-        secretKey: modifiedKey,
+        algorithm: encrypted.algorithm,
+        cipherText: encrypted.box.cipherText,
+        nonce: encrypted.box.nonce,
+        mac: encrypted.box.mac.bytes,
+        secretKey: const [],
+        wrappedKey: encrypted.wrappedKey,
       );
 
       final map = updatedEncryptBox.toDbMap();
@@ -102,22 +98,21 @@ class CottonRepository {
   }) async {
     try {
       final cottonString = jsonEncode(cotton.toJson());
-      final secretBox = await _encryptor.encrypt(cottonString);
-      final modifiedKey = _encryptor.modifiedKey;
-      if (modifiedKey == null) {
-        throw CryptoException('Missing derived encryption key', null, 'crypto.missing_derived_key');
-      }
+      final encrypted = await _encryptor.encrypt(
+        cottonString,
+        userId: cotton.userId,
+      );
 
       final codecrypt = CodecryptHelper.generate(cotton.body.length);
 
       final encryptBox = EncryptBox(
-        algorithm: cipher.name,
+        algorithm: encrypted.algorithm,
         userId: cotton.userId,
         codecrypt: codecrypt,
-        cipherText: secretBox.cipherText,
-        nonce: secretBox.nonce,
-        mac: secretBox.mac.bytes,
-        secretKey: modifiedKey,
+        cipherText: encrypted.box.cipherText,
+        nonce: encrypted.box.nonce,
+        mac: encrypted.box.mac.bytes,
+        wrappedKey: encrypted.wrappedKey,
         scheduleAt: scheduleAt,
         reminderEnabled: scheduleAt == null ? false : reminderEnabled,
       );

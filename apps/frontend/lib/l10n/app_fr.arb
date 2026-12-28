@@ -831,7 +831,7 @@
   "usernameMinValidation": "Le nom d'utilisateur doit contenir au moins 3 caractères.",
   "encryptionSettingsTitle": "Paramètres de chiffrement",
   "sensitiveSettings": "Paramètres sensibles",
-  "sensitiveKeyWarning": "Ces paramètres s'appliquent aux nouvelles notes. Vos notes existantes gardent leur propre clé et leur algorithme, et restent lisibles.",
+  "sensitiveKeyWarning": "L'algorithme s'applique aux nouvelles notes. Vos notes existantes gardent le leur et restent lisibles.",
   "algorithmHelper": "Algorithme utilisé pour chiffrer les nouvelles notes.",
   "encryptionKeyLabel": "Clé de chiffrement",
   "keyHiddenSafety": "Masquée pour votre sécurité",
@@ -839,7 +839,7 @@
   "hide": "Masquer",
   "generateNewKey": "Générer une nouvelle clé",
   "generateKeyTitle": "Générer une nouvelle clé de chiffrement ?",
-  "generateKeyBody": "Les nouvelles notes utiliseront la nouvelle clé. Vos notes existantes gardent leur propre clé et restent lisibles.",
+  "generateKeyBody": "Toutes vos notes sur cet appareil seront verrouillées avec la nouvelle clé. Elles restent lisibles comme avant.",
   "newKeyGenerated": "Nouvelle clé de chiffrement générée.",
   "keyGenerateFailed": "Impossible de générer la clé.",
   "scheduledNotesTitle": "Notes planifiées",
@@ -904,11 +904,15 @@
   "@couldNotUnlockNoteBody": {
     "description": "Shown when a note could not be decrypted"
   },
+  "noteKeyMissingBody": "La clé de cette note n'est plus sur cet appareil. Si la note a été synchronisée, elle reviendra à la prochaine synchronisation.",
+  "@noteKeyMissingBody": {
+    "description": "Shown when a note cannot be opened because its key is gone"
+  },
   "signInEmailHelper": "Vous vous connectez avec cet e-mail. Il ne peut pas être modifié ici.",
   "@signInEmailHelper": {
     "description": "Under the read-only email in Edit profile"
   },
-  "keyDontShare": "Votre clé de chiffrement est stockée localement sur cet appareil. Ne la partagez pas.",
+  "keyDontShare": "Cette clé verrouille vos notes sur cet appareil. Elle reste dans le stockage sécurisé : Afficher ne montre que son empreinte.",
   "@keyDontShare": {
     "description": "Above the encryption key"
   },
