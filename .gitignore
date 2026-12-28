@@ -29,3 +29,7 @@ dist/
 # admin console docs and test artifacts (keep local, never publish)
 docs/specs/admin-console*.md
 tests/admin_console*/
+tests/android_responsiveness_e2e/
+
+# local packages (not committed)
+packages/push_notification/
