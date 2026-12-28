@@ -66,20 +66,23 @@ class RecycleCollectionView extends ConsumerWidget {
                         'Notes here stay on this device until you delete them permanently.',
                   ),
                   const SizedBox(height: 12),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 480,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      mainAxisExtent: 170,
+                  // Rows rather than a grid: a fixed tile height would cut
+                  // off stacked buttons and large text.
+                  for (var i = 0; i < state.length; i += 2) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _RecycleTile(encryptBox: state[i])),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: i + 1 < state.length
+                              ? _RecycleTile(encryptBox: state[i + 1])
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
                     ),
-                    itemCount: state.length,
-                    itemBuilder: (context, index) =>
-                        _RecycleTile(encryptBox: state[index]),
-                  ),
+                    const SizedBox(height: 10),
+                  ],
                 ],
               ),
             ),
@@ -188,32 +191,26 @@ class _RecycleTile extends ConsumerWidget {
                   .bodySmall
                   ?.copyWith(color: p.textSecondary)),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: CottonButton(
-                  label: l10n?.restore ?? 'Restore',
-                  variant: CottonButtonVariant.secondary,
-                  height: 40,
-                  icon: Icons.restore_rounded,
-                  onPressed: () {
-                    unawaited(restore());
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: CottonButton(
-                  label: l10n?.deleteForever ?? 'Delete permanently',
-                  variant: CottonButtonVariant.primary,
-                  height: 40,
-                  icon: Icons.delete_forever_rounded,
-                  onPressed: () {
-                    unawaited(destroy());
-                  },
-                ),
-              ),
-            ],
+          CottonButtonPair(
+            gap: 10,
+            secondary: CottonButton(
+              label: l10n?.restore ?? 'Restore',
+              variant: CottonButtonVariant.secondary,
+              height: 40,
+              icon: Icons.restore_rounded,
+              onPressed: () {
+                unawaited(restore());
+              },
+            ),
+            primary: CottonButton(
+              label: l10n?.deleteForever ?? 'Delete permanently',
+              variant: CottonButtonVariant.primary,
+              height: 40,
+              icon: Icons.delete_forever_rounded,
+              onPressed: () {
+                unawaited(destroy());
+              },
+            ),
           ),
         ],
       ),

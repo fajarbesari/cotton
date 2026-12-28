@@ -58,6 +58,7 @@ class DashboardController extends _$DashboardController {
       final deleted = await _dashboard.deleted(userId);
       final importance = await _dashboard.importance(userId);
       final latest = await _dashboard.latest(userId);
+      if (!ref.mounted) return;
 
       state = state.copyWith(
         amount: amount,
@@ -70,6 +71,7 @@ class DashboardController extends _$DashboardController {
         error: null,
       );
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(isLoading: false, error: 'Could not load vault overview');
     } finally {
       _loading = false;

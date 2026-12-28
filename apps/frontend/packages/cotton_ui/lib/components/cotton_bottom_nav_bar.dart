@@ -175,6 +175,10 @@ class _NavBarItem extends StatelessWidget {
               Text(
                 item.label,
                 maxLines: 1,
+                // The bar has a fixed height; Material's own bar has this limit
+                // too.
+                textScaler: MediaQuery.textScalerOf(context)
+                    .clamp(maxScaleFactor: 1.3),
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.caption.copyWith(
                   color: color,

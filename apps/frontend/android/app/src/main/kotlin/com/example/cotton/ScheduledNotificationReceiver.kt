@@ -15,6 +15,15 @@ class ScheduledNotificationReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("title") ?: "cotton"
         val body = intent.getStringExtra("body") ?: ""
         val encryptBoxId = intent.getIntExtra("encryptBoxId", -1)
+        val expiresAtMillis = intent.getLongExtra("expiresAtMillis", 0L)
+
+        // Delivered, so a reboot must not bring it back.
+        NotificationScheduler.remove(context, id)
+
+        // Without exact alarms Android may deliver this after the reminder has
+        // stopped being true.
+        val remainingMillis = expiresAtMillis - System.currentTimeMillis()
+        if (expiresAtMillis > 0L && remainingMillis <= 0L) return
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "cotton_schedule"
@@ -39,7 +48,7 @@ class ScheduledNotificationReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, channelId)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(title)
             .setContentText(body)
@@ -47,8 +56,8 @@ class ScheduledNotificationReceiver : BroadcastReceiver() {
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
+        if (expiresAtMillis > 0L) builder.setTimeoutAfter(remainingMillis)
 
-        manager.notify(id, notification)
+        manager.notify(id, builder.build())
     }
 }

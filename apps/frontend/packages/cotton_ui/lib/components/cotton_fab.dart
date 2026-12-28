@@ -117,7 +117,13 @@ class _CottonFloatingActionButtonState
           )
         : button;
 
-    if (widget.tooltip == null) return child;
-    return Tooltip(message: widget.tooltip!, child: child);
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: widget.onPressed != null,
+      child: widget.tooltip == null
+          ? child
+          : Tooltip(message: widget.tooltip!, child: child),
+    );
   }
 }

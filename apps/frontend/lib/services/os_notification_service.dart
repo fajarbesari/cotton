@@ -2,9 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import '../l10n/app_localization.dart';
+import '../l10n/app_localization_en.dart';
 import '../features/cotton/domain/entities/encryptbox.dart';
 
 class OsNotificationService {
+  OsNotificationService({AppLocalizations Function()? l10n})
+    : _l10n = l10n ?? AppLocalizationsEn.new;
+
+  /// The app's language when a reminder is scheduled.
+  final AppLocalizations Function() _l10n;
+  bool _askedForExact = false;
+
   static const _channel = MethodChannel('cotton/notifications');
   bool? _permissionGranted;
   Future<bool>? _permissionFuture;
@@ -49,6 +59,29 @@ class OsNotificationService {
     }
   }
 
+  /// Whether to ask for on-time alarms. Android 14 and later deny them until the
+  /// user allows them, and then a reminder can arrive after the short unlock
+  /// window has closed. True at most once per run of the app.
+  Future<bool> shouldAskForExactReminders() async {
+    if (!_supported || _askedForExact) return false;
+    try {
+      final exact = await _channel.invokeMethod<bool>('canScheduleExact');
+      if (exact != false) return false;
+      return _askedForExact = true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens the system screen for on-time alarms. Reminders that are already
+  /// scheduled become exact as soon as the user allows it.
+  Future<void> openExactReminderSettings() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('openExactAlarmSettings');
+    } catch (_) {}
+  }
+
   /// Schedules OS reminders for a scheduled note. Returns whether notification
   /// permission is granted (false on unsupported platforms / denied).
   Future<bool> scheduleForEncryptBox(EncryptBox box) async {
@@ -64,14 +97,16 @@ class OsNotificationService {
     final readyAt = scheduleAt.subtract(const Duration(minutes: 5));
     final beforeReadyAt = readyAt.subtract(const Duration(minutes: 10));
 
+    final l10n = _l10n();
     try {
       if (beforeReadyAt.isAfter(now)) {
         await _channel.invokeMethod('schedule', {
           'id': _idFor(box.id!, 1),
           'encryptBoxId': box.id,
-          'title': 'cotton reminder',
-          'body': 'A scheduled note will be ready to decrypt in 10 minutes.',
+          'title': l10n.reminderSoonTitle,
+          'body': l10n.reminderSoonBody,
           'triggerAtMillis': beforeReadyAt.millisecondsSinceEpoch,
+          'expiresAtMillis': readyAt.millisecondsSinceEpoch,
         });
       }
       // If already past, do not cancel: the alarm may be firing now.
@@ -80,9 +115,12 @@ class OsNotificationService {
         await _channel.invokeMethod('schedule', {
           'id': _idFor(box.id!, 2),
           'encryptBoxId': box.id,
-          'title': 'cotton ready',
-          'body': 'A scheduled note is ready to decrypt now (5 minutes left).',
+          'title': l10n.reminderReadyTitle,
+          'body': l10n.reminderReadyBody(
+            DateFormat('hh:mm a', l10n.localeName).format(scheduleAt),
+          ),
           'triggerAtMillis': readyAt.millisecondsSinceEpoch,
+          'expiresAtMillis': scheduleAt.millisecondsSinceEpoch,
         });
       }
       // If already past, do not cancel: the alarm may be firing now.

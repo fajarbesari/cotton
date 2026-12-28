@@ -15,6 +15,7 @@ import 'core/usesCase/theme_model.dart';
 import 'package:cotton_ui/cotton_ui.dart' as cotton_ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:intl/intl.dart';
 
 void main() async {
   WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
@@ -61,9 +62,20 @@ class _EigerInitialization extends HookConsumerWidget {
       unawaited(Future.microtask(
         () => ref.read(currentLanguageControllerProvider.notifier).initialize(),
       ));
-      FlutterNativeSplash.remove();
       return null;
     }, const []);
+
+    // Until it is known whether someone is signed in, the router shows the
+    // sign-in screen. Keep the splash over it.
+    final authKnown = ref.watch(
+      authStateControllerProvider.select(
+        (s) => s.isAuthenticated != null || s.error != null,
+      ),
+    );
+    useEffect(() {
+      if (authKnown) FlutterNativeSplash.remove();
+      return null;
+    }, [authKnown]);
 
     return child;
   }
@@ -123,6 +135,11 @@ class _MainApp extends HookConsumerWidget {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
+      builder: (context, child) {
+        // Dates are formatted without a context, so tell intl the language.
+        Intl.defaultLocale = Localizations.localeOf(context).toLanguageTag();
+        return child ?? const SizedBox.shrink();
+      },
     );
   }
 }

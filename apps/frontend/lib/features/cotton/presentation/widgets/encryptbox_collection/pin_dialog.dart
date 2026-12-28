@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import '../../../providers/decryption_controller.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-class PinDialogDecryption extends ConsumerWidget {
+class PinDialogDecryption extends HookConsumerWidget {
   const PinDialogDecryption({super.key});
 
   @override
@@ -16,6 +17,7 @@ class PinDialogDecryption extends ConsumerWidget {
     final state = ref.watch(decryptionControllerProvider);
     final pin = state.pin;
     final l10n = AppLocalizations.of(context);
+    final digits = useTextEditingController();
     final wrongPin = state.isPinValid == false && (state.error == null);
 
     ref.listen(decryptionControllerProvider, (_, value) {
@@ -78,13 +80,19 @@ class PinDialogDecryption extends ConsumerWidget {
             ),
           CottonPinInput(
             length: 7,
-            obscureText: true,
-            onChanged: (value) {
-              if (value.length == 7) {
-                unawaited(notifier.pinValidation(value));
+            controller: digits,
+            // Without a PIN there is nothing to enter yet.
+            enabled: pin != null,
+            autofocus: pin != null,
+            semanticLabel: l10n?.enterPinTitle ?? 'Enter PIN',
+            onCompleted: (value) async {
+              await notifier.pinValidation(value);
+              if (!context.mounted) return;
+              // Start over instead of deleting seven digits by hand.
+              if (ref.read(decryptionControllerProvider).isPinValid == false) {
+                digits.clear();
               }
             },
-            onCompleted: (value) => notifier.pinValidation(value),
           ),
           if (wrongPin) ...[
             const SizedBox(height: 12),

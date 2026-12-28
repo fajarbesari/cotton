@@ -30,7 +30,9 @@ class RecycleEncryptBoxController extends _$RecycleEncryptBoxController {
     final userId = ref.read(currentUserControllerProvider).value?.id;
     if (userId == null) return;
 
-    state = await _collection.recycle(userId);
+    final data = await _collection.recycle(userId);
+    if (!ref.mounted) return;
+    state = data;
   }
 
   Future<void> restoreById(int id) async {

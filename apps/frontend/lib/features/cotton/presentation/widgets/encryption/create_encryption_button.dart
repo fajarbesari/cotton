@@ -63,16 +63,37 @@ class EncryptionButton extends ConsumerWidget {
         importanceLevel: state.importanceLevel ?? ImportanceLevel.levelFour,
       );
       final created = await notifier.encryption(newCotton, selectedSchedule, reminderEnabled: reminderEnabled);
-      if (created != null && selectedSchedule != null && reminderEnabled) {
+      // After a failure the text and schedule stay, so nothing has to be
+      // written again.
+      if (created == null || !context.mounted) return;
+      note.clear();
+      unawaited(ref.read(selectedDateProvider(notifier.selectedSchedule).notifier).set(null));
+
+      if (selectedSchedule != null && reminderEnabled) {
         final os = ref.read(osNotificationServiceProvider);
         final granted = await os.ensurePermission();
-        if (!granted && context.mounted) {
+        if (!context.mounted) return;
+        if (!granted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(l10n?.reminderHelper ?? 'Local reminder on this device.')),
           );
+        } else if (await os.shouldAskForExactReminders() && context.mounted) {
+          final open = await showCottonDialog<bool>(
+            context: context,
+            builder: (ctx) => CottonDialog(
+              icon: Icons.alarm_rounded,
+              title: l10n?.exactReminderTitle ?? 'Get reminders on time?',
+              message: l10n?.exactReminderBody ??
+                  'Android may deliver reminders late, after the 5-minute unlock window has closed. Allow alarms and reminders for Cotton to get them on time.',
+              secondaryLabel: l10n?.notNow ?? 'Not now',
+              primaryLabel: l10n?.openSettings ?? 'Open settings',
+              onSecondary: () => Navigator.of(ctx).pop(false),
+              onPrimary: () => Navigator.of(ctx).pop(true),
+            ),
+          );
+          if (open == true) await os.openExactReminderSettings();
         }
       }
-      note.clear();
     }
 
     return CottonButton(

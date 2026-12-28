@@ -576,7 +576,7 @@ class CottonSyncService {
     try {
       final hasSession = await restoreSession();
       if (!hasSession) {
-        return const CottonSyncResult(skipped: true);
+        return const CottonSyncResult(skipped: true, error: 'Not signed in');
       }
       // Ensure access token is fresh when only refresh token is present.
       if (_api.token == null || _api.token!.isEmpty) {

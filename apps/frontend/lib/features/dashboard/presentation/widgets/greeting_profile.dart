@@ -31,7 +31,7 @@ class GreetingProfile extends ConsumerWidget {
               children: [
                 Text(
                   greeting,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                         color: p.textPrimary,
@@ -48,32 +48,37 @@ class GreetingProfile extends ConsumerWidget {
                       ),
                 ),
                 const SizedBox(height: 8),
-                Row(
+                // The clock moves to its own line when the two do not fit.
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
                   children: [
-                    Icon(
-                      hasPin ? Icons.verified_user_outlined : Icons.shield_outlined,
-                      size: 14,
-                      color: hasPin ? AppColors.success : p.textSecondary,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          hasPin ? Icons.verified_user_outlined : Icons.shield_outlined,
+                          size: 14,
+                          color: hasPin ? AppColors.success : p.textSecondary,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            hasPin ? l10n.vaultProtectedTitle : l10n.protectVaultTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: hasPin ? AppColors.success : p.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        hasPin ? l10n.vaultProtectedTitle : l10n.protectVaultTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: hasPin ? AppColors.success : p.textSecondary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Clock(
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: p.textSecondary,
-                            ),
-                      ),
+                    Clock(
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: p.textSecondary,
+                          ),
                     ),
                   ],
                 ),

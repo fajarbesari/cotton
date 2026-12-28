@@ -57,17 +57,51 @@ class CottonButton extends StatelessWidget {
   /// Corner radius.
   final double borderRadius;
 
+  static const double _iconSize = 20;
+  static const double _iconGap = 10;
+
+  double get _sidePadding => variant == CottonButtonVariant.text ? 16 : 24;
+
+  TextStyle get _labelStyle => AppTypography.titleMedium.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+      );
+
+  /// The width at which the whole label is visible, at the current text size.
+  double naturalWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: DefaultTextStyle.of(context).style.merge(_labelStyle),
+      ),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    final iconWidth = icon == null ? 0 : _iconSize + _iconGap;
+    // Rounded up, so the label is not cut off by a fraction of a pixel.
+    return (width + iconWidth + _sidePadding * 2).ceilToDouble();
+  }
+
   bool get _enabled => onPressed != null && !isLoading;
 
   @override
   Widget build(BuildContext context) {
     final child = _buildContent();
 
-    final button = switch (variant) {
-      CottonButtonVariant.primary => _buildPrimary(child),
-      CottonButtonVariant.secondary => _buildSecondary(child),
-      CottonButtonVariant.text => _buildText(child),
-    };
+    // Its own node, so screen readers do not merge it into the text around it.
+    final button = Semantics(
+      container: true,
+      button: true,
+      enabled: _enabled,
+      child: switch (variant) {
+        CottonButtonVariant.primary => _buildPrimary(child),
+        CottonButtonVariant.secondary => _buildSecondary(child),
+        CottonButtonVariant.text => _buildText(child),
+      },
+    );
 
     if (expand) {
       return SizedBox(width: double.infinity, height: height, child: button);
@@ -93,14 +127,13 @@ class CottonButton extends StatelessWidget {
       );
     }
 
-    final text = Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: AppTypography.titleMedium.copyWith(
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-        color: contentColor,
+    // Shrinks rather than cuts off: a button must say all of what it does.
+    final text = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        label,
+        maxLines: 1,
+        style: _labelStyle.copyWith(color: contentColor),
       ),
     );
 
@@ -110,8 +143,8 @@ class CottonButton extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 20, color: contentColor),
-        const SizedBox(width: 10),
+        Icon(icon, size: _iconSize, color: contentColor),
+        const SizedBox(width: _iconGap),
         Flexible(child: text),
       ],
     );
@@ -144,7 +177,7 @@ class CottonButton extends StatelessWidget {
             splashColor: AppColors.surface.withValues(alpha: 0.12),
             highlightColor: AppColors.surface.withValues(alpha: 0.08),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+              padding: EdgeInsets.symmetric(horizontal: _sidePadding),
               child: Center(child: child),
             ),
           ),
@@ -173,7 +206,7 @@ class CottonButton extends StatelessWidget {
           splashColor: AppColors.primary.withValues(alpha: 0.10),
           highlightColor: AppColors.primary.withValues(alpha: 0.06),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: EdgeInsets.symmetric(horizontal: _sidePadding),
             child: Center(child: child),
           ),
         ),
@@ -194,7 +227,7 @@ class CottonButton extends StatelessWidget {
           splashColor: AppColors.primary.withValues(alpha: 0.10),
           highlightColor: AppColors.primary.withValues(alpha: 0.06),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(horizontal: _sidePadding),
             child: Center(child: child),
           ),
         ),

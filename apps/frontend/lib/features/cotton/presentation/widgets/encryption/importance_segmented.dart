@@ -1,5 +1,6 @@
 import 'package:cotton/features/cotton/providers/current_encryption_controller.dart';
 import 'package:cotton/features/cotton/domain/entities/cotton.dart';
+import 'package:cotton/features/cotton/presentation/utils/importance_label.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,13 +17,6 @@ class ImportanceLevelSegementedButton extends ConsumerWidget {
     final state = ref.watch(currentEncryptionControllerProvider);
     final selected = state.importanceLevel ?? ImportanceLevel.levelFour;
 
-    String labelFor(ImportanceLevel e) => switch (e) {
-      ImportanceLevel.levelOne => l10n?.priorityLow ?? 'Low',
-      ImportanceLevel.levelTwo => l10n?.priorityNormal ?? 'Normal',
-      ImportanceLevel.levelThree => l10n?.priorityHigh ?? 'High',
-      ImportanceLevel.levelFour => l10n?.priorityCritical ?? 'Critical',
-    };
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -34,7 +28,7 @@ class ImportanceLevelSegementedButton extends ConsumerWidget {
           children: ImportanceLevel.values.map((e) {
             final isSelected = e == selected;
             return ChoiceChip(
-              label: Text(labelFor(e)),
+              label: Text(e.label(l10n)),
               selected: isSelected,
               onSelected: (_) => notifier.importanceLevel = e,
               selectedColor: AppColors.primary.withValues(alpha: 0.16),

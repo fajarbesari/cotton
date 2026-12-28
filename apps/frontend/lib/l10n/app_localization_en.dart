@@ -49,7 +49,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get applicationVersion => '1.0.0';
 
   @override
-  String get applicationLegalese => '? 2026 Cotton. All rights reserved.';
+  String get applicationLegalese => '© 2026 Cotton. All rights reserved.';
 
   @override
   String get errorPasswordValidation =>
@@ -574,10 +574,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fiveMinuteWarning =>
-      'You?ll have 5 minutes to decrypt before the note is permanently erased.';
+      'You\'ll have 5 minutes to decrypt before the note is permanently erased.';
 
   @override
-  String get decryptBeforeErased => 'Decrypt before it?s erased';
+  String get decryptBeforeErased => 'Decrypt before it\'s erased';
 
   @override
   String get autoErasesIn => 'Auto-erases in';
@@ -883,7 +883,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createNoteTrust =>
-      'Your note will be encrypted and stored only on this device.';
+      'Your note is encrypted on this device before it is saved or synced.';
 
   @override
   String get secretNoteLabel => 'Secret note';
@@ -1076,7 +1076,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usernameHelper => 'Use a name you\'ll recognize.';
 
   @override
-  String get nameValidation => 'Name can only contain letters and spaces.';
+  String get nameValidation => 'Name can\'t contain special characters.';
 
   @override
   String get usernameMinValidation => 'Username must be at least 3 characters.';
@@ -1089,7 +1089,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensitiveKeyWarning =>
-      'Your encryption key is stored locally on this device. Changing it may make older notes unreadable.';
+      'These settings apply to new notes. Notes you already have keep their own key and algorithm, and still open.';
 
   @override
   String get algorithmHelper => 'The algorithm used to encrypt new notes.';
@@ -1114,7 +1114,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get generateKeyBody =>
-      'A new key will be stored on this device. Make sure you understand the impact before continuing.';
+      'New notes will use the new key. Notes you already have keep their own key and still open.';
 
   @override
   String get newKeyGenerated => 'New encryption key generated.';
@@ -1249,7 +1249,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncSkippedMessage =>
-      'Another sync was already running, or this device isn\'t signed in to sync. Try again, and sign in again if this keeps happening.';
+      'Another sync was already running. Try again in a moment.';
+
+  @override
+  String get syncSignedOutTitle => 'Not signed in to sync';
+
+  @override
+  String get syncSignedOutMessage =>
+      'Sign in again while you\'re online to start syncing. Until then your notes stay on this device only.';
 
   @override
   String get syncSessionTitle => 'Couldn\'t connect to sync';
@@ -1294,4 +1301,43 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncPrivacy =>
       'Only encrypted data is synced. Your secret key is never sent unencrypted.';
+
+  @override
+  String get couldNotUnlockNoteBody => 'Please go back and try again.';
+
+  @override
+  String get signInEmailHelper =>
+      'You sign in with this email. It can\'t be changed here.';
+
+  @override
+  String get keyDontShare =>
+      'Your encryption key is stored locally on this device. Don\'t share it.';
+
+  @override
+  String get exactReminderTitle => 'Get reminders on time?';
+
+  @override
+  String get exactReminderBody =>
+      'Android may deliver reminders late, after the 5-minute unlock window has closed. Allow alarms and reminders for Cotton to get them on time.';
+
+  @override
+  String get notNow => 'Not now';
+
+  @override
+  String get openSettings => 'Open settings';
+
+  @override
+  String get reminderSoonTitle => 'Scheduled note';
+
+  @override
+  String get reminderSoonBody =>
+      'A scheduled note will be ready to decrypt in 10 minutes.';
+
+  @override
+  String get reminderReadyTitle => 'Scheduled note ready';
+
+  @override
+  String reminderReadyBody(String time) {
+    return 'Open it before $time. After that it is permanently erased.';
+  }
 }

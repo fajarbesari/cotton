@@ -1,8 +1,10 @@
 ﻿import 'package:cotton/core/utils/extensions_date_time.dart';
 import 'package:cotton/core/utils/responsive.dart';
+import 'package:cotton/features/cotton/presentation/utils/importance_label.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/page_body_container.dart';
 import 'package:cotton_ui/cotton_ui.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/decryption_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,21 +19,26 @@ class DecryptionScreen extends HookConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final p = CottonPalette.of(context);
 
-    void onBack() {
-      ref.invalidate(decryptionControllerProvider);
-      context.pop();
-    }
+    void onBack() => context.pop();
 
-    final note = state.decryptedCotton;
-    final box = state.encryptBox;
+    // The state is reset as soon as the screen is left, by any route. What was
+    // shown is kept here so it does not turn into an error on the way out.
+    final shown = useRef<DecryptionState?>(null);
+    if (state.decryptedCotton != null) shown.value = state;
+    final note = shown.value?.decryptedCotton;
+    final box = shown.value?.encryptBox;
 
-    return Scaffold(
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) ref.invalidate(decryptionControllerProvider);
+      },
+      child: Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: onBack),
         title: Text(l10n?.decryptedNoteTitle ?? 'Unlocked note'),
       ),
       body: SafeArea(
-        child: state.isLoading == true
+        child: note == null && state.isLoading == true
             ? const Center(child: CircularProgressIndicator())
             : note == null
                 ? Center(
@@ -44,7 +51,8 @@ class DecryptionScreen extends HookConsumerWidget {
                           type: CottonInlineAlertType.error,
                           title: l10n?.couldNotUnlockNote ??
                               "Couldn't unlock this note.",
-                          message: 'Please go back and try again.',
+                          message: l10n?.couldNotUnlockNoteBody ??
+                              'Please go back and try again.',
                           action: CottonButton(
                             label: l10n?.closeAction ?? 'Close',
                             variant: CottonButtonVariant.secondary,
@@ -73,8 +81,10 @@ class DecryptionScreen extends HookConsumerWidget {
                           CottonCard(
                             padding: const EdgeInsets.all(16),
                             child: ConstrainedBox(
-                              constraints:
-                                  const BoxConstraints(minHeight: 140),
+                              constraints: const BoxConstraints(
+                                minHeight: 140,
+                                minWidth: double.infinity,
+                              ),
                               child: SelectableText(
                                 note.body,
                                 style: Theme.of(context)
@@ -104,8 +114,7 @@ class DecryptionScreen extends HookConsumerWidget {
                                 _MetaRow(
                                   icon: Icons.star_outline_rounded,
                                   label: l10n?.priorityLabel ?? 'Priority',
-                                  value: note.importanceLevel.levelIndicate
-                                      .toString(),
+                                  value: note.importanceLevel.label(l10n),
                                 ),
                                 const SizedBox(height: 12),
                                 _MetaRow(
@@ -134,6 +143,7 @@ class DecryptionScreen extends HookConsumerWidget {
                     ),
                   ),
       ),
+      ),
     );
   }
 }
@@ -158,9 +168,13 @@ class _MetaRow extends StatelessWidget {
                   .bodyMedium
                   ?.copyWith(color: p.textSecondary)),
         ),
-        Text(value,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: p.textPrimary, fontWeight: FontWeight.w600)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(value,
+              textAlign: TextAlign.end,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: p.textPrimary, fontWeight: FontWeight.w600)),
+        ),
       ],
     );
   }

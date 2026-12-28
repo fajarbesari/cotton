@@ -170,7 +170,7 @@ abstract class AppLocalizations {
   /// label legale and lisence
   ///
   /// In en, this message translates to:
-  /// **'? 2026 Cotton. All rights reserved.'**
+  /// **'© 2026 Cotton. All rights reserved.'**
   String get applicationLegalese;
 
   /// label error password validation
@@ -958,13 +958,13 @@ abstract class AppLocalizations {
   /// No description provided for @fiveMinuteWarning.
   ///
   /// In en, this message translates to:
-  /// **'You?ll have 5 minutes to decrypt before the note is permanently erased.'**
+  /// **'You\'ll have 5 minutes to decrypt before the note is permanently erased.'**
   String get fiveMinuteWarning;
 
   /// No description provided for @decryptBeforeErased.
   ///
   /// In en, this message translates to:
-  /// **'Decrypt before it?s erased'**
+  /// **'Decrypt before it\'s erased'**
   String get decryptBeforeErased;
 
   /// No description provided for @autoErasesIn.
@@ -1516,7 +1516,7 @@ abstract class AppLocalizations {
   /// No description provided for @createNoteTrust.
   ///
   /// In en, this message translates to:
-  /// **'Your note will be encrypted and stored only on this device.'**
+  /// **'Your note is encrypted on this device before it is saved or synced.'**
   String get createNoteTrust;
 
   /// No description provided for @secretNoteLabel.
@@ -1888,7 +1888,7 @@ abstract class AppLocalizations {
   /// No description provided for @nameValidation.
   ///
   /// In en, this message translates to:
-  /// **'Name can only contain letters and spaces.'**
+  /// **'Name can\'t contain special characters.'**
   String get nameValidation;
 
   /// No description provided for @usernameMinValidation.
@@ -1912,7 +1912,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensitiveKeyWarning.
   ///
   /// In en, this message translates to:
-  /// **'Your encryption key is stored locally on this device. Changing it may make older notes unreadable.'**
+  /// **'These settings apply to new notes. Notes you already have keep their own key and algorithm, and still open.'**
   String get sensitiveKeyWarning;
 
   /// No description provided for @algorithmHelper.
@@ -1960,7 +1960,7 @@ abstract class AppLocalizations {
   /// No description provided for @generateKeyBody.
   ///
   /// In en, this message translates to:
-  /// **'A new key will be stored on this device. Make sure you understand the impact before continuing.'**
+  /// **'New notes will use the new key. Notes you already have keep their own key and still open.'**
   String get generateKeyBody;
 
   /// No description provided for @newKeyGenerated.
@@ -2188,8 +2188,20 @@ abstract class AppLocalizations {
   /// Sync card text when the sync was skipped without a stated reason
   ///
   /// In en, this message translates to:
-  /// **'Another sync was already running, or this device isn\'t signed in to sync. Try again, and sign in again if this keeps happening.'**
+  /// **'Another sync was already running. Try again in a moment.'**
   String get syncSkippedMessage;
+
+  /// Sync status: the account has no session with the sync service on this device
+  ///
+  /// In en, this message translates to:
+  /// **'Not signed in to sync'**
+  String get syncSignedOutTitle;
+
+  /// Explains how to start syncing
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again while you\'re online to start syncing. Until then your notes stay on this device only.'**
+  String get syncSignedOutMessage;
 
   /// Sync card title when the session could not be renewed
   ///
@@ -2268,6 +2280,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only encrypted data is synced. Your secret key is never sent unencrypted.'**
   String get syncPrivacy;
+
+  /// Shown when a note could not be decrypted
+  ///
+  /// In en, this message translates to:
+  /// **'Please go back and try again.'**
+  String get couldNotUnlockNoteBody;
+
+  /// Under the read-only email in Edit profile
+  ///
+  /// In en, this message translates to:
+  /// **'You sign in with this email. It can\'t be changed here.'**
+  String get signInEmailHelper;
+
+  /// Above the encryption key
+  ///
+  /// In en, this message translates to:
+  /// **'Your encryption key is stored locally on this device. Don\'t share it.'**
+  String get keyDontShare;
+
+  /// Asks for Android's exact alarm permission
+  ///
+  /// In en, this message translates to:
+  /// **'Get reminders on time?'**
+  String get exactReminderTitle;
+
+  /// Explains Android's exact alarm permission
+  ///
+  /// In en, this message translates to:
+  /// **'Android may deliver reminders late, after the 5-minute unlock window has closed. Allow alarms and reminders for Cotton to get them on time.'**
+  String get exactReminderBody;
+
+  /// Declines an optional permission
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get notNow;
+
+  /// Opens the Android settings
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get openSettings;
+
+  /// Title of the notification 10 minutes before a note is ready
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled note'**
+  String get reminderSoonTitle;
+
+  /// Notification 10 minutes before a note is ready
+  ///
+  /// In en, this message translates to:
+  /// **'A scheduled note will be ready to decrypt in 10 minutes.'**
+  String get reminderSoonBody;
+
+  /// Title of the notification when a note is ready
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled note ready'**
+  String get reminderReadyTitle;
+
+  /// Notification when a note is ready; time is when it is erased
+  ///
+  /// In en, this message translates to:
+  /// **'Open it before {time}. After that it is permanently erased.'**
+  String reminderReadyBody(String time);
 }
 
 class _AppLocalizationsDelegate

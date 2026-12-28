@@ -54,7 +54,8 @@ class CardDashboard extends StatelessWidget {
               child: Icon(icon, color: p.primaryOnSurface, size: 20),
             ),
           ),
-          const Spacer(),
+          // No flex here: CottonCard gives its child unbounded height.
+          const SizedBox(height: 16),
           if (isLoading)
             const CottonSkeleton(height: 32, width: 56)
           else
@@ -63,17 +64,15 @@ class CardDashboard extends StatelessWidget {
           Text(
             label.toUpperCase(),
             style: labelStyle,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 6),
-          Flexible(
-            child: Text(
-              description,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: descStyle,
-            ),
+          Text(
+            description,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: descStyle,
           ),
         ],
       ),

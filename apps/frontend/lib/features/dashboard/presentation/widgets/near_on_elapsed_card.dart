@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cotton/core/utils/extensions_date_time.dart';
+import 'package:cotton/features/cotton/domain/models/nearest_encryptbox_model.dart';
 import 'package:cotton/features/cotton/presentation/widgets/encryptbox_collection/pin_dialog.dart';
 import 'package:cotton/features/cotton/providers/current_nearest_encryptbox_controller.dart';
 import 'package:cotton/features/cotton/providers/decryption_controller.dart';
@@ -17,7 +18,8 @@ class NearestElapsedCard extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(currentNearestEncryptBoxControllerProvider);
-    final notifier = ref.watch(decryptionControllerProvider.notifier);
+    // Keeps the provider alive from the dialog to the unlocked note.
+    ref.watch(decryptionControllerProvider.notifier);
     final validated = useState<bool?>(null);
     final p = CottonPalette.of(context);
     final l10n = AppLocalizations.of(context)!;
@@ -30,14 +32,22 @@ class NearestElapsedCard extends HookConsumerWidget {
         builder: (context) => const PinDialogDecryption(),
       );
 
-      if (validated.value == true && context.mounted) {
-        notifier.decryption(box);
-        context.push('/decryption');
+      if (!context.mounted) return;
+      if (validated.value != true) {
+        // However the dialog was closed, the next one starts without the
+        // error of this one.
+        ref.invalidate(decryptionControllerProvider);
+        return;
       }
+      unawaited(ref.read(decryptionControllerProvider.notifier).decryption(box));
+      unawaited(context.push('/decryption'));
     }
 
     final schedule = state.encryptBox?.scheduleAt;
     if (schedule == null) return const SizedBox.shrink();
+
+    // The window opens before the expiry time that the note is scheduled for.
+    final opensAt = schedule.subtract(NearestEncryptBoxModel.readyWindow);
 
     return CottonCard(
       padding: const EdgeInsets.all(16),
@@ -94,7 +104,7 @@ class NearestElapsedCard extends HookConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  l10n.unlockWindowOpened(schedule.formattedDateMonth, schedule.formattedTime),
+                  l10n.unlockWindowOpened(opensAt.formattedDateMonth, opensAt.formattedTime),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
                 ),
               ),

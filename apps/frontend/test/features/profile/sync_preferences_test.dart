@@ -86,6 +86,7 @@ const _states = <String, SyncStatus>{
   'unchanged': SyncDone(),
   'conflicts': SyncDone(pushed: 1200, pulled: 3400, conflicts: 2),
   'skipped': SyncSkipped(SyncSkipReason.unspecified),
+  'signed out': SyncSkipped(SyncSkipReason.signedOut),
   'session': SyncSkipped(SyncSkipReason.session),
   'key': SyncSkipped(SyncSkipReason.key),
   'failed': SyncFailed(),
@@ -549,7 +550,7 @@ void main() {
         isA<SyncSkipped>().having((s) => s.reason, 'reason', reason);
 
     test('signed out', () async {
-      expect(await run({}), skipped(SyncSkipReason.unspecified));
+      expect(await run({}), skipped(SyncSkipReason.signedOut));
     });
     test('session not renewed', () async {
       expect(await run(account), skipped(SyncSkipReason.session));
