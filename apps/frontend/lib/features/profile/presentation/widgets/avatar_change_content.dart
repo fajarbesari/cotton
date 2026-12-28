@@ -1,7 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:cotton/core/exceptions/cotton_exception.dart';
+import 'package:cotton/features/profile/domain/avatar_path_image_provider_stub.dart'
+    if (dart.library.io) 'package:cotton/features/profile/domain/avatar_path_image_provider_io.dart'
+    as avatar_path_image;
 import 'package:cotton/features/profile/domain/avatar_picker.dart';
 import 'package:cotton/features/profile/domain/avatar_pick_registry.dart';
 import 'package:cotton/features/profile/presentation/widgets/image_grid_selector.dart';
@@ -502,10 +504,10 @@ class _AvatarChangeContentState extends ConsumerState<AvatarChangeContent> {
     final ImageProvider? provider;
     if (bytes != null) {
       provider = MemoryImage(bytes);
-    } else if (path != null && !kIsWeb) {
-      provider = FileImage(File(path));
     } else if (path != null) {
-      provider = NetworkImage(path);
+      // Native: real file path. Web: path-less picks are always registry-backed
+      // (bytes branch above); a non-registry path has no safe local loader.
+      provider = avatar_path_image.fileImageProviderFromPath(path);
     } else {
       provider = null;
     }
