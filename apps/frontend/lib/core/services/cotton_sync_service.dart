@@ -6,6 +6,7 @@ import 'package:cotton/core/entities/email_verification.dart';
 import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/core/locator_service.dart';
 import 'package:cotton/core/services/key_envelope_service.dart';
+import 'package:cotton/services/note_key_vault.dart';
 import 'package:cotton/services/secure_storage.dart';
 import 'package:cotton/services/sqflite_service.dart';
 import 'package:flutter/foundation.dart';
@@ -34,7 +35,7 @@ class CottonSyncResult {
 ///
 /// Invariants:
 /// - Local SQLite is the source of truth for UI.
-/// - NEVER syncs or logs raw `secretKey`, plaintext note, PIN, or password.
+/// - NEVER syncs or logs a readable note key or `wrappedKey`, plaintext note, PIN, or password.
 /// - Only ciphertext + metadata are sent/accepted.
 /// - Remote IDs are random UUIDs kept in `sync_remote_map`; local int IDs are
 ///   never used to derive them (they repeat across devices and users).
@@ -42,13 +43,17 @@ class CottonSyncResult {
 ///   its local user, so users sharing a device never mix.
 class CottonSyncService {
   CottonSyncService(this._api,
-      {SecureStorage? secureStorage, KeyEnvelopeService? keyEnvelope})
+      {SecureStorage? secureStorage,
+      KeyEnvelopeService? keyEnvelope,
+      NoteKeyVault? vault})
     : _secureStorage = secureStorage ?? locator<SecureStorage>(),
+      _vault = vault ?? locator<NoteKeyVault>(),
       _keyEnvelope = keyEnvelope ?? KeyEnvelopeService();
 
   final CottonApiClient _api;
   final SecureStorage _secureStorage;
   final KeyEnvelopeService _keyEnvelope;
+  final NoteKeyVault _vault;
 
   static const _kAccessToken = 'cotton.backend.accessToken';
   static const _kRefreshToken = 'cotton.backend.refreshToken';
@@ -69,6 +74,7 @@ class CottonSyncService {
   String get _kCursorSinceId => _scoped('cotton.sync.cursorSinceId');
   String get _kCursorOpaque => _scoped('cotton.sync.cursor');
   String get _kLastPushAt => _scoped('cotton.sync.lastPushAt');
+  String get _kRecoveryTried => _scoped('cotton.sync.recoveryTried');
   String get _kAmkB64 => _scoped('cotton.key.amk.b64');
   String get _kAmkVersion => _scoped('cotton.key.amk.version');
 
@@ -101,7 +107,7 @@ class CottonSyncService {
       'deletedAt': row['deletedAt'],
       'reminderEnabled': (row['reminderEnabled'] as int?) != 0,
       'updatedAt': updatedAt.toUtc().toIso8601String(),
-      // secretKey intentionally omitted.
+      // secretKey and wrappedKey intentionally omitted.
     };
   }
 
@@ -632,6 +638,7 @@ class CottonSyncService {
     }
   }
   Future<_PullStats> _pullAndApply(Database db) async {
+    await _restartForUnreadableNotes(db);
     var since = await _secureStorage.read(_kCursorSince);
     var sinceId = await _secureStorage.read(_kCursorSinceId);
     var cursor = await _secureStorage.read(_kCursorOpaque);
@@ -699,6 +706,47 @@ class CottonSyncService {
     return _PullStats(pulled, complete: complete);
   }
 
+  /// The server still has synced notes whose key no longer opens here. Pulls
+  /// from the start to get them back, once for each lost key.
+  Future<void> _restartForUnreadableNotes(Database db) async {
+    final rows = await db.rawQuery(
+      'SELECT e.userId, e.wrappedKey '
+      'FROM ${SqfliteService.databasecottonTableName} e '
+      'JOIN ${SqfliteService.databaseSyncRemoteMapTableName} m '
+      "ON m.local_id = e.id AND m.entity = 'encryptbox' "
+      'WHERE e.userId = ? AND e.wrappedKey IS NOT NULL',
+      [_localUserId],
+    );
+    final lost = <String>{};
+    for (final row in rows) {
+      if (await _openNoteKey(row) == null) {
+        lost.add((row['wrappedKey'] as String).split('.').last);
+      }
+    }
+    if (lost.isEmpty) return;
+
+    final stored = await _secureStorage.read(_kRecoveryTried);
+    final tried = stored == null
+        ? const <String>{}
+        : Set<String>.from(jsonDecode(stored) as List);
+    if (tried.containsAll(lost)) return;
+
+    await _secureStorage.delete(_kCursorSince);
+    await _secureStorage.delete(_kCursorSinceId);
+    await _secureStorage.delete(_kCursorOpaque);
+    await _secureStorage.save(_kRecoveryTried, jsonEncode(lost.toList()));
+  }
+
+  /// The key of a local note, or null if it is gone. Throws when the storage
+  /// fails, so that a sync stops instead of treating the note as lost.
+  Future<List<int>?> _openNoteKey(Map<String, Object?> row) async {
+    try {
+      return await _vault.openRow(row);
+    } on NoteKeyUnavailableException {
+      return null;
+    }
+  }
+
   Future<_PushStats> _pushChanged(Database db, int userId) async {
     final rows = await db.query(
       SqfliteService.databasecottonTableName,
@@ -731,9 +779,12 @@ class CottonSyncService {
           updatedAt == null ||
           updatedAt.toUtc().isAfter(lastPushAt.toUtc());
       if (!shouldPush) continue;
+      final noteKey = await _openNoteKey(row);
+      // Without its key the note would replace a readable copy on the server.
+      if (noteKey == null) continue;
       final remoteId = await _ensureRemoteId(db, row['id'] as int);
       pendingByRemoteId[remoteId] =
-          await _toCipherPayloadWithEnvelope(row, remoteId);
+          await _toCipherPayloadWithEnvelope(row, remoteId, noteKey);
     }
 
     // 2) Durable outbox tombstones. Merge/dedupe by remoteId preferring newest updatedAt.
@@ -953,17 +1004,25 @@ class CottonSyncService {
     final localUpdatedAt = _parseDate(existing['updatedAt']);
     if (!serverAuthoritative && remoteUpdatedAt != null && localUpdatedAt != null) {
       if (!remoteUpdatedAt.toUtc().isAfter(localUpdatedAt.toUtc())) {
+        if (!_isTombstone(item) && await _openNoteKey(existing) == null) {
+          return _restoreContent(
+            db,
+            existing,
+            item,
+            localIsNewer: localUpdatedAt.isAfter(remoteUpdatedAt),
+          );
+        }
         return false; // local is same/newer; keep local (LWW)
       }
     }
 
     // An edit on another device re-encrypts with that device's key, so the key
     // must follow the ciphertext. Without an envelope the local key is kept.
-    var secretKey = existing['secretKey'];
+    var keyColumns = <String, Object?>{};
     if (_hasEnvelope(item)) {
       final dek = await _unwrapItemDek(item);
       if (dek == null) return false; // keep the readable local copy
-      secretKey = jsonEncode(dek);
+      keyColumns = await _keyColumns(db, existing['userId'] as int, dek);
     }
 
     await db.update(
@@ -981,7 +1040,7 @@ class CottonSyncService {
             ? ((item['reminderEnabled'] == true) ? 1 : 0)
             : existing['reminderEnabled'],
         'updatedAt': (remoteUpdatedAt ?? DateTime.now().toUtc()).toUtc().toIso8601String(),
-        'secretKey': secretKey,
+        ...keyColumns,
       },
       where: 'id = ?',
       whereArgs: [localId],
@@ -989,8 +1048,7 @@ class CottonSyncService {
 
     // Pull-applied tombstones should clear matching destroy outbox and purge
     // the local tombstoned row (safe: server is authoritative for this tombstone).
-    final remoteDeletedAt = item['deletedAt'];
-    if (remoteDeletedAt != null && remoteDeletedAt.toString().isNotEmpty) {
+    if (_isTombstone(item)) {
       await _clearDestroyOutboxAndPurge(db, remoteId: remoteId);
     } else {
       // Remote restore/update (not a tombstone) cancels any stale destroy outbox.
@@ -1000,16 +1058,56 @@ class CottonSyncService {
     return true;
   }
 
+  static bool _isTombstone(Map<String, dynamic> item) {
+    final deletedAt = item['deletedAt'];
+    return deletedAt != null && deletedAt.toString().isNotEmpty;
+  }
+
+  /// How a note key from the server is stored on this device.
+  Future<Map<String, Object?>> _keyColumns(
+    Database db,
+    int userId,
+    List<int> noteKey,
+  ) async => {
+    'secretKey': '[]',
+    'wrappedKey': await _vault.wrap(db, userId, noteKey),
+  };
+
+  /// Takes the content of a note from the server because the local copy can no
+  /// longer be opened. Dates and a deletion made here are kept.
+  Future<bool> _restoreContent(
+    Database db,
+    Map<String, Object?> local,
+    Map<String, dynamic> item, {
+    required bool localIsNewer,
+  }) async {
+    final noteKey = await _unwrapItemDek(item);
+    if (noteKey == null) return false;
+    await db.update(
+      SqfliteService.databasecottonTableName,
+      {
+        'algorithm': item['algorithm'],
+        'codecrypt': item['codecrypt'],
+        'cipherText': jsonEncode(_decodeBytes(item['cipherText'])),
+        'nonce': jsonEncode(_decodeBytes(item['nonce'])),
+        'mac': jsonEncode(_decodeBytes(item['mac'])),
+        ...await _keyColumns(db, local['userId'] as int, noteKey),
+        // Skipped by earlier pushes, so make sure the next one takes it along.
+        if (localIsNewer) 'updatedAt': DateTime.now().toUtc().toIso8601String(),
+      },
+      where: 'id = ?',
+      whereArgs: [local['id']],
+    );
+    return true;
+  }
+
   Future<bool> _materializeRemoteItem(
     Database db,
     String remoteId,
     Map<String, dynamic> item,
   ) async {
     // Do not materialize tombstones.
-    final deletedAt = item['deletedAt'];
-    if (deletedAt != null && deletedAt.toString().isNotEmpty) {
-      return false;
-    }
+    if (_isTombstone(item)) return false;
 
     // Missing/corrupted envelope or wrong key: safe skip.
     final dekBytes = await _unwrapItemDek(item);
@@ -1026,7 +1124,7 @@ class CottonSyncService {
       'cipherText': jsonEncode(_asBytes(item['cipherText'], fallback: '[]')),
       'nonce': jsonEncode(_asBytes(item['nonce'], fallback: '[]')),
       'mac': jsonEncode(_asBytes(item['mac'], fallback: '[]')),
-      'secretKey': jsonEncode(dekBytes),
+      ...await _keyColumns(db, userId, dekBytes),
       'latestDecryptionAt': item['latestDecryptionAt'],
       'scheduleAt': item['scheduleAt'],
       'deletedAt': item['deletedAt'],
@@ -1096,7 +1194,7 @@ class CottonSyncService {
       final bool same;
       if (_hasEnvelope(item)) {
         final dek = await _unwrapItemDek(item);
-        same = dek != null && jsonEncode(dek) == row['secretKey'];
+        same = dek != null && listEquals(dek, await _openNoteKey(row));
       } else {
         same = ['cipherText', 'nonce', 'mac'].every((k) =>
             jsonEncode(_asBytes(item[k], fallback: '[]')) ==
@@ -1267,23 +1365,25 @@ class CottonSyncService {
       );
 
   Future<Map<String, dynamic>> _toCipherPayloadWithEnvelope(
-      Map<String, dynamic> row, String remoteId) async {
-    final payload = _toCipherPayload(row, remoteId);
-    final amk = _cachedAmk ?? await _loadCachedAmk();
-    if (amk == null) return payload;
-    try {
-      final secretRaw = row['secretKey'];
-      final dekBytes = _decodeBytes(secretRaw);
-      final wrapped = await _keyEnvelope.wrapDek(dekBytes: dekBytes, amkBytes: amk.amkBytes);
-      payload['keyVersion'] = amk.version;
-      payload['dekWrapAlg'] = KeyEnvelopeService.wrapAlg;
-      payload['dekWrapNonce'] = wrapped.nonceB64;
-      payload['dekWrapCipherText'] = wrapped.cipherTextB64;
-      payload['dekWrapMac'] = wrapped.macB64;
-    } catch (_) {
-      // If wrapping fails, push ciphertext-only payload without envelope (safe).
-    }
-    return payload;
+    Map<String, dynamic> row,
+    String remoteId,
+    List<int> noteKey,
+  ) async {
+    // syncNow does not get here without the AMK. A note must never be sent
+    // without its key: other devices could not open it.
+    final amk = _cachedAmk!;
+    final wrapped = await _keyEnvelope.wrapDek(
+      dekBytes: noteKey,
+      amkBytes: amk.amkBytes,
+    );
+    return {
+      ..._toCipherPayload(row, remoteId),
+      'keyVersion': amk.version,
+      'dekWrapAlg': KeyEnvelopeService.wrapAlg,
+      'dekWrapNonce': wrapped.nonceB64,
+      'dekWrapCipherText': wrapped.cipherTextB64,
+      'dekWrapMac': wrapped.macB64,
+    };
   }
 
   void _assertCiphertextOnly(Map<String, dynamic> payload) {
@@ -1296,6 +1396,8 @@ class CottonSyncService {
       'password',
       'secretKey',
       'secret_key',
+      'wrappedKey',
+      'wrapped_key',
       'key',
       'amk',
       'amk_raw',

@@ -51,8 +51,11 @@ class DecryptionScreen extends HookConsumerWidget {
                           type: CottonInlineAlertType.error,
                           title: l10n?.couldNotUnlockNote ??
                               "Couldn't unlock this note.",
-                          message: l10n?.couldNotUnlockNoteBody ??
-                              'Please go back and try again.',
+                          message: state.isKeyMissing
+                              ? l10n?.noteKeyMissingBody ??
+                                  'The key for this note is no longer on this device. If the note was synced, it comes back after the next sync.'
+                              : l10n?.couldNotUnlockNoteBody ??
+                                  'Please go back and try again.',
                           action: CottonButton(
                             label: l10n?.closeAction ?? 'Close',
                             variant: CottonButtonVariant.secondary,

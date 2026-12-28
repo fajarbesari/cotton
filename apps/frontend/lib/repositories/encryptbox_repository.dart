@@ -351,6 +351,7 @@ class EncryptBoxRepository {
         nonce: updatedEncryptBox.nonce,
         mac: updatedEncryptBox.mac,
         secretKey: updatedEncryptBox.secretKey,
+        wrappedKey: updatedEncryptBox.wrappedKey,
         latestDecryptionAt: updatedEncryptBox.latestDecryptionAt,
         scheduleAt: updatedEncryptBox.scheduleAt,
         deletedAt: updatedEncryptBox.deletedAt,

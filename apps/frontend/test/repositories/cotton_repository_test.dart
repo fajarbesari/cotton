@@ -5,6 +5,7 @@ import 'package:cotton/features/cotton/domain/entities/cotton.dart';
 import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
 import 'package:cotton/repositories/cotton_repository.dart';
 import 'package:cotton/services/encryptor_service.dart';
+import 'package:cotton/services/note_key_vault.dart';
 import 'package:cotton/services/preferences.dart';
 import 'package:cotton/services/sqflite_service.dart';
 import 'package:cryptography/cryptography.dart';
@@ -65,6 +66,11 @@ class _FakePrefs implements Preferences {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeVault implements NoteKeyVault {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class FakeEncryptorService extends EncryptorService {
   FakeEncryptorService() : super();
 
@@ -72,11 +78,16 @@ class FakeEncryptorService extends EncryptorService {
   Cipher get algorithm => AesGcm.with128bits();
 
   @override
-  List<int>? get modifiedKey => List<int>.filled(16, 1);
-
-  @override
-  Future<SecretBox> encrypt(String cotton) async {
-    return SecretBox(utf8.encode(cotton), nonce: List<int>.filled(12, 2), mac: Mac(List<int>.filled(16, 3)));
+  Future<EncryptedNote> encrypt(String plainText, {required int userId}) async {
+    return EncryptedNote(
+      algorithm: algorithm.name,
+      box: SecretBox(
+        utf8.encode(plainText),
+        nonce: List<int>.filled(12, 2),
+        mac: Mac(List<int>.filled(16, 3)),
+      ),
+      wrappedKey: 'wrapped for $userId',
+    );
   }
 
   @override
@@ -109,7 +120,7 @@ void main() {
       db = FakeSqfliteService();
       locator.registerSingleton<SqfliteService>(db);
       locator.registerSingleton<Preferences>(_FakePrefs());
-      locator.registerLazySingleton(() => SecretKeyHelper());
+      locator.registerSingleton<NoteKeyVault>(_FakeVault());
       encryptor = FakeEncryptorService();
       locator.registerSingleton<EncryptorService>(encryptor);
     });
@@ -153,6 +164,20 @@ void main() {
       expect(result.length, 1);
       expect(result.first.body, 'legacy');
       expect(result.first.isCompleted, isFalse);
+    });
+
+    test('an edit replaces an old readable key with a wrapped one', () async {
+      final note = Cotton(
+        id: UuidValue.fromString('00000000-0000-0000-0000-000000000003'),
+        userId: 5,
+        body: 'edited',
+      );
+      db.encryptboxRows.add(_box(id: 4, userId: 5, plainJson: '{}').toDbMap());
+
+      await CottonRepository().updateById(4, note);
+
+      expect(db.encryptboxRows.single['secretKey'], '[]');
+      expect(db.encryptboxRows.single['wrappedKey'], 'wrapped for 5');
     });
   });
 }

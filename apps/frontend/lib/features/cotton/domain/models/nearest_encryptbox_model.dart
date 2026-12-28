@@ -72,7 +72,6 @@ enum NearestFlow {
       cipherText: const [],
       nonce: const [],
       mac: const [],
-      secretKey: const [],
       scheduleAt: scheduleAt,
     ));
   }

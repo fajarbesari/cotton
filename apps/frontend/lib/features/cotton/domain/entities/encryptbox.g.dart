@@ -18,9 +18,12 @@ _EncryptBox _$EncryptBoxFromJson(Map<String, dynamic> json) => _EncryptBox(
       .map((e) => (e as num).toInt())
       .toList(),
   mac: (json['mac'] as List<dynamic>).map((e) => (e as num).toInt()).toList(),
-  secretKey: (json['secretKey'] as List<dynamic>)
-      .map((e) => (e as num).toInt())
-      .toList(),
+  secretKey:
+      (json['secretKey'] as List<dynamic>?)
+          ?.map((e) => (e as num).toInt())
+          .toList() ??
+      const <int>[],
+  wrappedKey: json['wrappedKey'] as String?,
   latestDecryptionAt: json['latestDecryptionAt'] == null
       ? null
       : DateTime.parse(json['latestDecryptionAt'] as String),
@@ -43,6 +46,7 @@ Map<String, dynamic> _$EncryptBoxToJson(_EncryptBox instance) =>
       'nonce': instance.nonce,
       'mac': instance.mac,
       'secretKey': instance.secretKey,
+      'wrappedKey': instance.wrappedKey,
       'latestDecryptionAt': instance.latestDecryptionAt?.toIso8601String(),
       'scheduleAt': instance.scheduleAt?.toIso8601String(),
       'deletedAt': instance.deletedAt?.toIso8601String(),

@@ -1089,7 +1089,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensitiveKeyWarning =>
-      'These settings apply to new notes. Notes you already have keep their own key and algorithm, and still open.';
+      'The algorithm applies to new notes. Notes you already have keep theirs, and still open.';
 
   @override
   String get algorithmHelper => 'The algorithm used to encrypt new notes.';
@@ -1114,7 +1114,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get generateKeyBody =>
-      'New notes will use the new key. Notes you already have keep their own key and still open.';
+      'All your notes on this device will be locked with the new key. They still open as before.';
 
   @override
   String get newKeyGenerated => 'New encryption key generated.';
@@ -1306,12 +1306,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get couldNotUnlockNoteBody => 'Please go back and try again.';
 
   @override
+  String get noteKeyMissingBody =>
+      'The key for this note is no longer on this device. If the note was synced, it comes back after the next sync.';
+
+  @override
   String get signInEmailHelper =>
       'You sign in with this email. It can\'t be changed here.';
 
   @override
   String get keyDontShare =>
-      'Your encryption key is stored locally on this device. Don\'t share it.';
+      'This key locks your notes on this device. It stays in secure storage, so Reveal shows only its fingerprint.';
 
   @override
   String get exactReminderTitle => 'Get reminders on time?';

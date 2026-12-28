@@ -14,7 +14,12 @@ abstract class EncryptBox with _$EncryptBox {
     required List<int> cipherText,
     required List<int> nonce,
     required List<int> mac,
-    required List<int> secretKey,
+
+    /// The note key as releases before [wrappedKey] stored it. Empty since.
+    @Default(<int>[]) List<int> secretKey,
+
+    /// The note key, wrapped by NoteKeyVault.
+    String? wrappedKey,
     DateTime? latestDecryptionAt,
     DateTime? scheduleAt,
     DateTime? deletedAt,
@@ -35,6 +40,7 @@ extension EncryptBoxDbX on EncryptBox {
     "nonce": jsonEncode(nonce),
     "mac": jsonEncode(mac),
     "secretKey": jsonEncode(secretKey),
+    "wrappedKey": wrappedKey,
     "latestDecryptionAt": latestDecryptionAt?.toIso8601String(),
     "scheduleAt": scheduleAt?.toIso8601String(),
     "deletedAt": deletedAt?.toIso8601String(),
@@ -50,6 +56,7 @@ extension EncryptBoxDbX on EncryptBox {
     nonce: List<int>.from(jsonDecode(map["nonce"] as String)),
     mac: List<int>.from(jsonDecode(map["mac"] as String)),
     secretKey: List<int>.from(jsonDecode(map["secretKey"] as String)),
+    wrappedKey: map["wrappedKey"] as String?,
     latestDecryptionAt: map["latestDecryptionAt"] != null
         ? DateTime.parse(map["latestDecryptionAt"] as String)
         : null,

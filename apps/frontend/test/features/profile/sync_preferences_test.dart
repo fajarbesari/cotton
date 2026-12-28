@@ -10,6 +10,7 @@ import 'package:cotton/features/authentication/providers/auth_controller.dart';
 import 'package:cotton/features/profile/domain/sync_status.dart';
 import 'package:cotton/features/profile/presentation/widgets/sync_preferences.dart';
 import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/services/note_key_vault.dart';
 import 'package:cotton/services/secure_storage.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
@@ -542,6 +543,7 @@ void main() {
           baseUrl: 'http://test',
         ),
         secureStorage: _Storage({...store}),
+        vault: NoteKeyVault(secureStorage: _Storage({})),
       );
       return SyncStatus.fromResult(await service.syncNow(_Database()));
     }

@@ -1912,7 +1912,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensitiveKeyWarning.
   ///
   /// In en, this message translates to:
-  /// **'These settings apply to new notes. Notes you already have keep their own key and algorithm, and still open.'**
+  /// **'The algorithm applies to new notes. Notes you already have keep theirs, and still open.'**
   String get sensitiveKeyWarning;
 
   /// No description provided for @algorithmHelper.
@@ -1960,7 +1960,7 @@ abstract class AppLocalizations {
   /// No description provided for @generateKeyBody.
   ///
   /// In en, this message translates to:
-  /// **'New notes will use the new key. Notes you already have keep their own key and still open.'**
+  /// **'All your notes on this device will be locked with the new key. They still open as before.'**
   String get generateKeyBody;
 
   /// No description provided for @newKeyGenerated.
@@ -2287,6 +2287,12 @@ abstract class AppLocalizations {
   /// **'Please go back and try again.'**
   String get couldNotUnlockNoteBody;
 
+  /// Shown when a note cannot be opened because its key is gone
+  ///
+  /// In en, this message translates to:
+  /// **'The key for this note is no longer on this device. If the note was synced, it comes back after the next sync.'**
+  String get noteKeyMissingBody;
+
   /// Under the read-only email in Edit profile
   ///
   /// In en, this message translates to:
@@ -2296,7 +2302,7 @@ abstract class AppLocalizations {
   /// Above the encryption key
   ///
   /// In en, this message translates to:
-  /// **'Your encryption key is stored locally on this device. Don\'t share it.'**
+  /// **'This key locks your notes on this device. It stays in secure storage, so Reveal shows only its fingerprint.'**
   String get keyDontShare;
 
   /// Asks for Android's exact alarm permission

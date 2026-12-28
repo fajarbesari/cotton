@@ -18,6 +18,7 @@ import 'package:cotton/core/usesCase/validator_use_case.dart';
 import 'package:cotton/features/cotton/domain/models/nearest_encryptbox_model.dart';
 import 'package:cotton/features/dashboard/domain/models/dashboard_model.dart';
 import 'package:cotton/features/cotton/providers/os_notification_service_provider.dart';
+import 'package:cotton/services/note_key_vault.dart';
 import 'package:cotton/services/os_notification_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -194,9 +195,17 @@ void main() {
     await open(tester, _box(scheduleAt: DateTime(2099)));
     expect(state().isLoading, isFalse);
     expect(state().error, isNotNull);
+    expect(state().isKeyMissing, isFalse);
     expect(state().decryptedCotton, isNull);
     // Neither marked as opened nor erased.
     expect(decryption.calls, ['decrypt']);
+  });
+
+  testWidgets('a note whose key is gone is told apart', (tester) async {
+    decryption.failure = NoteKeyUnavailableException();
+    await open(tester, _box());
+    expect(state().isLoading, isFalse);
+    expect(state().isKeyMissing, isTrue);
   });
 
   testWidgets('offline, a scheduled note shows without waiting for the sync', (

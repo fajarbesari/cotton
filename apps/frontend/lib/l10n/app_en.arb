@@ -831,7 +831,7 @@
   "usernameMinValidation": "Username must be at least 3 characters.",
   "encryptionSettingsTitle": "Encryption settings",
   "sensitiveSettings": "Sensitive settings",
-  "sensitiveKeyWarning": "These settings apply to new notes. Notes you already have keep their own key and algorithm, and still open.",
+  "sensitiveKeyWarning": "The algorithm applies to new notes. Notes you already have keep theirs, and still open.",
   "algorithmHelper": "The algorithm used to encrypt new notes.",
   "encryptionKeyLabel": "Encryption key",
   "keyHiddenSafety": "Hidden for safety",
@@ -839,7 +839,7 @@
   "hide": "Hide",
   "generateNewKey": "Generate new key",
   "generateKeyTitle": "Generate a new encryption key?",
-  "generateKeyBody": "New notes will use the new key. Notes you already have keep their own key and still open.",
+  "generateKeyBody": "All your notes on this device will be locked with the new key. They still open as before.",
   "newKeyGenerated": "New encryption key generated.",
   "keyGenerateFailed": "Couldn't generate key. Try again.",
   "scheduledNotesTitle": "Scheduled notes",
@@ -1054,11 +1054,15 @@
   "@couldNotUnlockNoteBody": {
     "description": "Shown when a note could not be decrypted"
   },
+  "noteKeyMissingBody": "The key for this note is no longer on this device. If the note was synced, it comes back after the next sync.",
+  "@noteKeyMissingBody": {
+    "description": "Shown when a note cannot be opened because its key is gone"
+  },
   "signInEmailHelper": "You sign in with this email. It can't be changed here.",
   "@signInEmailHelper": {
     "description": "Under the read-only email in Edit profile"
   },
-  "keyDontShare": "Your encryption key is stored locally on this device. Don't share it.",
+  "keyDontShare": "This key locks your notes on this device. It stays in secure storage, so Reveal shows only its fingerprint.",
   "@keyDontShare": {
     "description": "Above the encryption key"
   },
