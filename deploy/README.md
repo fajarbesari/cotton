@@ -49,11 +49,14 @@ Under Settings > Secrets and variables > Actions:
 
 **Keep a backup of the keystore and its passwords outside GitHub.** Android only installs an update signed with the same key, and GitHub does not show a secret again. The build stops when the APK is signed with another key than `ANDROID_CERT_SHA256` in `cd.yml`.
 
-Without `DEPLOY_SSH_KNOWN_HOSTS` the workflow trusts any host that answers. To pin the host, run this on it and store the output as the secret:
+Without `DEPLOY_SSH_KNOWN_HOSTS` the workflow trusts any host that answers. To pin the host, run this on your own computer in PowerShell, with your SSH sign-in for the server. It reads the server's public host key and stores it as the secret:
 
-```bash
-awk '{print "[127.0.0.1]:2222 " $1 " " $2}' /etc/ssh/ssh_host_ed25519_key.pub
+```powershell
+$k = (ssh USER@SERVER cat /etc/ssh/ssh_host_ed25519_key.pub) -split ' '
+"[127.0.0.1]:2222 $($k[0]) $($k[1])" | gh secret set DEPLOY_SSH_KNOWN_HOSTS
 ```
+
+The address is `[127.0.0.1]:2222` because the workflow reaches the server through a local tunnel. Set the secret again after the server is reinstalled, or the deploy refuses to connect.
 
 ## How a deploy works
 
