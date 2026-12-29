@@ -1,59 +1,68 @@
 ﻿# Cotton production deploy (Docker + Cloudflare Tunnel)
 
-This folder contains the production runtime (`docker-compose.prod.yml`) and the **automatic CD watcher**.
+This folder contains the production runtime (`docker-compose.prod.yml`) and helper scripts. The `CD` workflow deploys it.
 
-## Model (token-only, no SSH)
+## Model
 
-- **GitHub Actions (`.github/workflows/cd.yml`)** builds and pushes GHCR images on push to `prod` (and other configured refs).
-  - Immutable tag: `sha-<short>` (used for deterministic deploy/rollback)
-  - Moving channel tag (prod branch): `prod` (watched by the host)
-- **Host autodeploy watcher (`deploy/autodeploy.sh`)** polls GHCR for a new `prod` channel image, resolves it to the immutable `sha-*` tag, updates `deploy/.env` `IMAGE_TAG`, runs `docker compose pull/up`, health-checks, and **auto-rolls back** to the previous `IMAGE_TAG` on failure.
-- **Cloudflare Tunnel** runs on-host with `TUNNEL_TOKEN` (no SSH, no inbound admin port).
+- **GitHub Actions (`.github/workflows/cd.yml`)** runs on every push to `main` and `prod`: it runs all tests, builds the APK, the web app and the images, and pushes the images to GHCR as `sha-<short>`.
+- **Deploy (`prod` only)**: the workflow connects over SSH through Cloudflare Access, sets `IMAGE_TAG` in `deploy/.env` on the host, starts the new images and checks their health. If that fails, it **restores the previous `deploy/.env`** and starts the previous images.
+- **Cloudflare Tunnel** runs on the host with `TUNNEL_TOKEN`. The workflow keeps the public route up to date. No inbound port is open.
 
 ## One-time host setup
 
 ```bash
 # 1) Place repo/deploy bundle on host (example: /opt/cotton)
 mkdir -p /opt/cotton && cd /opt/cotton
-# copy deploy/ (docker-compose.prod.yml, .env.example, autodeploy.sh, systemd/*, ...)
+# copy deploy/ (docker-compose.prod.yml, .env.example, ...)
 
 # 2) Create runtime env (secrets live only here)
 cp deploy/.env.example deploy/.env
 chmod 600 deploy/.env
 # edit deploy/.env: GHCR_NAMESPACE, TUNNEL_TOKEN, CORS_ORIGIN, secrets...
-# IMAGE_TAG will be managed by autodeploy (initial value can be a known sha-*).
+# IMAGE_TAG will be managed by the CD workflow (initial value can be a known sha-*).
 
-# 3) (optional, only for private GHCR) login or set GHCR_USERNAME/GHCR_READ_TOKEN in deploy/autodeploy.env
+# 3) (optional, only for private GHCR)
 # echo '<ghcr-read-token>' | docker login ghcr.io -u '<github-user>' --password-stdin
 
 # 4) First deploy (manual)
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env pull
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --remove-orphans
 
-# 5) Install automatic deploy watcher (systemd timer)
-sudo cp deploy/systemd/cotton-autodeploy.service /etc/systemd/system/
-sudo cp deploy/systemd/cotton-autodeploy.timer /etc/systemd/system/
-# if your path is not /opt/cotton, edit WorkingDirectory/ExecStart/EnvironmentFile in the service
-sudo systemctl daemon-reload
-sudo systemctl enable --now cotton-autodeploy.timer
-
-# 6) Verify
-systemctl status cotton-autodeploy.timer --no-pager
-systemctl list-timers --all | grep cotton
-journalctl -u cotton-autodeploy.service -n 100 --no-pager
+# 5) Verify
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env ps
 ```
 
-## How automatic CD works (end-to-end)
+## GitHub settings
 
-1. Push/merge to `prod` -> GitHub Actions builds APK + images, pushes `sha-<short>` and moving `prod` tags to GHCR.
-2. Host `cotton-autodeploy.timer` runs `deploy/autodeploy.sh` every 5 minutes (configurable).
-3. Script pulls the `prod` channel images, resolves the immutable `sha-*` tag from the image label.
-4. If tag differs from current `IMAGE_TAG` in `deploy/.env`, script:
-   - records previous tag
-   - updates `IMAGE_TAG=<new-sha>` in `deploy/.env`
-   - runs `docker compose pull` + `docker compose up -d --remove-orphans`
-   - waits for container health + endpoint checks (`/health`, `/ready`, `/healthz`)
-5. If health checks fail, script restores previous `IMAGE_TAG` in `deploy/.env` and rolls back with `compose up -d`.
+Under Settings > Secrets and variables > Actions:
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | The release keystore in base64 |
+| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS` | Its passwords and alias |
+| `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SCREET` | Cloudflare Access service token (the second name is spelled this way) |
+| `CF_ACCESS_SSH_HOST` | Hostname of the SSH application in Cloudflare Access |
+| `CF_API_TOKEN_PLUNG`, `CF_ACCOUNT_ID`, `CF_TUNNEL_ID_PLUNG`, `CF_ZONE_ID_PLUNG` | For the public route |
+| `DEPLOY_SSH_USER`, `DEPLOY_SSH_PRIVATE_KEY` | SSH sign-in on the host |
+| `DEPLOY_SSH_KNOWN_HOSTS` | Recommended: the host's identity, see below |
+| `DEPLOY_DIR` | Optional, default `/opt/cotton` |
+
+**Keep a backup of the keystore and its passwords outside GitHub.** Android only installs an update signed with the same key, and GitHub does not show a secret again. The build stops when the APK is signed with another key than `ANDROID_CERT_SHA256` in `cd.yml`.
+
+Without `DEPLOY_SSH_KNOWN_HOSTS` the workflow trusts any host that answers. To pin the host, run this on it and store the output as the secret:
+
+```bash
+awk '{print "[127.0.0.1]:2222 " $1 " " $2}' /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+## How a deploy works
+
+1. Merge into `prod` (or run the CD workflow on `prod`). The pull request runs the tests, and the workflow runs them again before it builds.
+2. The workflow pushes the `sha-<short>` images and deploys that exact tag.
+3. It waits for healthy containers and checks `/health`, `/ready` and `/healthz`.
+4. If a check fails, it restores the previous `deploy/.env` and starts the previous images.
+
+The workflow does not copy `docker-compose.prod.yml`. After a change to that file, copy it to `deploy/` on the host before you deploy.
 
 ## Admin console
 
@@ -116,10 +125,6 @@ Add the old key to `ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS` in `deploy/.env` on the h
 # Status/logs
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env ps
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env logs --tail=100 backend
-journalctl -u cotton-autodeploy.service -n 200 --no-pager
-
-# Force a deploy check now
-sudo systemctl start cotton-autodeploy.service
 
 # Manual deploy to a specific immutable tag
 # edit deploy/.env IMAGE_TAG=sha-xxxxxxx (or vX.Y.Z)
@@ -129,13 +134,12 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --
 
 ## Rollback
 
-- **Automatic:** on failed health checks, autodeploy restores previous `IMAGE_TAG` and re-applies it.
+- **Automatic:** when a health check fails, the CD workflow restores the previous `deploy/.env` and re-applies it.
 - **Manual:** set `IMAGE_TAG=<previous sha-tag>` in `deploy/.env`, then run `docker compose ... pull && docker compose ... up -d --remove-orphans`.
-- State/history: `deploy/.autodeploy.state` (last/previous tag, status, timestamp).
 
 ## Notes
 
-- No `DEPLOY_SSH_*` secrets are used.
 - `TUNNEL_TOKEN` stays host-only in `deploy/.env`; cloudflared container receives only that token.
-- The watcher deploys immutable sha tags (not floating `prod`) for deterministic rollback.
-- If GHCR packages are private, configure GHCR credentials on host (docker login or `deploy/autodeploy.env`).
+- Deploys use immutable sha tags for a predictable rollback.
+- `autodeploy.sh` and `systemd/` are an unused alternative that polls GHCR for a `prod` tag. The CD workflow does not publish that tag, so do not install the timer.
+- If GHCR packages are private, configure GHCR credentials on host (docker login).
