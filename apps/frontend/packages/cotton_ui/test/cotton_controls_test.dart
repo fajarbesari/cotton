@@ -41,6 +41,14 @@ void main() {
       expect(done, ['1234567']);
     });
 
+    testWidgets('says when Enter is pressed', (tester) async {
+      final sent = <String>[];
+      await show(tester, CottonPinInput(length: 7, onSubmitted: sent.add));
+      await tester.enterText(find.byType(TextField), '1234567');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      expect(sent, ['1234567']);
+    });
+
     testWidgets('fits a narrow dialog', (tester) async {
       await show(
         tester,

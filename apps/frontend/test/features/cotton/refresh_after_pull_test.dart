@@ -15,6 +15,7 @@ import 'package:cotton/features/cotton/providers/encryptbox_collection_controlle
 import 'package:cotton/features/cotton/providers/refresh_after_pull.dart';
 import 'package:cotton/features/dashboard/domain/models/dashboard_model.dart';
 import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -22,11 +23,24 @@ class _Sync implements CottonSyncService {
   final pulled = StreamController<void>.broadcast();
   @override
   Stream<void> get pulledNotes => pulled.stream;
+  var scheduled = 0;
+  @override
+  void scheduleSync({Duration delay = Duration.zero}) => scheduled++;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 final _notes = <EncryptBox>[];
+const _note = EncryptBox(
+  id: 7,
+  algorithm: 'AesGcm',
+  userId: 1,
+  codecrypt: 600,
+  cipherText: [1],
+  nonce: [1],
+  mac: [1],
+  secretKey: [1],
+);
 
 class _Collection implements EncryptBoxCollectionModel {
   @override
@@ -78,6 +92,7 @@ class _Validator implements ValidatorUseCase {
 }
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
   late _Sync sync;
   late _Dashboard dashboard;
   late ProviderContainer container;
@@ -123,18 +138,7 @@ void main() {
       ?.length;
 
   void receiveNote() {
-    _notes.add(
-      const EncryptBox(
-        id: 7,
-        algorithm: 'AesGcm',
-        userId: 1,
-        codecrypt: 600,
-        cipherText: [1],
-        nonce: [1],
-        mac: [1],
-        secretKey: [1],
-      ),
-    );
+    _notes.add(_note);
     sync.pulled.add(null);
   }
 
@@ -144,6 +148,17 @@ void main() {
     receiveNote();
     await pumpEventQueue();
     expect((amount(), listed()), (1, 1));
+  });
+
+  test('coming back shows what another tab changed and looks for more', () async {
+    await pumpEventQueue();
+    _notes.add(_note);
+    binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await pumpEventQueue();
+    expect((amount(), listed()), (1, 1));
+    expect(sync.scheduled, 1);
   });
 
   test('notes that arrive while the dashboard loads are counted', () async {

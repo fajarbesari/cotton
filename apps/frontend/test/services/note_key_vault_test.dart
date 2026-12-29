@@ -8,6 +8,7 @@ import 'package:cotton/services/note_key_migration.dart';
 import 'package:cotton/services/note_key_vault.dart';
 import 'package:cotton/services/preferences.dart';
 import 'package:cotton/services/sqflite_service.dart';
+import 'package:cotton/services/tab_lock.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
@@ -25,6 +26,42 @@ class _NoBox implements HiveBoxService {
   Future<void> compact() async => compacted++;
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The storage shared by browser tabs. As in a browser, a tab sees what
+/// another one saved only after a moment, here after [_Tab.settle].
+class _Browser {
+  final storage = <String, String>{};
+  Future<void> queue = Future.value();
+}
+
+class _Tab extends FakeSecureStorage implements TabLock {
+  _Tab(this._browser, {this.locks = true, this.waits = true}) {
+    store.addAll(_browser.storage);
+  }
+
+  final _Browser _browser;
+  final bool locks;
+  final bool waits;
+
+  @override
+  Future<bool> save(String key, String value) {
+    if (!failSaves) _browser.storage[key] = value;
+    return super.save(key, value);
+  }
+
+  @override
+  Future<T> run<T>(String name, Future<T> Function() action) {
+    if (!locks) return action();
+    final result = _browser.queue.then((_) => action());
+    _browser.queue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  @override
+  Future<void> settle() async {
+    if (waits) store.addAll(_browser.storage);
+  }
 }
 
 void main() {
@@ -268,6 +305,78 @@ void main() {
         latin1.decode(file.readAsBytesSync()),
         isNot(contains(_oldKey.take(16).join(','))),
       );
+    });
+  });
+
+  group('several browser tabs', () {
+    late _Browser browser;
+    setUp(() => browser = _Browser());
+
+    NoteKeyVault tab({bool locks = true, bool waits = true}) {
+      final tab = _Tab(browser, locks: locks, waits: waits);
+      return NoteKeyVault(secureStorage: tab, tabLock: tab);
+    }
+
+    Future<void> migrateIn(List<NoteKeyVault> tabs) => Future.wait([
+      for (final vault in tabs)
+        migrateNoteKeys(db: db, vault: vault, preferences: prefs, box: box),
+    ]);
+
+    test('that migrate at the same time keep every note', () async {
+      await migrateIn([for (var i = 0; i < 4; i++) tab()]);
+      expect((await rows()).map((r) => r['secretKey']).toSet(), {'[]'});
+      expect(await texts(tab()), allTexts);
+    });
+
+    // Shows that the test above can fail, and that both halves are needed.
+    for (final (name, locks, waits) in [
+      ('the lock', false, true),
+      ('waiting for the storage', true, false),
+    ]) {
+      test('need $name', () async {
+        final wrapped = await Future.wait([
+          for (var i = 0; i < 4; i++)
+            tab(locks: locks, waits: waits).wrap(db, 1, [i]),
+        ]);
+        final reader = tab();
+        await expectLater(
+          Future.wait([for (final w in wrapped) reader.unwrap(1, w)]),
+          throwsA(isA<NoteKeyUnavailableException>()),
+        );
+      });
+    }
+
+    test('that save their first notes at the same time share one key', () async {
+      final wrapped = await Future.wait([
+        for (var i = 0; i < 4; i++) tab().wrap(db, 1, [i]),
+      ]);
+      final reader = tab();
+      for (final (i, w) in wrapped.indexed) {
+        expect(await reader.unwrap(1, w), [i]);
+      }
+    });
+
+    test('that change the key at the same time keep every note', () async {
+      await migrateIn([tab()]);
+      final storages = [for (var i = 0; i < 3; i++) _Tab(browser)];
+      final tabs = [
+        for (final s in storages) NoteKeyVault(secureStorage: s, tabLock: s),
+      ];
+      await Future.wait([for (final vault in tabs) vault.rotate(db, 1)]);
+      expect(await texts(tab()), allTexts);
+      await Future.wait([for (final s in storages) s.settle()]);
+      for (final vault in tabs) {
+        expect(await texts(vault), allTexts, reason: 'tabs that stay open');
+      }
+      await tab().prepare(db);
+      expect(await texts(tab()), allTexts);
+    });
+
+    test('go on after one of them fails', () async {
+      final broken = _Tab(browser)..failSaves = true;
+      final vault = NoteKeyVault(secureStorage: broken, tabLock: broken);
+      await migrateIn([vault, tab()]);
+      expect(await texts(tab()), allTexts);
     });
   });
 

@@ -175,32 +175,55 @@ export function noAccess(what) {
     h('p', { class: 'muted' }, 'Your role does not include it. An owner can change your role under Admins.'));
 }
 
+const nameOfControl = (node) => (node.getAttribute('aria-label') ?? node.textContent).trim();
+
+/**
+ * Runs `change`, which replaces the content of `box`. If that removes the
+ * focused control, the focus goes to the one with the same name, or else to the
+ * title of the page, so the keyboard does not start over at the top.
+ */
+function keepFocus(box, change) {
+  const held = document.activeElement;
+  const inside = held !== box && box.contains(held);
+  change();
+  if (!inside || held.isConnected) return;
+  const name = nameOfControl(held);
+  const same = name && [...box.querySelectorAll('a, button, summary')].find((node) => !node.disabled && nameOfControl(node) === name);
+  (same || document.querySelector('main h1'))?.focus({ preventScroll: true });
+}
+
+const newest = new WeakMap(); // The latest `fill` of each box.
+
 /**
  * Fills `box` with the result of `load`. Shows a placeholder first, then the
  * content, or what went wrong with a way to try again.
  */
 export async function fill(box, { load, render, what, signal, rows }) {
+  const run = {};
+  newest.set(box, run);
+  // A slow answer must not replace the one to a later question.
+  const outdated = () => signal?.aborted || newest.get(box) !== run;
   // On a refresh the old content stays, dimmed, so the page does not jump.
   if (box.childElementCount && !box.querySelector('.skeleton, .state')) box.setAttribute('aria-busy', 'true');
-  else box.replaceChildren(h('p', { class: 'sr-only' }, `Loading ${what}`), skeleton(rows));
+  else keepFocus(box, () => box.replaceChildren(h('p', { class: 'sr-only' }, `Loading ${what}`), skeleton(rows)));
   try {
     const data = await load();
-    if (signal?.aborted) return;
+    if (outdated()) return;
     const content = render(data);
-    box.replaceChildren();
-    append(box, [content]);
+    keepFocus(box, () => {
+      box.replaceChildren();
+      append(box, [content]);
+    });
   } catch (error) {
-    if (signal?.aborted || error.name === 'AbortError') return;
+    if (outdated() || error.name === 'AbortError') return;
     if (!(error instanceof ApiError)) console.error(error);
-    if (error.status === 403) box.replaceChildren(noAccess(what));
-    else {
-      box.replaceChildren(h('div', { class: 'state', role: 'alert' }, icon('alert'),
+    keepFocus(box, () => box.replaceChildren(error.status === 403 ? noAccess(what)
+      : h('div', { class: 'state', role: 'alert' }, icon('alert'),
         h('p', { class: 'state-title' }, `Could not load ${what}`),
         h('p', { class: 'muted' }, errorText(error)),
-        button('Try again', { onclick: () => fill(box, { load, render, what, signal, rows }) })));
-    }
+        button('Try again', { onclick: () => fill(box, { load, render, what, signal, rows }) }))));
   } finally {
-    box.removeAttribute('aria-busy');
+    if (newest.get(box) === run) box.removeAttribute('aria-busy');
   }
 }
 
@@ -228,18 +251,27 @@ export function table(caption, columns, rows) {
     }, h('div', null, cell)))))));
 }
 
+/** The last page that exists when `offset` is past the end, otherwise null. */
+export function lastPage({ total, limit, offset, count }) {
+  return !count && offset > 0 && total > 0 ? Math.ceil(total / limit) : null;
+}
+
 export function pager({ total, limit, offset, count, onpage, noun }) {
   const known = Number.isFinite(total);
   const last = known ? offset + limit >= total : count < limit;
   const from = count ? offset + 1 : 0;
+  const open = (next) => {
+    window.scrollTo(0, 0);
+    onpage(next);
+  };
   const label = known
     ? `${number(from)}–${number(offset + count)} of ${number(total)} ${noun}`
     : `${number(from)}–${number(offset + count)}`;
   return h('nav', { class: 'pager', 'aria-label': `Pages of ${noun}` },
     h('p', { class: 'muted small' }, label),
     (offset > 0 || !last) && h('div', { class: 'actions' },
-      button('Previous', { iconName: 'back', disabled: offset <= 0, onclick: () => onpage(Math.max(0, offset - limit)) }),
-      button('Next', { iconName: 'next', disabled: last, onclick: () => onpage(offset + limit) })));
+      button('Previous', { iconName: 'back', disabled: offset <= 0, onclick: () => open(Math.max(0, offset - limit)) }),
+      button('Next', { iconName: 'next', disabled: last, onclick: () => open(offset + limit) })));
 }
 
 // ---- Fields ----------------------------------------------------------------

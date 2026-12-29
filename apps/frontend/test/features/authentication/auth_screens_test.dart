@@ -264,6 +264,7 @@ void main() {
       ('invalid_credentials', 'Email or password is incorrect'),
       ('backend_unreachable', "Can't reach the server"),
       ('backend_failed', "The server couldn't sign you in"),
+      ('account_disabled', 'This account has been disabled'),
       ('session_persist_failed', "couldn't save your session"),
       ('something_new', 'Something went wrong'),
     ]) {

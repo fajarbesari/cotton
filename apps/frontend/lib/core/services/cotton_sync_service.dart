@@ -6,9 +6,11 @@ import 'package:cotton/core/entities/email_verification.dart';
 import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/core/locator_service.dart';
 import 'package:cotton/core/services/key_envelope_service.dart';
+import 'package:cotton/core/utils/utc_date.dart';
 import 'package:cotton/services/note_key_vault.dart';
 import 'package:cotton/services/secure_storage.dart';
 import 'package:cotton/services/sqflite_service.dart';
+import 'package:cotton/services/tab_lock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
@@ -45,15 +47,19 @@ class CottonSyncService {
   CottonSyncService(this._api,
       {SecureStorage? secureStorage,
       KeyEnvelopeService? keyEnvelope,
-      NoteKeyVault? vault})
+      NoteKeyVault? vault,
+      this._tabLock = const TabLock()})
     : _secureStorage = secureStorage ?? locator<SecureStorage>(),
       _vault = vault ?? locator<NoteKeyVault>(),
-      _keyEnvelope = keyEnvelope ?? KeyEnvelopeService();
+      _keyEnvelope = keyEnvelope ?? KeyEnvelopeService() {
+    _api.refreshGuard = _refreshOnce;
+  }
 
   final CottonApiClient _api;
   final SecureStorage _secureStorage;
   final KeyEnvelopeService _keyEnvelope;
   final NoteKeyVault _vault;
+  final TabLock _tabLock;
 
   static const _kAccessToken = 'cotton.backend.accessToken';
   static const _kRefreshToken = 'cotton.backend.refreshToken';
@@ -102,9 +108,9 @@ class CottonSyncService {
       'cipherText': _decodeBytes(row['cipherText']),
       'nonce': _decodeBytes(row['nonce']),
       'mac': _decodeBytes(row['mac']),
-      'latestDecryptionAt': row['latestDecryptionAt'],
-      'scheduleAt': row['scheduleAt'],
-      'deletedAt': row['deletedAt'],
+      'latestDecryptionAt': utcDate(row['latestDecryptionAt']),
+      'scheduleAt': utcDate(row['scheduleAt']),
+      'deletedAt': utcDate(row['deletedAt']),
       'reminderEnabled': (row['reminderEnabled'] as int?) != 0,
       'updatedAt': updatedAt.toUtc().toIso8601String(),
       // secretKey and wrappedKey intentionally omitted.
@@ -131,6 +137,26 @@ class CottonSyncService {
       await _secureStorage.delete(_kSessionId);
     }
   }
+
+  /// Refreshes the session for all browser tabs together.
+  ///
+  /// A refresh token works once: the server ends the whole session when it sees
+  /// one again. So one tab at a time may refresh, the new tokens are saved right
+  /// away, and a tab that comes second takes over what the first one got.
+  Future<bool> _refreshOnce(Future<bool> Function() refresh) =>
+      _tabLock.run('cotton.session', () async {
+        await _tabLock.settle();
+        // Another tab may have switched accounts meanwhile.
+        if (await _secureStorage.read(_kAccount) != _account) return false;
+        final saved = await _secureStorage.read(_kRefreshToken);
+        if (saved != null && saved.isNotEmpty && saved != _api.refreshToken) {
+          await _loadTokens();
+          return true;
+        }
+        final refreshed = await refresh();
+        if (refreshed) await persistSession();
+        return refreshed;
+      });
 
   Future<void> clearSession() async {
     await _secureStorage.delete(_kAccessToken);
@@ -164,14 +190,18 @@ class CottonSyncService {
     if (account != _account) _cachedAmk = null;
     _account = account;
     _localUserId = localUserId;
+    await _loadTokens();
+    await _loadCachedAmk();
+    return _api.hasSession;
+  }
+
+  Future<void> _loadTokens() async {
     final access = await _secureStorage.read(_kAccessToken);
     final refresh = await _secureStorage.read(_kRefreshToken);
     final sessionId = await _secureStorage.read(_kSessionId);
     _api.setToken((access != null && access.isNotEmpty) ? access : null);
     _api.setRefreshToken((refresh != null && refresh.isNotEmpty) ? refresh : null);
     _api.setSessionId((sessionId != null && sessionId.isNotEmpty) ? sessionId : null);
-    await _loadCachedAmk();
-    return _api.hasSession;
   }
 
   /// Best-effort backend sign-in; creates the account when it does not exist.
@@ -328,6 +358,13 @@ class CottonSyncService {
           'auth.invalid_credentials',
         );
       }
+      if (e.errorCode == 'account_disabled') {
+        throw AuthException(
+          'Account disabled',
+          null,
+          'auth.account_disabled',
+        );
+      }
       throw AuthException('Backend sign-in failed', null, 'auth.backend_failed');
     } catch (_) {
       throw AuthException('Backend unreachable', null, 'auth.backend_unreachable');
@@ -430,8 +467,7 @@ class CottonSyncService {
     try {
       if (password.isEmpty) return;
       if (_api.token == null || _api.token!.isEmpty) {
-        final ok = await _api.refreshSession().catchError((_) => false);
-        if (ok == true) await persistSession();
+        await _api.refreshSession().catchError((_) => false);
       }
       if (_api.token == null || _api.token!.isEmpty) {
         await _loadCachedAmk();
@@ -566,7 +602,6 @@ class CottonSyncService {
         }
         return const CottonSyncResult(skipped: true);
       }
-      await persistSession();
     }
     return syncNowAuto();
   }
@@ -585,6 +620,16 @@ class CottonSyncService {
     final completer = Completer<void>();
     _inFlight = completer.future;
     try {
+      // Two tabs would both add the same new note, here and on the server.
+      return await _tabLock.run('cotton.sync', () => _sync(db));
+    } finally {
+      completer.complete();
+      _inFlight = null;
+    }
+  }
+
+  Future<CottonSyncResult> _sync(Database db) async {
+    try {
       final hasSession = await restoreSession();
       if (!hasSession) {
         return const CottonSyncResult(skipped: true, error: 'Not signed in');
@@ -598,7 +643,6 @@ class CottonSyncService {
           }
           return const CottonSyncResult(skipped: true, error: 'No backend session');
         }
-        await persistSession();
       }
 
       if (await _loadCachedAmk() == null) {
@@ -617,7 +661,6 @@ class CottonSyncService {
         return CottonSyncResult(pulled: pulled.pulled);
       }
       final pushed = await _pushChanged(db, userId);
-      await persistSession();
       return CottonSyncResult(
         pulled: pulled.pulled,
         pushed: pushed.pushed,
@@ -632,11 +675,9 @@ class CottonSyncService {
       }
       debugPrint('[CottonSync] sync failed: $e');
       return CottonSyncResult(error: e.toString());
-    } finally {
-      completer.complete();
-      _inFlight = null;
     }
   }
+
   Future<_PullStats> _pullAndApply(Database db) async {
     await _restartForUnreadableNotes(db);
     var since = await _secureStorage.read(_kCursorSince);

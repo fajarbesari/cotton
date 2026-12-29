@@ -54,6 +54,10 @@ class CottonApiClient {
   String? _sessionId;
   Future<bool>? _refreshInFlight;
 
+  /// Runs around each refresh, to save the new tokens and to keep other browser
+  /// tabs from using the same refresh token.
+  Future<bool> Function(Future<bool> Function() refresh)? refreshGuard;
+
   void setToken(String? token) => _token = token;
   void setRefreshToken(String? token) => _refreshToken = token;
   void setSessionId(String? sessionId) => _sessionId = sessionId;
@@ -158,7 +162,11 @@ class CottonApiClient {
   }
 
   Future<bool> refreshSession() {
-    _refreshInFlight ??= _doRefreshSession().whenComplete(() {
+    final guard = refreshGuard;
+    _refreshInFlight ??= (guard == null
+            ? _doRefreshSession()
+            : guard(_doRefreshSession))
+        .whenComplete(() {
       _refreshInFlight = null;
     });
     return _refreshInFlight!;

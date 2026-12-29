@@ -45,7 +45,7 @@ void main() {
 
       final decrypted = await decrypt(restored);
       expect(decrypted, original);
-      expect(restored.scheduleAt, DateTime.utc(2026, 12, 31));
+      expect(restored.scheduleAt!.toUtc(), DateTime.utc(2026, 12, 31));
       expect(restored.userId, 1);
     });
 
@@ -73,8 +73,8 @@ void main() {
       );
       final restored = EncryptBoxDbX.fromDbMap(box.toDbMap());
 
-      expect(restored.latestDecryptionAt, DateTime.utc(2026, 1, 1));
-      expect(restored.deletedAt, DateTime.utc(2026, 1, 2));
+      expect(restored.latestDecryptionAt!.toUtc(), DateTime.utc(2026, 1, 1));
+      expect(restored.deletedAt!.toUtc(), DateTime.utc(2026, 1, 2));
     });
   });
 }

@@ -687,6 +687,7 @@
   "loginErrorGeneric": "Something went wrong. Try again.",
   "loginErrorTitle": "Couldn't sign in",
   "loginErrorServer": "The server couldn't sign you in right now. Try again in a few minutes.",
+  "loginErrorDisabled": "This account has been disabled. Contact the people who run this service.",
   "loginErrorSession": "This device couldn't save your session. Allow this app to store data, then try again.",
   "loginAccountReadyTitle": "Your account is ready",
   "loginAccountReadyMessage": "Sign in to open your notes.",

@@ -10,6 +10,7 @@ import '../../features/cotton/presentation/widgets/encryptbox_collection/pin_dia
 import '../../features/authentication/presentation/screens/register_screen.dart';
 import '../../features/authentication/presentation/screens/verify_email_screen.dart';
 import '../../widgets/scaffold_with_navigation.dart';
+import 'route_guard.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -19,6 +20,7 @@ part 'router_provider.g.dart';
 @riverpod
 GoRouter router(Ref ref) {
   final refreshable = ValueNotifier<AuthGuard>(AuthGuard.unknown);
+  final guard = RouteGuard();
 
   ref
     ..onDispose(refreshable.dispose)
@@ -85,13 +87,7 @@ GoRouter router(Ref ref) {
       ),
     ],
 
-    redirect: (_, state) {
-      if (!refreshable.value.allowedPath.contains(state.fullPath)) {
-        return refreshable.value.redirectPath;
-      }
-
-      return null;
-    },
+    redirect: (_, state) => guard.redirect(refreshable.value, state.fullPath),
     refreshListenable: refreshable,
     errorBuilder: (_, _) => SizedBox(),
   );

@@ -643,6 +643,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The server couldn\'t sign you in right now. Try again in a few minutes.';
 
   @override
+  String get loginErrorDisabled =>
+      'This account has been disabled. Contact the people who run this service.';
+
+  @override
   String get loginErrorSession =>
       'This device couldn\'t save your session. Allow this app to store data, then try again.';
 

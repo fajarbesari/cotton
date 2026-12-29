@@ -7,10 +7,32 @@ import 'package:cotton/services/encryptor_service.dart';
 import 'package:cotton/services/note_key_vault.dart';
 import 'package:cotton/services/preferences.dart';
 import 'package:cotton/services/sqflite_service.dart';
+import 'package:cryptography/dart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../support/fakes.dart';
+
+/// What the class name of a cipher looks like in a release web build.
+class _ShortenedAesGcm extends DartAesGcm {
+  _ShortenedAesGcm() : super(secretKeyLength: 16);
+  @override
+  String toString() => 'minified:Zd';
+}
+
+class _ShortenedChacha20 extends DartChacha20 {
+  const _ShortenedChacha20()
+    : super(macAlgorithm: const DartChacha20Poly1305AeadMacAlgorithm());
+  @override
+  String toString() => 'minified:xm';
+}
+
+class _ShortenedXchacha20 extends DartXchacha20 {
+  _ShortenedXchacha20()
+    : super(macAlgorithm: const DartChacha20Poly1305AeadMacAlgorithm());
+  @override
+  String toString() => 'minified:Cx';
+}
 
 void main() {
   late Directory dir;
@@ -84,7 +106,32 @@ void main() {
     expect(() => CipherX.fromName('Unknown'), throwsUnsupportedError);
   });
 
+  test('cipher names do not depend on class names', () {
+    expect(_ShortenedAesGcm().name, 'AesGcm');
+    expect(const _ShortenedChacha20().name, 'Chacha20');
+    expect(_ShortenedXchacha20().name, 'Xchacha20');
+  });
+
+  test('a shortened name in the settings gives way to the default', () async {
+    prefs.store[EncryptorService.cipherKey] = 'minified:Zd';
+    final note = await service.encrypt('secret', userId: 1);
+    expect(note.algorithm, 'Xchacha20');
+    expect(prefs.store[EncryptorService.cipherKey], 'Xchacha20');
+  });
+
   for (final cipher in CipherX.ciphers) {
+    test('${cipher.name}: opens a note stored under a shortened name',
+        () async {
+      await service.setAlgorithm(cipher);
+      final note = await service.encrypt('from the web', userId: 1);
+      final stored = EncryptBoxDbX.fromDbMap({
+        ...box(note).toDbMap(),
+        'algorithm': 'minified:Zd',
+      });
+      expect(stored.algorithm, cipher.name);
+      expect(await service.decrypt(stored), 'from the web');
+    });
+
     test('${cipher.name}: encrypts and decrypts', () async {
       await service.setAlgorithm(cipher);
       for (final text in ['', 'hello cotton', 'Halo 🔐 世界\n' * 200]) {

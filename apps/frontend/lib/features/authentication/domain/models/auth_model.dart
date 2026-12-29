@@ -44,6 +44,19 @@ class AuthModel {
     }
   }
 
+  /// Whether the session this browser tab uses was ended, or replaced by another
+  /// account, in another tab. The token is kept in memory by each tab, while
+  /// secure storage is read again. A failed read does not count.
+  Future<bool> endedInAnotherTab() async {
+    try {
+      final token = await _prefs.get(_tokenSecureKey);
+      if (token == null || token.isEmpty) return false;
+      return await _secureStorage.read(_passwordSecureKey) != token;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<User?> authentication(Login login) async {
     final username = login.username.trim();
     final password = login.password;
@@ -106,7 +119,7 @@ class AuthModel {
   ///
   /// Only call this after the backend has accepted the credentials.
   Future<User> adoptVerified(Login login) async {
-    final username = login.username.trim();
+    final username = normalizeEmail(login.username) ?? login.username.trim();
     final passwordHash = await Tokenize.create(login.password);
     final user = await _userRepository.createUser(
       User(

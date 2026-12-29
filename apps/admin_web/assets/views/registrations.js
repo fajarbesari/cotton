@@ -1,7 +1,7 @@
 import { api, session } from '../api.js';
 import { number, plural } from '../format.js';
 import {
-  announce, askFirst, badge, button, emptyState, fill, h, pageHead, pager, table, time, toast,
+  announce, askFirst, badge, button, emptyState, fill, h, lastPage, pageHead, pager, table, time, toast,
 } from '../ui.js';
 import { searchForm } from './users.js';
 
@@ -42,9 +42,14 @@ export function registrations({ query, signal, go }) {
       signal,
       load: () => api(`/registrations/pending?${params}`, { signal }),
       render: ({ items, total }) => {
+        const last = lastPage({ total, limit: LIMIT, offset, count: items.length });
+        if (last) {
+          go({ ...current, page: last }, { replace: true });
+          return null;
+        }
         announce(`${plural(total ?? items.length, 'registration')} found`);
         if (!items.length) {
-          return current.q || offset
+          return current.q
             ? emptyState('No registration matches', 'They may have verified already. Look for them under Users.', button('Clear search', { onclick: () => go({}) }))
             : emptyState('Nobody is waiting', 'Everyone who registered has verified their email.');
         }

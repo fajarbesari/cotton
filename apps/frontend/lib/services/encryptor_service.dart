@@ -3,9 +3,12 @@ import 'package:cryptography/cryptography.dart';
 import '../core/exceptions/cotton_exception.dart';
 import '../core/locator_service.dart';
 import '../features/cotton/domain/entities/encryptbox.dart';
+import 'note_cipher.dart';
 import 'note_key_vault.dart';
 import 'preferences.dart';
 import 'sqflite_service.dart';
+
+export 'note_cipher.dart';
 
 /// An encrypted note and everything needed to open it again on this device.
 class EncryptedNote {
@@ -51,7 +54,9 @@ class EncryptorService {
   Future<void> ensureInitialized() async {
     if (isInitialized) return;
     final stored = await _prefs.get(cipherKey);
-    if (stored == null || stored.isEmpty) {
+    // A shortened name does not tell which one was chosen, but it can only be
+    // the old default: choosing another one did not work in those releases.
+    if (stored == null || stored.isEmpty || CipherX.isShortened(stored)) {
       await setAlgorithm(defaultAlgorithm);
     } else {
       _algorithm = CipherX.fromName(stored);
@@ -104,32 +109,4 @@ class EncryptorService {
       throw CryptoException('Decryption failed', e, 'crypto.decrypt_failed');
     }
   }
-}
-
-extension CipherX on Cipher {
-  String get name => toString()
-      .split(RegExp(r'[(.]'))
-      .first
-      .replaceAll('Dart', '')
-      .replaceAll('Browser', '');
-
-  static Cipher fromName(String name) {
-    final normalized = name.replaceAll('Dart', '').replaceAll('Browser', '');
-    switch (normalized) {
-      case 'AesGcm':
-        return AesGcm.with128bits();
-      case 'Chacha20':
-        return Chacha20.poly1305Aead();
-      case 'Xchacha20':
-        return Xchacha20.poly1305Aead();
-      default:
-        throw UnsupportedError('Unknown cipher: $name');
-    }
-  }
-
-  static List<Cipher> get ciphers => [
-        AesGcm.with128bits(),
-        Chacha20.poly1305Aead(),
-        Xchacha20.poly1305Aead(),
-      ];
 }

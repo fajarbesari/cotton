@@ -9,6 +9,7 @@ import 'package:sqflite/sqflite.dart';
 import '../core/exceptions/cotton_exception.dart';
 import 'secure_storage.dart';
 import 'sqflite_service.dart';
+import 'tab_lock.dart';
 
 /// The note's key cannot be opened on this device, now or later: its account
 /// key is gone. Not used for a storage that fails for the moment.
@@ -28,10 +29,13 @@ class NoteKeyUnavailableException extends CryptoException {
 /// Wrapped form: `1.<account key version>.<nonce>.<cipher text>.<mac>`. The
 /// user is authenticated too, so a key does not open under another account.
 class NoteKeyVault {
-  NoteKeyVault({SecureStorage? secureStorage})
-    : _storage = secureStorage ?? _isolatedStorage();
+  NoteKeyVault({
+    SecureStorage? secureStorage,
+    this._tabLock = const TabLock(),
+  }) : _storage = secureStorage ?? _isolatedStorage();
 
   final SecureStorage _storage;
+  final TabLock _tabLock;
 
   static const _format = '1';
   static const _keyLength = 32;
@@ -55,11 +59,12 @@ class NoteKeyVault {
     ),
   );
 
-  // Changes to the account keys run one at a time, whoever asks for them.
-  static Future<void> _last = Future.value();
+  // Changes to the account keys run one at a time, also across browser tabs:
+  // two tabs that both create one would lock each other's notes for good.
+  Future<void> _last = Future.value();
 
   Future<T> _locked<T>(Future<T> Function() action) {
-    final result = _last.then((_) => action());
+    final result = _last.then((_) => _tabLock.run('cotton.vault', action));
     _last = result.then((_) {}, onError: (_) {});
     return result;
   }
@@ -94,6 +99,17 @@ class NoteKeyVault {
     return raw;
   }
 
+  /// The length of a wrapped key, readable without opening it. Null when
+  /// [wrapped] is not in the form made by [wrap].
+  static int? keyLengthOf(String wrapped) {
+    if (_versionOf(wrapped) == null) return null;
+    try {
+      return base64Decode(wrapped.split('.')[3]).length;
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Lets a user compare account keys without showing the key itself.
   Future<String> fingerprint(DatabaseExecutor db, int userId) async {
     final ring = await _locked(() => _readOrCreate(db, userId));
@@ -114,6 +130,7 @@ class NoteKeyVault {
   /// The old key is kept until the next [prepare], so notes stay readable when
   /// this stops halfway or a note is being saved meanwhile.
   Future<void> rotate(Database db, int userId) => _locked(() async {
+    await _tabLock.settle();
     final old = await _readOrCreate(db, userId);
     final version = old.keys.keys.reduce(max) + 1;
     final ring = _KeyRing(version, {...old.keys, version: _randomKey()});
@@ -172,8 +189,10 @@ class NoteKeyVault {
   }
 
   Future<void> _dropRetiredKeys(Database db, int userId) async {
-    final ring = await _read(userId);
+    var ring = await _read(userId);
     if (ring == null || ring.keys.length == 1) return;
+    ring = await _readSettled(userId);
+    if (ring == null) return;
     await _rewrap(db, userId, ring);
     final left = await _wrappedVersions(db, userId);
     await _save(
@@ -306,7 +325,7 @@ class NoteKeyVault {
       List.of(SecretKeyData.random(length: _keyLength).bytes);
 
   Future<_KeyRing> _readOrCreate(DatabaseExecutor db, int userId) async {
-    final existing = await _read(userId);
+    final existing = await _read(userId) ?? await _readSettled(userId);
     if (existing != null) return existing;
     // Notes wrapped with a key that is gone stay unreadable. A version they do
     // not use keeps that recognizable, so sync can fetch them again.
@@ -327,6 +346,13 @@ class NoteKeyVault {
     return {
       for (final row in rows) ?_versionOf(row['wrappedKey'] as String),
     };
+  }
+
+  /// For a decision to replace the stored account key, which must not miss one
+  /// that another tab has just saved.
+  Future<_KeyRing?> _readSettled(int userId) async {
+    await _tabLock.settle();
+    return _read(userId);
   }
 
   /// Null only when there is no account key; a failing storage throws.

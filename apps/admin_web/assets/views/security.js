@@ -14,7 +14,7 @@ const OWN = 'Own account, from the admin console';
 
 export function security({ signal }) {
   const { me } = session;
-  const twoStep = h('div', { class: 'stack' });
+  const twoStep = h('div', { class: 'stack', tabindex: '-1' });
   const passkeys = h('div', { class: 'stack' });
   const sessions = h('div', { class: 'stack' });
 
@@ -30,6 +30,7 @@ export function security({ signal }) {
       },
     }));
     twoStep.scrollIntoView({ block: 'nearest' });
+    twoStep.focus({ preventScroll: true });
   }
 
   function setUp(done) {
@@ -37,6 +38,7 @@ export function security({ signal }) {
       mfaSetup({ ondone: (codes) => showCodes(codes, done) }),
       h('div', null, button('Cancel', { kind: 'link', onclick: showTwoStep })),
     );
+    twoStep.querySelector('input, button').focus();
   }
 
   function showTwoStep() {
@@ -47,19 +49,15 @@ export function security({ signal }) {
         h('p', { class: 'muted' }, 'A stolen password is enough to get into your account. With this on, signing in also needs a code from your phone.'),
         h('div', { class: 'actions' }, button('Turn on two-step sign-in', { kind: 'primary', onclick: () => setUp('Two-step sign-in is on.') })),
       );
+      // The button that led here is gone.
+      if (document.activeElement === document.body) twoStep.querySelector('button').focus();
       return;
     }
     fill(twoStep, {
       what: 'two-step sign-in',
       signal,
       rows: 2,
-      load: async () => {
-        const [codes, config] = await Promise.all([
-          api('/auth/mfa/recovery-codes', { signal }),
-          session.can('admin.config.read') ? api('/config', { signal }).catch(() => null) : null,
-        ]);
-        return { remaining: codes.remaining, required: config?.adminMfaRequired === true };
-      },
+      load: () => api('/auth/mfa/recovery-codes', { signal }),
       render: ({ remaining, required }) => [
         h('p', null, badge('On', 'good')),
         remaining <= 2
@@ -232,7 +230,9 @@ export function security({ signal }) {
   const password = h('div', null);
   function showPassword(open) {
     if (!open) {
+      const wasOpen = password.childElementCount > 0;
       password.replaceChildren(h('div', { class: 'actions' }, button('Change password', { onclick: () => showPassword(true) })));
+      if (wasOpen) password.querySelector('button').focus();
       return;
     }
     const form = passwordForm({

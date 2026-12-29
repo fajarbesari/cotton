@@ -124,6 +124,17 @@ void main() {
     expect(find.text('profile'), findsOneWidget);
   });
 
+  testWidgets('a name that cannot be saved says why', (tester) async {
+    await open(tester, 'e2e1@example.com');
+    expect(find.textContaining('special characters'), findsNothing);
+    await tester.enterText(field(1), 'Bud<>');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('special characters'), findsOneWidget);
+    await tester.enterText(field(1), 'Budi');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('special characters'), findsNothing);
+  });
+
   testWidgets('a failed save says so and stays on the screen', (tester) async {
     await open(tester, 'e2e1@example.com');
     users.fails = true;

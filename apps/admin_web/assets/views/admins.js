@@ -140,7 +140,7 @@ export function adminDetail({ id, signal }) {
         onclick: () => act({
           title: 'Reset two-step sign-in?',
           target,
-          effects: ['Their authenticator app and recovery codes stop working, and they are signed out everywhere.', 'Until they set it up again, their password alone is enough to sign in.'],
+          effects: ['Their authenticator app, recovery codes and passkeys stop working, and they are signed out everywhere.', 'Until they set it up again, their password alone is enough to sign in.'],
           confirm: 'Reset two-step sign-in',
           danger: true,
           run: post('reset-mfa'),

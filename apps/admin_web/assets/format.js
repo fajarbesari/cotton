@@ -28,15 +28,14 @@ export function relativeTime(value, now = Date.now()) {
   const seconds = (date.getTime() - now) / 1000;
   const size = Math.abs(seconds);
   if (size < 45) return seconds > 0 ? 'in a moment' : 'just now';
-  for (const [unit, length] of STEPS) {
-    // Up to the next unit once rounding would show "60 minutes" or "24 hours".
-    if (size >= length || Math.round(size / length) >= 1) {
-      const count = Math.max(1, Math.round(size / length));
-      const text = `${count} ${unit}${count === 1 ? '' : 's'}`;
-      return seconds > 0 ? `in ${text}` : `${text} ago`;
-    }
-  }
-  return 'just now';
+  // Up to the next unit once rounding would show "60 minutes" or "24 hours".
+  const at = STEPS.findIndex(([, length], i) => {
+    const smaller = STEPS[i + 1]?.[1];
+    return size >= length || !smaller || Math.round(size / smaller) * smaller >= length;
+  });
+  const [unit, length] = STEPS[at];
+  const text = plural(Math.max(1, Math.round(size / length)), unit);
+  return seconds > 0 ? `in ${text}` : `${text} ago`;
 }
 
 /** "4 days 3 hours", "12 minutes". */

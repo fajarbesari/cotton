@@ -650,6 +650,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le serveur ne peut pas vous connecter pour le moment. Réessayez dans quelques minutes.';
 
   @override
+  String get loginErrorDisabled =>
+      'Ce compte a été désactivé. Contactez les responsables de ce service.';
+
+  @override
   String get loginErrorSession =>
       'Cet appareil n\'a pas pu enregistrer votre session. Autorisez le stockage de données, puis réessayez.';
 

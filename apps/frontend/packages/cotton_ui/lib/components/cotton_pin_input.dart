@@ -18,6 +18,7 @@ class CottonPinInput extends StatefulWidget {
     this.controller,
     this.onCompleted,
     this.onChanged,
+    this.onSubmitted,
     this.obscureText = true,
     this.enabled = true,
     this.autofocus = false,
@@ -32,6 +33,9 @@ class CottonPinInput extends StatefulWidget {
   /// Called once each time the last digit is entered.
   final ValueChanged<String>? onCompleted;
   final ValueChanged<String>? onChanged;
+
+  /// Called when Enter or "Done" is pressed on the keyboard.
+  final ValueChanged<String>? onSubmitted;
   final bool obscureText;
   final bool enabled;
   final bool autofocus;
@@ -119,6 +123,7 @@ class _CottonPinInputState extends State<CottonPinInput> {
                 ],
                 onTap: _moveCursorToEnd,
                 onChanged: _onChanged,
+                onSubmitted: widget.onSubmitted,
               ),
             ),
           ),

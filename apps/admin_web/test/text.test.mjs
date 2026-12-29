@@ -13,7 +13,13 @@ test('relative time', () => {
   assert.equal(ago(5), 'just now');
   assert.equal(ago(60), '1 minute ago');
   assert.equal(ago(59 * 60 + 40), '1 hour ago');
+  assert.equal(ago(31 * 60), '31 minutes ago');
   assert.equal(ago(3 * 3600), '3 hours ago');
+  assert.equal(ago(13 * 3600), '13 hours ago');
+  assert.equal(ago(18 * 86400), '18 days ago');
+  assert.equal(ago(29.7 * 86400), '1 month ago');
+  assert.equal(ago(200 * 86400), '7 months ago');
+  assert.equal(ago(366 * 86400), '1 year ago');
   assert.equal(ago(23.8 * 3600), '1 day ago');
   assert.equal(ago(-600), 'in 10 minutes');
   assert.equal(relativeTime(null, NOW), '');

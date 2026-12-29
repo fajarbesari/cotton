@@ -29,6 +29,7 @@ class CottonTextField extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.validator,
+    this.autovalidateMode,
     this.enabled = true,
     this.readOnly = false,
     this.maxLines = 1,
@@ -85,6 +86,9 @@ class CottonTextField extends StatefulWidget {
 
   /// Validator for form integration.
   final FormFieldValidator<String>? validator;
+
+  /// When [validator] runs by itself. By default only a form runs it.
+  final AutovalidateMode? autovalidateMode;
 
   /// Whether the field is interactive.
   final bool enabled;
@@ -181,6 +185,7 @@ class _CottonTextFieldState extends State<CottonTextField> {
             onChanged: widget.onChanged,
             onFieldSubmitted: widget.onSubmitted,
             validator: widget.validator,
+            autovalidateMode: widget.autovalidateMode,
             maxLines: widget.obscureText ? 1 : widget.maxLines,
             minLines: widget.minLines,
             maxLength: widget.maxLength,
