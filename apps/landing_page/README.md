@@ -30,6 +30,6 @@ The hash in the file names makes every release load its own code: Cloudflare tel
 
 ## Notes
 - "Get Cotton" buttons scroll to the `#get-cotton` section, the only place that links to `/downloads/cotton.apk`. CD bundles the APK; it is not in the repo, so the link is a 404 locally.
-- The footer "Source", "Privacy policy" and "Contact" links are still placeholders — update them before launch.
+- There is no privacy policy page yet. Add the footer link together with the page.
 - Copy and security claims should be reviewed against the current product behavior (especially sync/recovery/platform availability).
 - Brand assets are copied from the repo (`assets/logo.jpg`, `apps/frontend/assets/images/logo.png`).
