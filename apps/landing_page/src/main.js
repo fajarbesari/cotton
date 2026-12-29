@@ -116,5 +116,8 @@ document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
     window.scrollTo({ top: Math.max(top, 0), behavior: prefersReduced ? 'auto' : 'smooth' });
     // Update hash without jump
     history.pushState(null, '', targetId);
+    // Move keyboard focus too, so the next Tab continues inside the target
+    target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
   });
 });
