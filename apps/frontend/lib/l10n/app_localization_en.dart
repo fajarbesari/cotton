@@ -767,7 +767,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createPinBody =>
-      'Create a 7-digit PIN to unlock encrypted notes on this device.';
+      'Create a 7-digit PIN to unlock your encrypted notes.';
 
   @override
   String get createPinLabel => '7-digit PIN';
@@ -777,7 +777,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createPinWarning =>
-      'This PIN is used only on this device. Keep it safe.';
+      'This PIN also works on your other devices. It is encrypted before it syncs. Keep it safe.';
 
   @override
   String get savePin => 'Save PIN';
@@ -979,7 +979,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recycleInfo =>
-      'Notes here stay on this device until you delete them permanently.';
+      'Notes here can be restored until you delete them permanently.';
 
   @override
   String get recycleEmptyTitle => 'Recycle bin is empty';
@@ -1005,7 +1005,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteForeverBody =>
-      'This can\'t be undone. The note will be removed from this device.';
+      'This can\'t be undone. The note will be removed from all your devices.';
 
   @override
   String get deletedForeverSuccess => 'Note permanently deleted.';

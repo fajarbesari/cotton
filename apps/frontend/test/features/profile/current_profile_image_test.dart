@@ -3,9 +3,14 @@ import 'dart:typed_data';
 
 import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/core/locator_service.dart';
+import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
+import 'package:cotton/core/services/cotton_sync_service.dart';
 import 'package:cotton/core/usesCase/language_model.dart';
 import 'package:cotton/features/authentication/domain/models/auth_model.dart';
 import 'package:cotton/features/authentication/domain/models/user_model.dart';
+import 'package:cotton/features/authentication/domain/entities/login.dart';
+import 'package:cotton/features/authentication/domain/entities/user.dart';
+import 'package:cotton/features/authentication/providers/auth_controller.dart';
 import 'package:cotton/features/profile/domain/avatar_pick_registry.dart';
 import 'package:cotton/features/profile/domain/avatar_store.dart';
 import 'package:cotton/features/profile/providers/current_profile_image.dart';
@@ -62,6 +67,27 @@ class _FakeAuthModel implements AuthModel {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _Sync implements CottonSyncService {
+  final changed = <(int, String)>[];
+  @override
+  Future<void> settingChanged(int userId, String name) async =>
+      changed.add((userId, name));
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Auth extends AuthStateController {
+  @override
+  AuthState build() => _signedIn(1);
+
+  static AuthState _signedIn(int id) => AuthState(
+    isAuthenticated: true,
+    user: User(id: id, login: const Login(username: 'a@b.co', password: 'x')),
+  );
+
+  void switchTo(int id) => state = _signedIn(id);
+}
+
 class _FakePathProvider extends PathProviderPlatform {
   _FakePathProvider(this.root);
 
@@ -73,11 +99,15 @@ class _FakePathProvider extends PathProviderPlatform {
 
 // --- Tests -----------------------------------------------------------------
 
+/// Where the avatar of the signed-in user is kept.
+const _own = '${AvatarStore.profileImageKey}.1';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory tempDir;
   late _FakePreferences prefs;
+  late _Sync sync;
   late PathProviderPlatform originalPathProvider;
 
   Directory avatarsDir() => Directory(
@@ -97,6 +127,7 @@ void main() {
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('cotton_profile_image_test');
     prefs = _FakePreferences();
+    sync = _Sync();
 
     await locator.reset();
     locator.registerSingleton<Preferences>(prefs);
@@ -126,7 +157,12 @@ void main() {
   /// Creates a container with the provider kept alive and lets the initial
   /// async restore settle.
   Future<ProviderContainer> createContainer() async {
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [
+        authStateControllerProvider.overrideWith(_Auth.new),
+        cottonSyncServiceProvider.overrideWithValue(sync),
+      ],
+    );
     addTearDown(container.dispose);
     final subscription =
         container.listen(currentProfileImageProvider, (_, _) {});
@@ -196,8 +232,8 @@ void main() {
     final state = container.read(currentProfileImageProvider);
     expect((state as AssetImage).assetName, 'assets/avatars/avatar_3.png');
     expect(notifier.isCustom, isFalse);
-    expect(prefs.store[AvatarStore.profileImageKey],
-        'assets/avatars/avatar_3.png');
+    expect(prefs.store[_own], 'assets/avatars/avatar_3.png');
+    expect(sync.changed, [(1, 'avatar')], reason: 'other devices need it too');
   });
 
   test('setFromPreset rejects values that are not bundled assets', () async {
@@ -222,7 +258,8 @@ void main() {
     expect(state, isA<FileImage>());
     expect(notifier.isCustom, isTrue);
 
-    final value = prefs.store[AvatarStore.profileImageKey]!;
+    final value = prefs.store[_own]!;
+    expect(sync.changed, [(1, 'avatar')]);
     expect(AvatarStore.isFileValue(value), isTrue);
 
     final stored = File(
@@ -282,8 +319,41 @@ void main() {
 
     expect(notifier.isCustom, isFalse);
     expect(avatarsDir().listSync(), isEmpty);
-    expect(prefs.store[AvatarStore.profileImageKey], AvatarStore.defaultAsset);
+    expect(prefs.store[_own], AvatarStore.defaultAsset);
     final state = container.read(currentProfileImageProvider);
     expect((state as AssetImage).assetName, AvatarStore.defaultAsset);
+  });
+
+  String? shown(ProviderContainer container) =>
+      (container.read(currentProfileImageProvider) as AssetImage).assetName;
+
+  test('an avatar from another device replaces the one shown', () async {
+    prefs.store[_own] = 'assets/avatars/avatar_2.png';
+    final container = await createContainer();
+    prefs.store[_own] = 'assets/avatars/avatar_4.png';
+
+    container.invalidate(currentProfileImageProvider);
+    // No flash of the default avatar in between.
+    expect(shown(container), 'assets/avatars/avatar_2.png');
+    await pumpEventQueue();
+    expect(shown(container), 'assets/avatars/avatar_4.png');
+    expect(sync.changed, isEmpty, reason: 'nothing was changed here');
+  });
+
+  test('users who share a device each have their own avatar', () async {
+    prefs.store['${AvatarStore.profileImageKey}.2'] =
+        'assets/avatars/avatar_9.png';
+    final container = await createContainer();
+    await container
+        .read(currentProfileImageProvider.notifier)
+        .setFromPreset('assets/avatars/avatar_3.png');
+
+    final auth = container.read(authStateControllerProvider.notifier) as _Auth;
+    auth.switchTo(3);
+    expect(shown(container), AvatarStore.defaultAsset);
+    auth.switchTo(2);
+    container.read(currentProfileImageProvider);
+    await pumpEventQueue();
+    expect(shown(container), 'assets/avatars/avatar_9.png');
   });
 }

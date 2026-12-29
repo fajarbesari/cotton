@@ -22,15 +22,18 @@ class CompressedAvatar {
 /// - images without real transparency are encoded as JPEG (quality starts at
 ///   [jpegQuality] 85 and is lowered until the file fits [targetBytes]);
 /// - images that actually use transparency keep a `.png` so the avatar does
-///   not lose its alpha channel (the PNG size target is best-effort).
+///   not lose its alpha channel; they get smaller until they fit.
 class AvatarCompressor {
   AvatarCompressor._();
 
   static const int maxSide = 512;
-  static const int targetBytes = 200 * 1024;
+
+  /// Also what syncing allows: encrypted and in base64 this just fits into the
+  /// largest request the backend accepts (256 KB).
+  static const int targetBytes = 180 * 1024;
   static const int jpegQuality = 85;
   static const List<int> _jpegQualitySteps = [85, 75, 65, 55];
-  static const List<int> _sizeSteps = [512, 384, 288];
+  static const List<int> _sizeSteps = [512, 384, 288, 192];
 
   /// Compresses raw [source] bytes of an image file.
   ///
@@ -44,7 +47,12 @@ class AvatarCompressor {
     final base = _downscale(decoded, maxSide);
 
     if (_hasTransparency(base)) {
-      return CompressedAvatar(bytes: img.encodePng(base), extension: 'png');
+      var png = img.encodePng(base);
+      for (final side in _sizeSteps.skip(1)) {
+        if (png.length <= targetBytes) break;
+        png = img.encodePng(_downscale(base, side));
+      }
+      return CompressedAvatar(bytes: png, extension: 'png');
     }
 
     Uint8List? largest;
@@ -63,6 +71,7 @@ class AvatarCompressor {
     // failing — still bounded by maxSide.
     return CompressedAvatar(bytes: largest!, extension: 'jpg');
   }
+
   /// Never upscales; only shrinks the longest side to [side].
   static img.Image _downscale(img.Image source, int side) {
     final longest = source.width > source.height ? source.width : source.height;

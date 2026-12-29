@@ -24,7 +24,7 @@ class SyncPreferences extends HookConsumerWidget {
       SyncStatus outcome;
       try {
         outcome = SyncStatus.fromResult(
-          await ref.read(cottonSyncServiceProvider).syncNowAuto(),
+          await ref.read(cottonSyncServiceProvider).syncLatest(),
         );
       } catch (_) {
         outcome = const SyncFailed();

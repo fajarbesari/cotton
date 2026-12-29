@@ -24,6 +24,7 @@ import 'package:cotton_backend/src/routes/auth_routes.dart';
 import 'package:cotton_backend/src/routes/encryptbox_routes.dart';
 import 'package:cotton_backend/src/routes/health_routes.dart';
 import 'package:cotton_backend/src/routes/keys_routes.dart';
+import 'package:cotton_backend/src/routes/settings_routes.dart';
 import 'package:cotton_backend/src/routes/sync_routes.dart';
 
 Future<void> main(List<String> args) async {
@@ -100,6 +101,7 @@ Future<void> main(List<String> args) async {
   registerAuthSessionRoutes(protected, db);
   registerSyncRoutes(protected, db);
   registerKeyRoutes(protected, db);
+  registerSettingsRoutes(protected, db);
   router.mount('/api/',
       Pipeline().addMiddleware(requireAuth(db)).addHandler(protected.call));
   // v1 sync alias (also protected).

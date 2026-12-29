@@ -124,7 +124,7 @@ class AuthModel {
     final user = await _userRepository.createUser(
       User(
         login: login.copyWith(username: username, password: passwordHash.encoded),
-        firstname: _displayName(username),
+        firstname: displayName(username),
       ),
     );
     await _persistSession(user, user.login.password);
@@ -153,13 +153,13 @@ class AuthModel {
     return _userRepository.createUser(
       User(
         login: checked.copyWith(password: passwordHash.encoded),
-        firstname: _displayName(checked.username),
+        firstname: displayName(checked.username),
       ),
     );
   }
 
   /// The part of an email before the @, or the whole username.
-  String _displayName(String username) => username.split('@').first;
+  static String displayName(String username) => username.split('@').first;
 
   Future<bool> deletation() async {
     try {

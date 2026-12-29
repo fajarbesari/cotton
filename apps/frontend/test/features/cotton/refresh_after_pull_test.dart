@@ -12,9 +12,11 @@ import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
 import 'package:cotton/features/cotton/domain/models/encryptbox_collection_model.dart';
 import 'package:cotton/features/cotton/domain/models/nearest_encryptbox_model.dart';
 import 'package:cotton/features/cotton/providers/encryptbox_collection_controller.dart';
+import 'package:cotton/features/cotton/providers/os_notification_service_provider.dart';
 import 'package:cotton/features/cotton/providers/refresh_after_pull.dart';
 import 'package:cotton/features/dashboard/domain/models/dashboard_model.dart';
 import 'package:cotton/features/dashboard/providers/dashboard_controller.dart';
+import 'package:cotton/services/os_notification_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -23,9 +25,31 @@ class _Sync implements CottonSyncService {
   final pulled = StreamController<void>.broadcast();
   @override
   Stream<void> get pulledNotes => pulled.stream;
+  final settings = StreamController<void>.broadcast();
+  @override
+  Stream<void> get pulledSettings => settings.stream;
+  final removed = StreamController<int>.broadcast();
+  @override
+  Stream<int> get removedNotes => removed.stream;
+  var synced = 0;
+  @override
+  Future<CottonSyncResult> syncNowAuto() async {
+    synced++;
+    return const CottonSyncResult();
+  }
+
   var scheduled = 0;
   @override
   void scheduleSync({Duration delay = Duration.zero}) => scheduled++;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Notifications implements OsNotificationService {
+  final cancelled = <int>[];
+  @override
+  Future<void> cancelForEncryptBoxId(int encryptBoxId) async =>
+      cancelled.add(encryptBoxId);
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -95,13 +119,17 @@ void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   late _Sync sync;
   late _Dashboard dashboard;
+  late _Notifications notifications;
   late ProviderContainer container;
+  var userReads = 0;
 
   setUp(() async {
     await locator.reset();
     _notes.clear();
     sync = _Sync();
     dashboard = _Dashboard();
+    notifications = _Notifications();
+    userReads = 0;
     locator
       ..registerSingleton<EncryptBoxCollectionModel>(_Collection())
       ..registerSingleton<DashboardModel>(dashboard)
@@ -111,12 +139,14 @@ void main() {
     container = ProviderContainer(
       overrides: [
         cottonSyncServiceProvider.overrideWithValue(sync),
-        currentUserControllerProvider.overrideWithBuild(
-          (_, _) => const User(
+        osNotificationServiceProvider.overrideWithValue(notifications),
+        currentUserControllerProvider.overrideWithBuild((_, _) {
+          userReads++;
+          return const User(
             id: 1,
             login: Login(username: 'a@example.com', password: 'x'),
-          ),
-        ),
+          );
+        }),
       ],
     );
     container
@@ -128,6 +158,8 @@ void main() {
   tearDown(() async {
     container.dispose();
     await sync.pulled.close();
+    await sync.settings.close();
+    await sync.removed.close();
     await locator.reset();
   });
 
@@ -159,6 +191,48 @@ void main() {
     await pumpEventQueue();
     expect((amount(), listed()), (1, 1));
     expect(sync.scheduled, 1);
+  });
+
+  test('a PIN or name from another device is used right away', () async {
+    await pumpEventQueue();
+    final before = userReads;
+    sync.settings.add(null);
+    await pumpEventQueue();
+    expect(userReads, before + 1);
+  });
+
+  test('a note deleted elsewhere no longer reminds', () async {
+    sync.removed.add(7);
+    await pumpEventQueue();
+    expect(notifications.cancelled, [7]);
+  });
+
+  testWidgets('looks for changes every 30 seconds, but only while visible', (
+    tester,
+  ) async {
+    // Started outside of this test's clock, and it follows the app as well.
+    container.dispose();
+    final open = ProviderContainer(
+      overrides: [cottonSyncServiceProvider.overrideWithValue(sync)],
+    );
+    open.listen(refreshAfterPullProvider, (_, _) {});
+    await tester.pump(const Duration(seconds: 61));
+    expect(sync.synced, 2);
+
+    binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump(const Duration(minutes: 5));
+    expect(sync.synced, 2);
+
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(const Duration(seconds: 31));
+    expect(sync.synced, 3);
+
+    open.dispose();
+    await tester.pump(const Duration(minutes: 5));
+    expect(sync.synced, 3);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   });
 
   test('notes that arrive while the dashboard loads are counted', () async {

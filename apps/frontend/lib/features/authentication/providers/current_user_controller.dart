@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'package:cotton/core/controllers/current_language_controller.dart';
 import 'package:cotton/core/entities/lang.dart';
+import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
+import 'package:cotton/core/services/cotton_sync_service.dart';
 import 'package:cotton/core/usesCase/validator_use_case.dart';
+import 'package:cotton/features/profile/domain/synced_settings.dart';
 import 'auth_controller.dart';
 import '../domain/entities/user.dart';
 import '../../../core/exceptions/cotton_exception.dart';
@@ -26,6 +29,8 @@ class CurrentUserController extends _$CurrentUserController {
 
     return currentUser;
   }
+
+  CottonSyncService get _sync => ref.read(cottonSyncServiceProvider);
 
   String get pinId => 'pin-id';
   String get usernameId => 'username-id';
@@ -58,6 +63,7 @@ class CurrentUserController extends _$CurrentUserController {
   }
 
   Future<void> modifyName({String? firstname, String? lastname}) async {
+    final sync = _sync;
     final current = state.value;
     if (current?.id == null) {
       throw CottonException('Could not modify name');
@@ -71,6 +77,7 @@ class CurrentUserController extends _$CurrentUserController {
         lastname: lastname ?? current.lastname,
       ),
     );
+    await sync.settingChanged(current.id!, NameSetting.id);
   }
 
   /// Saves a change. When that fails the caller is told, and the user stays as
@@ -90,9 +97,11 @@ class CurrentUserController extends _$CurrentUserController {
     final current = state.value;
     if (current == null) return;
 
+    final sync = _sync;
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       final updated = await _user.createPin(pin, current);
+      await sync.settingChanged(current.id!, PinSetting.id);
       return updated;
     });
   }

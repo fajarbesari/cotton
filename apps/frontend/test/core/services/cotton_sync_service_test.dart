@@ -31,6 +31,8 @@ FakeSecureStorage _signedInStorage() => FakeSecureStorage()
     'cotton.backend.localUserId': '1',
     _scoped('cotton.key.amk.b64'): base64Encode(List.filled(32, 7)),
     _scoped('cotton.key.amk.version'): '1',
+    // Already fetched the notes in the recycle bin of other devices.
+    _scoped('cotton.sync.binPulled'): '1',
   });
 
 class FakeSecureStorage implements SecureStorage {
@@ -507,7 +509,7 @@ void main() {
                   'mac': [2, 2],
                   'deletedAt': '2026-02-01T00:00:00.000Z',
                   'reminderEnabled': false,
-                  'updatedAt': '2026-02-01T00:00:00.000Z',
+                  'updatedAt': '2026-02-01T00:00:01.000Z',
                 }
               ],
               'nextSince': '2026-02-01T00:00:00.000Z',
@@ -958,7 +960,7 @@ void main() {
                   'mac': [8, 8],
                   'deletedAt': '2026-03-02T00:00:00.000Z',
                   'reminderEnabled': true,
-                  'updatedAt': '2026-03-02T00:00:00.000Z',
+                  'updatedAt': '2026-03-02T00:00:01.000Z',
                 }
               ],
               'nextSince': '2026-03-02T00:00:00.000Z',
@@ -1106,6 +1108,7 @@ void main() {
     /// Syncs with a server that answers every push with its own record.
     Future<CottonSyncResult> sync({
       required String updatedAt,
+      String? deletedAt,
       List<int> nonce = const [9, 9],
     }) {
       final client = MockClient((request) async {
@@ -1127,7 +1130,7 @@ void main() {
                   'cipherText': [1, 2, 3],
                   'nonce': nonce,
                   'mac': [8, 8],
-                  'deletedAt': updatedAt,
+                  'deletedAt': deletedAt ?? updatedAt,
                   'reminderEnabled': true,
                   'updatedAt': updatedAt,
                 },
@@ -1194,11 +1197,21 @@ void main() {
       expect(await db.query('sync_outbox'), isEmpty);
     });
 
-    test('a newer deletion elsewhere still removes it', () async {
+    test('deleting it forever elsewhere still removes it', () async {
       await insertDeleted();
-      final result = await sync(updatedAt: '2026-03-02T00:00:00.000Z');
+      final result = await sync(
+        deletedAt: at,
+        updatedAt: '2026-03-02T00:00:00.000Z',
+      );
       expect(result.conflicts, 1);
       expect(await db.query('encryptbox'), isEmpty);
+    });
+
+    test('a newer move to the bin elsewhere keeps it there', () async {
+      await insertDeleted();
+      const newer = '2026-03-02T00:00:00.000Z';
+      expect((await sync(updatedAt: newer)).conflicts, 1);
+      expect((await db.query('encryptbox')).single['deletedAt'], newer);
     });
 
     test('other content with the same time is a real conflict', () async {
@@ -1225,6 +1238,9 @@ void main() {
     /// A note on the server as any release uploads it.
     Future<Map<String, dynamic>> serverNote({
       String updatedAt = '2026-01-01T00:00:00.000Z',
+      String? deletedAt,
+      String? scheduleAt,
+      String? latestDecryptionAt,
       List<int> key = noteKey,
     }) async {
       final wrapped = await KeyEnvelopeService().wrapDek(
@@ -1238,7 +1254,9 @@ void main() {
         'cipherText': [7, 7, 7],
         'nonce': [1, 1],
         'mac': [2, 2],
-        'deletedAt': null,
+        'deletedAt': deletedAt,
+        'scheduleAt': scheduleAt,
+        'latestDecryptionAt': latestDecryptionAt,
         'reminderEnabled': true,
         'updatedAt': updatedAt,
         'dekWrapNonce': wrapped.nonceB64,
@@ -1391,7 +1409,94 @@ void main() {
       await sync();
 
       expect(await vault.openRow(await row()), noteKey);
-      expect(pushed.single['deletedAt'], '2026-03-01T00:00:00.000Z');
+      // Sent as a note in the bin: deleted after its last change.
+      final [deletedAt, updatedAt] = [
+        for (final key in ['deletedAt', 'updatedAt'])
+          DateTime.parse(pushed.single[key] as String),
+      ];
+      expect(deletedAt.isAfter(updatedAt), isTrue);
+    });
+
+    group('deleted on another device', () {
+      const at = '2026-02-01T00:00:00.000Z';
+      const later = '2026-02-01T00:00:01.000Z';
+
+      Future<List<Map<String, Object?>>> afterPull(
+        Map<String, dynamic> note, {
+        bool known = true,
+      }) async {
+        if (known) {
+          await db.insert('encryptbox', _localRow(id: 1));
+        } else {
+          await db.delete('sync_remote_map');
+        }
+        serverNotes = [note];
+        await sync();
+        return db.query('encryptbox');
+      }
+
+      for (final known in [true, false]) {
+        final where = known ? 'a note this device has' : 'an unknown note';
+        test('$where goes to the recycle bin', () async {
+          // By this release, and by an earlier one.
+          final rows = await afterPull(
+            await serverNote(updatedAt: at, deletedAt: known ? later : at),
+            known: known,
+          );
+          expect(rows.single['deletedAt'], known ? later : at);
+          expect(await vault.openRow(rows.single), noteKey);
+        });
+
+        test('$where is gone when deleted forever', () async {
+          expect(
+            await afterPull(
+              await serverNote(updatedAt: later, deletedAt: at),
+              known: known,
+            ),
+            isEmpty,
+          );
+        });
+
+        test('$where does not come back after an earlier release erased it '
+            'on schedule', () async {
+          // Opened, or expired without being opened.
+          expect(
+            await afterPull(
+              await serverNote(
+                updatedAt: at,
+                deletedAt: at,
+                scheduleAt: known ? '2026-02-01T00:03:00.000Z' : at,
+                latestDecryptionAt: known ? at : null,
+              ),
+              known: known,
+            ),
+            isEmpty,
+          );
+        });
+      }
+
+      test('a scheduled note moved to the bin after its time stays there',
+          () async {
+        final rows = await afterPull(
+          await serverNote(updatedAt: at, deletedAt: later, scheduleAt: at),
+        );
+        expect(rows, hasLength(1));
+      });
+
+      test('notes that an earlier release removed here are fetched once',
+          () async {
+        storage.store
+          ..remove(_scoped('cotton.sync.binPulled'))
+          ..[_scoped('cotton.sync.cursorSince')] = '2026-05-01T00:00:00.000Z';
+        await afterPull(
+          await serverNote(updatedAt: at, deletedAt: at),
+          known: false,
+        );
+        expect(await db.query('encryptbox'), hasLength(1));
+        await sync();
+        expect(pulls, hasLength(2));
+        expect(pulls.last.queryParameters, contains('since'));
+      });
     });
 
     test('a note the server cannot restore is asked for only once', () async {

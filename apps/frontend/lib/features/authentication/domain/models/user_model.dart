@@ -111,7 +111,10 @@ class UserModel {
       await _secureStorage.save(tokenPin, tokenPin);
       // if valid update to current user
       // store to database
-      final pinnedUser = user.copyWith(pin: Pin(pin: tokenPin));
+      // The name may have changed since [user] was read: another device's
+      // changes arrive at any time.
+      final current = await _userRepository.getById(user.id!) ?? user;
+      final pinnedUser = current.copyWith(pin: Pin(pin: tokenPin));
 
       // create unique key token from tokenpin to store plain text
       final key = await Tokenize.generate(tokenPin);

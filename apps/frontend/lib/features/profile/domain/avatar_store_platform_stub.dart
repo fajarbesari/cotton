@@ -19,9 +19,6 @@ class AvatarStorePlatformImpl implements AvatarStorePlatform {
   Future<void> delete(String fileName) async => _unsupported();
 
   @override
-  Future<void> deleteAllExcept(String? keepFileName) async => _unsupported();
-
-  @override
   Future<ImageProvider?> resolveFile(String fileName) async => _unsupported();
 
   @override

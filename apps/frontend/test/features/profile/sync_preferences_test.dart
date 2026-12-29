@@ -29,7 +29,7 @@ class _Sync implements CottonSyncService {
   var calls = 0;
 
   @override
-  Future<CottonSyncResult> syncNowAuto() {
+  Future<CottonSyncResult> syncLatest() {
     calls++;
     return pending.future;
   }

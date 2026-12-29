@@ -16,10 +16,18 @@ import 'package:cotton/core/entities/email_verification.dart';
 import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/core/locator_service.dart';
 import 'package:cotton/core/services/cotton_sync_service.dart';
+import 'package:cotton/core/usesCase/validator_use_case.dart';
+import 'package:cotton/features/authentication/domain/entities/login.dart';
+import 'package:cotton/features/authentication/domain/entities/user.dart';
+import 'package:cotton/features/authentication/domain/models/user_model.dart';
 import 'package:cotton/features/cotton/domain/entities/cotton.dart';
 import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
+import 'package:cotton/features/profile/domain/avatar_store.dart';
+import 'package:cotton/features/profile/domain/avatar_store_platform_io.dart';
+import 'package:cotton/features/profile/domain/synced_settings.dart';
 import 'package:cotton/repositories/cotton_repository.dart';
 import 'package:cotton/repositories/encryptbox_repository.dart';
+import 'package:cotton/repositories/user_repository.dart';
 import 'package:cotton/services/encryptor_service.dart';
 import 'package:cotton/services/note_key_vault.dart';
 import 'package:cotton/services/preferences.dart';
@@ -27,6 +35,7 @@ import 'package:cotton/services/secure_storage.dart';
 import 'package:cotton/services/sqflite_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:uuid/uuid.dart';
 
@@ -145,6 +154,20 @@ class MemoryPreferences implements Preferences {
   Future<String?> get(String key) async => _store[key];
 }
 
+/// [AvatarSetting] with files in a folder of its own for each device.
+class _Avatar extends AvatarSetting {
+  _Avatar(this._store);
+  final AvatarStore _store;
+  @override
+  Future<List<int>?> read(int userId) => _store.export();
+  @override
+  Future<void> write(int userId, List<int> value) =>
+      _store.import(Uint8List.fromList(value));
+  @override
+  Future<bool> isInitial(int userId) async =>
+      await _store.readValue() == AvatarStore.defaultAsset;
+}
+
 /// One installation of the app: its own database, key and sync state.
 class Device {
   Device._(
@@ -154,6 +177,8 @@ class Device {
     this.vault,
     this._notes,
     this._boxes,
+    this._locate,
+    this.avatar,
   );
 
   final Database db;
@@ -163,25 +188,51 @@ class Device {
   final CottonRepository _notes;
   final EncryptBoxRepository _boxes;
 
+  /// Puts this device's services into the locator, which its settings use.
+  final Future<void> Function() _locate;
+  final AvatarStore avatar;
+
   static var _count = 0;
 
   static Future<Device> create({int localUsers = 1}) async {
     await databaseFactoryFfi.setDatabasesPath('${tmp.path}/device${_count++}');
+    final support = Directory('${tmp.path}/files$_count');
     final sqflite = SqfliteService();
     final db = await sqflite.initialize();
     for (var i = 1; i <= localUsers; i++) {
-      await db.insert('user', {'login': 'local$i'});
+      await db.insert(
+        'user',
+        User(
+          login: Login(username: 'local$i', password: 'x'),
+          firstname: 'local$i',
+        ).toDbMap(),
+      );
     }
 
     // Services read their dependencies from the locator when constructed, so
     // each device can be wired up in turn.
     final vault = NoteKeyVault(secureStorage: MemorySecureStorage());
-    await locator.reset();
-    locator
-      ..registerSingleton<SqfliteService>(sqflite)
-      ..registerSingleton<Preferences>(MemoryPreferences())
-      ..registerSingleton(vault)
-      ..registerSingleton(EncryptorService());
+    final preferences = MemoryPreferences();
+    final storage = MemorySecureStorage();
+    Future<void> locate() async {
+      await locator.reset();
+      locator
+        ..registerSingleton<SqfliteService>(sqflite)
+        ..registerSingleton<Preferences>(preferences)
+        ..registerSingleton<SecureStorage>(storage)
+        ..registerSingleton(vault)
+        ..registerSingleton(EncryptorService())
+        ..registerSingleton(UserRepository())
+        ..registerSingleton(UserModel())
+        ..registerSingleton(ValidatorUseCase());
+    }
+
+    await locate();
+    final avatar = AvatarStore(
+      userId: 1,
+      preferences: preferences,
+      platform: AvatarStorePlatformImpl(supportDirectory: () async => support),
+    );
     final api = CottonApiClient(baseUrl: baseUrl);
     addTearDown(() async {
       api.dispose();
@@ -194,10 +245,13 @@ class Device {
         api,
         secureStorage: MemorySecureStorage(),
         vault: vault,
+        settings: [PinSetting(), NameSetting(), _Avatar(avatar)],
       ),
       vault,
       CottonRepository(),
       EncryptBoxRepository(),
+      locate,
+      avatar,
     );
   }
 
@@ -211,10 +265,34 @@ class Device {
   }
 
   Future<CottonSyncResult> doSync() async {
+    await _locate();
     final result = await sync.syncNow(db);
     expect(result.error, isNull);
     expect(result.skipped, isFalse);
     return result;
+  }
+
+  Future<User> user() async {
+    await _locate();
+    return (await locator<UserModel>().getById(1))!;
+  }
+
+  /// Changes a setting the way the app does.
+  Future<void> change(String name, Future<void> Function() save) async {
+    await _tick();
+    await _locate();
+    await save();
+    await sync.settingChanged(1, name);
+  }
+
+  Future<void> setPin(String pin) async {
+    final current = await user();
+    await change('pin', () => locator<UserModel>().createPin(pin, current));
+  }
+
+  Future<bool> opensWith(String pin) async {
+    final current = await user();
+    return locator<ValidatorUseCase>().pinValidation(pin, current);
   }
 
   Cotton _note(String body, int user) =>
@@ -458,11 +536,23 @@ void main() {
     await a.doSync();
     await b.doSync();
     expect(await b.notes(), isEmpty);
+    expect(await b.recycled(), hasLength(1));
 
-    await a.restore(id);
-    await a.doSync();
+    // Also on a device that never had the note.
+    final c = await Device.create();
+    await c.signIn(user);
+    await c.doSync();
+    expect(await c.notes(), isEmpty);
+    expect(await c.recycled(), hasLength(1));
+
+    // Restored on the other device, not where it was deleted.
+    await b.restore((await b.recycled()).single.id!);
     await b.doSync();
-    expect(await b.notes(), ['note']);
+    await a.doSync();
+    await c.doSync();
+    expect(await a.notes(), ['note']);
+    expect(await c.notes(), ['note']);
+    expect(await a.recycled(), isEmpty);
 
     // Destroyed on B, where the note never had the same local id history.
     await b.destroy(await b.idOf('note'));
@@ -470,7 +560,105 @@ void main() {
     expect(await b.db.query('encryptbox'), isEmpty);
     expect(await b.db.query('sync_outbox'), isEmpty);
     await a.doSync();
-    expect(await a.notes(), isEmpty);
+    expect(await a.db.query('encryptbox'), isEmpty);
+    // C moved it to the bin meanwhile, which came too late.
+    await c.doSync();
+    expect(await c.db.query('encryptbox'), isEmpty);
+  });
+
+  test('emptying the bin on one device empties it on the other', () async {
+    final user = newUser();
+    final a = await Device.create();
+    final b = await Device.create();
+    await a.signIn(user);
+    await b.signIn(user);
+    final id = await a.add('note');
+    await a.recycle(id);
+    await a.doSync();
+    await b.doSync();
+    await b.destroy((await b.recycled()).single.id!);
+    await b.doSync();
+    await a.doSync();
+    expect(await a.db.query('encryptbox'), isEmpty);
+
+    // Without a stop in the bin, as for scheduled notes.
+    await a.destroy(await a.add('scheduled'));
+    await a.doSync();
+    await b.doSync();
+    expect(await b.db.query('encryptbox'), isEmpty);
+  });
+
+  test('PIN, name and avatar follow the user to another device', () async {
+    final user = newUser();
+    final a = await Device.create();
+    await a.signIn(user);
+    await a.setPin('1234567');
+    await a.change(
+      'name',
+      () => locator<UserModel>().modifyName(
+        id: 1,
+        firstname: 'Zoë',
+        lastname: 'Lefèvre',
+      ),
+    );
+    final picture = img.Image(width: 900, height: 600)
+      ..clear(img.ColorRgb8(200, 30, 60));
+    await a.change('avatar', () => a.avatar.saveFromBytes(img.encodePng(picture)));
+    await a.doSync();
+
+    final b = await Device.create();
+    expect(await b.opensWith('1234567'), isFalse);
+    await b.signIn(user);
+    var changes = 0;
+    final listening = b.sync.pulledSettings.listen((_) => changes++);
+    addTearDown(listening.cancel);
+    await b.doSync();
+    await pumpEventQueue();
+    expect(changes, 1);
+    expect(await b.opensWith('1234567'), isTrue);
+    expect(await b.opensWith('7654321'), isFalse);
+    expect(((await b.user()).firstname, (await b.user()).lastname), (
+      'Zoë',
+      'Lefèvre',
+    ));
+    expect(await b.avatar.export(), await a.avatar.export());
+
+    // And back.
+    await b.setPin('7654321');
+    await b.change('avatar', () => b.avatar.writeValue(AvatarStore.defaultAsset));
+    await b.doSync();
+    await a.doSync();
+    expect(await a.opensWith('7654321'), isTrue);
+    expect(await a.opensWith('1234567'), isFalse);
+    expect(await a.avatar.readValue(), AvatarStore.defaultAsset);
+    expect((await a.user()).firstname, 'Zoë');
+    expect(changes, 1, reason: 'own changes do not come back as news');
+  });
+
+  test('a new device does not replace a chosen name or avatar', () async {
+    final user = newUser();
+    final a = await Device.create();
+    await a.signIn(user);
+    final b = await Device.create();
+    await b.signIn(user);
+    await b.doSync();
+    // From before settings were synced.
+    await a.user();
+    await locator<UserModel>().modifyName(id: 1, firstname: 'Zoë');
+    await a.doSync();
+    await b.doSync();
+    expect((await b.user()).firstname, 'Zoë');
+  });
+
+  test('users who share a device keep their own settings', () async {
+    final d = await Device.create(localUsers: 2);
+    await d.signIn(newUser());
+    await d.setPin('1234567');
+    await d.doSync();
+    await d.signIn(newUser(), localUser: 2);
+    await d.doSync();
+    expect(await d.opensWith('1234567'), isTrue);
+    expect((await locator<UserModel>().getById(2))!.pin, isNull);
   });
 
   test('a note recycled on a second device can be restored later', () async {
@@ -601,6 +789,8 @@ void main() {
       a.vault,
       a._notes,
       a._boxes,
+      a._locate,
+      a.avatar,
     );
     await upgraded.signIn(user);
     await upgraded.doSync();
@@ -652,6 +842,8 @@ void main() {
       fresh,
       CottonRepository(),
       EncryptBoxRepository(),
+      () async {}, // the locator was set up above
+      a.avatar,
     );
     await after.signIn(user);
     await after.doSync();
@@ -692,6 +884,11 @@ void main() {
     final d = await Device.create();
     await d.signIn(newUser());
     await d.add('PLAINTEXT-MARKER');
+    await d.setPin('8642097');
+    await d.change(
+      'name',
+      () => locator<UserModel>().modifyName(id: 1, firstname: 'NAME-MARKER'),
+    );
     expect((await d.doSync()).pushed, 1);
 
     final files = tmp.listSync().whereType<File>().toList();
@@ -699,6 +896,8 @@ void main() {
     for (final file in files) {
       final raw = latin1.decode(await file.readAsBytes());
       expect(raw, isNot(contains('PLAINTEXT-MARKER')));
+      expect(raw, isNot(contains('NAME-MARKER')));
+      expect(raw, isNot(contains('8642097')));
       expect(raw, isNot(contains(password)));
     }
   });

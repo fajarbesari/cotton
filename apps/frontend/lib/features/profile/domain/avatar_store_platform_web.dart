@@ -7,7 +7,7 @@ import 'package:hive/hive.dart';
 import 'avatar_store_platform.dart';
 
 /// Web avatar storage. The browser has no file system, so custom avatar bytes
-/// live in a dedicated local Hive box (IndexedDB) — never uploaded anywhere.
+/// live in a dedicated local Hive box (IndexedDB).
 /// The persisted preference value keeps the same `avatars/<file>` shape used
 /// on native platforms so the rest of the code stays platform-agnostic.
 class AvatarStorePlatformImpl implements AvatarStorePlatform {
@@ -47,19 +47,6 @@ class AvatarStorePlatformImpl implements AvatarStorePlatform {
     try {
       final box = await _box;
       await box.delete(fileName);
-    } catch (_) {
-      // Best effort cleanup.
-    }
-  }
-
-  @override
-  Future<void> deleteAllExcept(String? keepFileName) async {
-    try {
-      final box = await _box;
-      final stale = box.keys.where((key) => key != keepFileName).toList();
-      for (final key in stale) {
-        await box.delete(key);
-      }
     } catch (_) {
       // Best effort cleanup.
     }

@@ -1,4 +1,6 @@
 import 'package:cotton/core/locator_service.dart';
+import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
+import 'package:cotton/core/services/cotton_sync_service.dart';
 import 'package:cotton/core/usesCase/language_model.dart';
 import 'package:cotton/core/usesCase/validator_use_case.dart';
 import 'package:cotton/features/authentication/domain/entities/login.dart';
@@ -32,6 +34,15 @@ class _Users implements UserRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _Sync implements CottonSyncService {
+  final changed = <(int, String)>[];
+  @override
+  Future<void> settingChanged(int userId, String name) async =>
+      changed.add((userId, name));
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Storage implements SecureStorage {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -44,8 +55,10 @@ class _Language implements LanguageModel {
 
 void main() {
   late _Users users;
+  late _Sync sync;
 
   Future<void> open(WidgetTester tester, String username) async {
+    sync = _Sync();
     await locator.reset();
     addTearDown(locator.reset);
     // The name an account starts with is the first part of its email.
@@ -81,6 +94,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          cottonSyncServiceProvider.overrideWithValue(sync),
           currentUserControllerProvider.overrideWithBuild((_, _) => users.user),
         ],
         child: MaterialApp.router(
@@ -122,6 +136,7 @@ void main() {
     expect(users.user.lastname, 'Lefèvre');
     expect(users.user.login.username, 'e2e1@example.com');
     expect(find.text('profile'), findsOneWidget);
+    expect(sync.changed, [(1, 'name')], reason: 'other devices need it too');
   });
 
   testWidgets('a name that cannot be saved says why', (tester) async {
@@ -143,6 +158,7 @@ void main() {
     await save(tester);
     expect(find.textContaining("Couldn't update profile"), findsOneWidget);
     expect(find.text('profile'), findsNothing);
+    expect(sync.changed, isEmpty);
   });
 
   testWidgets('an older account without an email keeps an editable username', (

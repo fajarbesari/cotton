@@ -34,7 +34,13 @@ Dokumen kerja untuk TODO 1-3. Keputusan security-critical di bawah sudah diputus
   - Pagination: `limit` (max 500), response `nextSince` + `hasMore`.
   - Urutan pull memakai waktu terima server (`received_at`, selalu naik), bukan `updatedAt` dari client, supaya perubahan yang terlambat diunggah (device offline) tetap sampai ke device lain. Cursor bersifat opaque bagi client.
   - Conflict resolution: **LWW (last-write-wins)** berdasarkan `updatedAt`; tie/older => conflict, server record authoritative. Tombstone (`deletedAt`) ikut tersync.
-  - Push ulang record yang sama bukan konflik, walau envelope DEK-nya dibungkus ulang (nonce baru tiap push). Client juga tidak menerapkan "konflik" yang isinya sama persis: tombstone server bisa berarti hanya di recycle bin, dan server tidak membedakannya dari hapus permanen.
+  - Push ulang record yang sama bukan konflik, walau envelope DEK-nya dibungkus ulang (nonce baru tiap push). Client juga tidak menerapkan "konflik" yang isinya sama persis.
+  - **Recycle bin vs hapus permanen:** keduanya punya `deletedAt`; pembedanya urutan tanggal. `deletedAt` lebih baru dari `updatedAt` = di recycle bin (tetap tampil dan bisa dipulihkan di semua device); `updatedAt` lebih baru = dihapus permanen (baris lokal dihapus di semua device). Rilis lama memberi tanggal yang sama: dianggap recycle bin, kecuali note terjadwal yang sudah dibuka/kedaluwarsa. Client harus menjaga urutan ini pada setiap perubahan, dan server menggeser `deletedAt` bersama `updatedAt` saat clamp.
+  - Setelah update, tiap device menarik semua note sekali lagi supaya note yang dulu terhapus keliru masuk ke recycle bin.
+  - Client sync saat ada perubahan, saat app dibuka kembali, tiap 30 detik selama terlihat, dan lewat tarik-untuk-menyegarkan.
+- **Sync pengaturan akun (PIN, nama, avatar):** `GET /api/settings?after=<revision>` dan `PUT /api/settings/<pin|name|avatar>`, tabel `user_settings`. Nilai dienkripsi di device dengan AMK (AES-256-GCM, AAD = nama pengaturan), jadi server tidak pernah menerima PIN, nama, atau gambar yang bisa dibaca. LWW berdasarkan `updatedAt`; yang lebih lama ditolak (409).
+  - Nilai dari sebelum fitur ini ada: device yang pertama sync menang. Nama/avatar bawaan aplikasi tidak pernah menimpa pilihan user.
+  - Avatar maksimal 180 KB supaya muat dalam batas body 256 KB. Avatar kini disimpan per user, bukan per device.
   - Ownership per-user enforced; server menolak overwrite lintas user.
   - `updatedAt` future-skew di-clamp (max +5 menit) untuk mitigasi abuse clock skew.
 - **ID strategy sync:** client-provided **string ID (UUID direkomendasikan)** sebagai identitas canonical sync untuk encryptbox; backend menerima string ID non-UUID legacy untuk kompatibilitas/migrasi. SQLite schema tetap TEXT PK (UUID-friendly).
@@ -70,7 +76,6 @@ Sudah diimplementasikan:
 - Integrasi client sync otomatis awal (frontend): auto trigger saat session restore/login lokal dan setelah mutasi encryptbox lokal (create/update/delete/restore) + manual sync; offline/error tidak memblokir UI.
 
 Masih ditunda / perlu sebelum production:
-- Hard-delete lintas device: destroy lokal permanen belum menerbitkan tombstone lintas device secara sempurna (butuh delete-log/tombstone queue lokal). Soft-delete/restore sudah tersync.
 - Desain E2E key lintas device (Step 6, v1 A1 diimplementasikan): `secretKey` lokal tidak boleh disync mentah.
   - AMK (Account Master Key) random 32-byte dibuat client-side sekali per akun, disimpan lokal (secure storage, local-only). Tidak pernah dikirim mentah.
   - Bundle kunci per-user (`user_key_bundles`, endpoint `GET/PUT /api/keys/bundle`): simpan hanya metadata KDF + `amk_nonce/cipher_text/mac` (AES-256-GCM). `kdf_name=pbkdf2-hmac-sha256` (frontend, via `cryptography`) + params + salt; backend menerima metadata ciphertext-only (whitelist alg).

@@ -46,6 +46,8 @@ Forbidden fields (e.g. `secretKey`, `plaintext`/`note`, `pin`, `key`, `amk`, `de
 ## Key bundle lifecycle (ciphertext-only)
 - `GET /api/keys/bundle` returns the user's encrypted AMK bundle metadata.
 - `PUT /api/keys/bundle` upserts encrypted bundle metadata only.
+- `GET /api/settings?after=<revision>` returns the user's profile settings (PIN, name, avatar) that changed since then. The device encrypts them; the server cannot read them.
+- `PUT /api/settings/<pin|name|avatar>` stores one of them. Last write wins; an older one gets a 409 with the newer one.
 - **Password-change rewrap**: same `version`, new KDF params/salt and newly wrapped `amk_*` ciphertext (client rewraps locally; server stores ciphertext only).
 - **AMK rotation**: `version` must increment by exactly 1, `previous_version` must equal current version; server records `rotated_at` (or accepts client-provided ISO timestamp).
 - Version downgrades are rejected (`409`).
@@ -73,6 +75,8 @@ Forbidden fields (e.g. `secretKey`, `plaintext`/`note`, `pin`, `key`, `amk`, `de
 - `DELETE /api/encryptboxes/:id` (auth, soft delete)
 - `GET /api/keys/bundle` (auth)
 - `PUT /api/keys/bundle` (auth)
+- `GET /api/settings` (auth)
+- `PUT /api/settings/<name>` (auth)
 - `GET /v1/sync/pull?since=&sinceId=&limit=&cursor=` (auth)
 - `POST /v1/sync/push` (auth)
 
