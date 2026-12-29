@@ -1,4 +1,4 @@
-package com.example.cotton
+package com.ness.cotton
 
 import android.Manifest
 import android.content.ActivityNotFoundException

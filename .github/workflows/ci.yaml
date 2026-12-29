@@ -1,10 +1,10 @@
-﻿name: CI
+name: CI
 
+# Pushes are tested by the CD workflow, which calls this one before it builds.
 on:
   pull_request:
-    branches: [main, master]
-  push:
-    branches: [main, master]
+    branches: [main, master, prod]
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
@@ -13,6 +13,11 @@ concurrency:
 
 permissions:
   contents: read
+
+# Keep the Flutter version the same as in cd.yml.
+env:
+  FLUTTER_VERSION: '3.50.4'
+  DART_VERSION: '3.14.4'
 
 jobs:
   backend:
@@ -23,10 +28,10 @@ jobs:
       run:
         working-directory: apps/backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: stable
+          sdk: ${{ env.DART_VERSION }}
       - name: Install dependencies
         run: dart pub get
       - name: Analyze
@@ -42,27 +47,50 @@ jobs:
       run:
         working-directory: apps/frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: flutter analyze
       - name: Test
         run: flutter test
+      - name: Test the UI package
+        working-directory: apps/frontend/packages/cotton_ui
+        run: flutter test
+      - name: Test the UI package example
+        working-directory: apps/frontend/packages/cotton_ui/example
+        run: flutter test
+
+  admin-web:
+    name: Admin console (Node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: apps/admin_web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Test
+        run: node --test
 
   e2e:
     name: Live sync (E2E)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - name: Install backend dependencies
         working-directory: apps/backend

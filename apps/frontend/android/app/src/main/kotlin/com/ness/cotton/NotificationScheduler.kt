@@ -1,4 +1,4 @@
-package com.example.cotton
+package com.ness.cotton
 
 import android.app.AlarmManager
 import android.app.NotificationManager
