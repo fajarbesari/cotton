@@ -1074,6 +1074,7 @@ void main() {
       final body = res['body'] as Map<String, dynamic>;
       expect(body['ok'], isTrue);
       expect(body['remaining'], 8);
+      expect(body['required'], isFalse);
       // Must not expose codes or hashes.
       expect(body.containsKey('recovery_codes'), isFalse);
       expect(body.containsKey('codes'), isFalse);
@@ -1331,6 +1332,12 @@ void main() {
       final recoveryCodes =
           ((confirm['body'] as Map<String, dynamic>)['recovery_codes'] as List)
               .cast<String>();
+
+      // The console asks this before it offers to turn it off.
+      final status = await app.requestJson(
+          'GET', '/admin/v1/auth/mfa/recovery-codes',
+          bearerToken: token);
+      expect((status['body'] as Map)['required'], isTrue);
 
       final disable = await app.requestJson(
         'POST',

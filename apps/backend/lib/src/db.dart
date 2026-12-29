@@ -1875,8 +1875,16 @@ class AppDb {
 
     addEq('action', action);
     addEq('actor_admin_id', actorAdminId);
-    addEq('target_type', targetType);
-    addEq('target_id', targetId);
+    if (targetType == 'user' && targetId != null) {
+      // Signing out one device is recorded about the session, but it is
+      // something that was done to the user.
+      where.add('''((target_type = 'user' AND target_id = ?) OR
+          (target_type = 'session' AND json_extract(metadata_json, '\$.userId') = ?))''');
+      args.addAll([targetId, targetId]);
+    } else {
+      addEq('target_type', targetType);
+      addEq('target_id', targetId);
+    }
     addEq('outcome', outcome);
     if (from != null) {
       where.add('created_at >= ?');
@@ -2535,6 +2543,11 @@ class AppDb {
     final changed = db.select('SELECT changes() AS c').first['c'] as int? ?? 0;
     return changed > 0;
   }
+
+  void revokeAllAdminWebAuthnCredentials(String adminUserId) => db.execute(
+        'UPDATE admin_webauthn_credentials SET revoked_at = ? WHERE admin_user_id = ? AND revoked_at IS NULL',
+        [DateTime.now().toUtc().toIso8601String(), adminUserId],
+      );
 
   void updateAdminWebAuthnCredentialUse(String id, {required int signCount}) {
     final now = DateTime.now().toUtc().toIso8601String();
