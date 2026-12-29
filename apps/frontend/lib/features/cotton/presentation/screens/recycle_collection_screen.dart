@@ -5,6 +5,7 @@ import 'package:cotton/features/cotton/providers/recycle_encryptbox_controller.d
 import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/page_body_container.dart';
+import 'package:cotton/widgets/pull_to_sync.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -31,29 +32,32 @@ class RecycleCollectionView extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
 
     if (state.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: CottonLayout.maxPageWidth),
-            child: CottonEmptyState(
-              icon: Icons.delete_outline_rounded,
-              title: l10n?.recycleEmptyTitle ?? 'Recycle bin is empty',
-              message: l10n?.recycleEmptyBody ??
-                  'Notes moved here can be restored or permanently deleted.',
+      return PullToSync.fill(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: CottonLayout.maxPageWidth),
+              child: CottonEmptyState(
+                icon: Icons.delete_outline_rounded,
+                title: l10n?.recycleEmptyTitle ?? 'Recycle bin is empty',
+                message: l10n?.recycleEmptyBody ??
+                    'Notes moved here can be restored or permanently deleted.',
+              ),
             ),
           ),
         ),
       );
     }
 
-    return LayoutBuilder(
+    final list = LayoutBuilder(
       builder: (context, constraints) {
         final windowWidth = MediaQuery.sizeOf(context).width;
         final useGrid = windowWidth >= CottonBreakpoints.medium;
 
         if (useGrid) {
           return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: PageBodyContainer(
               maxWidth: CottonLayout.maxPageWidth,
@@ -63,7 +67,7 @@ class RecycleCollectionView extends ConsumerWidget {
                   CottonInlineAlert(
                     type: CottonInlineAlertType.info,
                     message: l10n?.recycleInfo ??
-                        'Notes here stay on this device until you delete them permanently.',
+                        'Notes here can be restored until you delete them permanently.',
                   ),
                   const SizedBox(height: 12),
                   // Rows rather than a grid: a fixed tile height would cut
@@ -90,6 +94,7 @@ class RecycleCollectionView extends ConsumerWidget {
         }
 
         return ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(vertical: 16),
           children: [
             PageBodyContainer(
@@ -100,7 +105,7 @@ class RecycleCollectionView extends ConsumerWidget {
                   CottonInlineAlert(
                     type: CottonInlineAlertType.info,
                     message: l10n?.recycleInfo ??
-                        'Notes here stay on this device until you delete them permanently.',
+                        'Notes here can be restored until you delete them permanently.',
                   ),
                   const SizedBox(height: 12),
                   for (final box in state) ...[
@@ -114,6 +119,7 @@ class RecycleCollectionView extends ConsumerWidget {
         );
       },
     );
+    return PullToSync(child: list);
   }
 }
 
@@ -136,7 +142,7 @@ class _RecycleTile extends ConsumerWidget {
           isDanger: true,
           title: l10n?.deleteForeverTitle ?? 'Delete this note permanently?',
           message: l10n?.deleteForeverBody ??
-              "This can't be undone. The note will be removed from this device.",
+              "This can't be undone. The note will be removed from all your devices.",
           secondaryLabel: l10n?.cancel ?? 'Cancel',
           primaryLabel: l10n?.deleteForever ?? 'Delete permanently',
           onSecondary: () => Navigator.pop(ctx, false),

@@ -49,7 +49,7 @@ final class CurrentNearestEncryptBoxControllerProvider
 }
 
 String _$currentNearestEncryptBoxControllerHash() =>
-    r'6ffd59bf5863954c97403ac5af46817138e53ff5';
+    r'77d19e89743331dfe42feea23dd84d292e25d6e4';
 
 abstract class _$CurrentNearestEncryptBoxController
     extends $Notifier<NearestEncryptBoxState> {

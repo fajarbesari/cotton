@@ -776,7 +776,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get createPinBody =>
-      'Créez un code PIN à 7 chiffres pour déverrouiller les notes chiffrées sur cet appareil.';
+      'Créez un code PIN à 7 chiffres pour déverrouiller vos notes chiffrées.';
 
   @override
   String get createPinLabel => 'Code PIN à 7 chiffres';
@@ -787,7 +787,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get createPinWarning =>
-      'Ce code PIN est utilisé uniquement sur cet appareil. Gardez-le en sécurité.';
+      'Ce code PIN fonctionne aussi sur vos autres appareils. Il est chiffré avant sa synchronisation. Gardez-le en sécurité.';
 
   @override
   String get savePin => 'Enregistrer le code PIN';
@@ -992,7 +992,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get recycleInfo =>
-      'Les notes ici restent sur cet appareil jusqu\'à suppression définitive.';
+      'Les notes ici peuvent être restaurées jusqu\'à leur suppression définitive.';
 
   @override
   String get recycleEmptyTitle => 'La corbeille est vide';
@@ -1018,7 +1018,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get deleteForeverBody =>
-      'Cette action est irréversible. La note sera supprimée de cet appareil.';
+      'Cette action est irréversible. La note sera supprimée de tous vos appareils.';
 
   @override
   String get deletedForeverSuccess => 'Note supprimée définitivement.';

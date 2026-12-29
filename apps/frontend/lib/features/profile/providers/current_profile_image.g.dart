@@ -8,27 +8,21 @@ part of 'current_profile_image.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Current profile avatar.
-///
-/// The avatar is stored 100% locally: either a bundled preset asset or a
-/// compressed file picked by the user (see [AvatarStore]). Nothing here is
-/// uploaded or included in any sync payload.
+/// Avatar of the signed-in user: either a bundled preset asset or a compressed
+/// file picked by the user (see [AvatarStore]). Changes are sent to the user's
+/// other devices, end-to-end encrypted.
 
 @ProviderFor(CurrentProfileImage)
 final currentProfileImageProvider = CurrentProfileImageProvider._();
 
-/// Current profile avatar.
-///
-/// The avatar is stored 100% locally: either a bundled preset asset or a
-/// compressed file picked by the user (see [AvatarStore]). Nothing here is
-/// uploaded or included in any sync payload.
+/// Avatar of the signed-in user: either a bundled preset asset or a compressed
+/// file picked by the user (see [AvatarStore]). Changes are sent to the user's
+/// other devices, end-to-end encrypted.
 final class CurrentProfileImageProvider
     extends $NotifierProvider<CurrentProfileImage, ImageProvider<Object>> {
-  /// Current profile avatar.
-  ///
-  /// The avatar is stored 100% locally: either a bundled preset asset or a
-  /// compressed file picked by the user (see [AvatarStore]). Nothing here is
-  /// uploaded or included in any sync payload.
+  /// Avatar of the signed-in user: either a bundled preset asset or a compressed
+  /// file picked by the user (see [AvatarStore]). Changes are sent to the user's
+  /// other devices, end-to-end encrypted.
   CurrentProfileImageProvider._()
     : super(
         from: null,
@@ -57,13 +51,11 @@ final class CurrentProfileImageProvider
 }
 
 String _$currentProfileImageHash() =>
-    r'cf33a38430bf078f792cc1ba8b022c2f35a33a17';
+    r'2ab497106f8077ec0b47f130bd0a4cbfcbc0026e';
 
-/// Current profile avatar.
-///
-/// The avatar is stored 100% locally: either a bundled preset asset or a
-/// compressed file picked by the user (see [AvatarStore]). Nothing here is
-/// uploaded or included in any sync payload.
+/// Avatar of the signed-in user: either a bundled preset asset or a compressed
+/// file picked by the user (see [AvatarStore]). Changes are sent to the user's
+/// other devices, end-to-end encrypted.
 
 abstract class _$CurrentProfileImage extends $Notifier<ImageProvider<Object>> {
   ImageProvider<Object> build();

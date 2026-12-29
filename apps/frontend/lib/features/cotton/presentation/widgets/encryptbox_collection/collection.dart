@@ -7,6 +7,7 @@ import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
 import 'package:cotton/features/cotton/presentation/widgets/encryptbox_collection/encryptbox_tile.dart';
 import 'package:cotton/features/cotton/presentation/widgets/encryptbox_collection/pin_dialog.dart';
 import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/widgets/pull_to_sync.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -47,20 +48,22 @@ class CollectionView extends HookConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
     if (items.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: CottonEmptyState(
-            icon: Icons.shield_outlined,
-            title: l10n?.emptycollection ?? 'No encrypted notes yet',
-            message: l10n?.trustLocalEncrypted ??
-                'Encrypted and stored on this device.',
+      return PullToSync.fill(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: CottonEmptyState(
+              icon: Icons.shield_outlined,
+              title: l10n?.emptycollection ?? 'No encrypted notes yet',
+              message: l10n?.trustLocalEncrypted ??
+                  'Encrypted and stored on this device.',
+            ),
           ),
         ),
       );
     }
 
-    return LayoutBuilder(
+    final list = LayoutBuilder(
       builder: (context, constraints) {
         final windowWidth = MediaQuery.sizeOf(context).width;
         final showBottomNav = CottonLayout.showBottomNav(windowWidth);
@@ -69,6 +72,7 @@ class CollectionView extends HookConsumerWidget {
 
         if (useGrid) {
           return GridView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(12, 8, 12, bottomPadding),
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 480,
@@ -88,6 +92,7 @@ class CollectionView extends HookConsumerWidget {
         }
 
         return ListView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.only(top: 8, bottom: bottomPadding),
           itemCount: items.length,
           itemBuilder: (context, index) {
@@ -100,6 +105,7 @@ class CollectionView extends HookConsumerWidget {
         );
       },
     );
+    return PullToSync(child: list);
   }
 }
 

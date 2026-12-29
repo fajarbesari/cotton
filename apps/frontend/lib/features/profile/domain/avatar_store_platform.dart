@@ -18,10 +18,6 @@ abstract class AvatarStorePlatform {
   /// Deletes `avatars/[fileName]` if present. Never throws.
   Future<void> delete(String fileName);
 
-  /// Deletes every stored avatar file except [keepFileName] (`null` keeps
-  /// nothing). Used so replaced avatars never pile up on disk. Never throws.
-  Future<void> deleteAllExcept(String? keepFileName);
-
   /// Resolves `avatars/[fileName]` to an [ImageProvider], or `null` when the
   /// file is missing.
   Future<ImageProvider?> resolveFile(String fileName);

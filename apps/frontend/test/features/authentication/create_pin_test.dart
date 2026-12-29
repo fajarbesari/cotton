@@ -1,4 +1,6 @@
 import 'package:cotton/core/locator_service.dart';
+import 'package:cotton/core/providers/cotton_sync_service_provider.dart';
+import 'package:cotton/core/services/cotton_sync_service.dart';
 import 'package:cotton/core/usesCase/validator_use_case.dart';
 import 'package:cotton/features/authentication/domain/entities/login.dart';
 import 'package:cotton/features/authentication/domain/entities/pin.dart';
@@ -9,6 +11,15 @@ import 'package:cotton/features/cotton/domain/models/decryption_model.dart';
 import 'package:cotton/features/cotton/providers/decryption_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+class _Sync implements CottonSyncService {
+  final changed = <(int, String)>[];
+  @override
+  Future<void> settingChanged(int userId, String name) async =>
+      changed.add((userId, name));
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _Users implements UserModel {
   @override
@@ -36,8 +47,10 @@ void main() {
       ..registerSingleton<UserModel>(_Users())
       ..registerSingleton<ValidatorUseCase>(_Validator())
       ..registerSingleton<DecryptionModel>(_Decryption());
+    final sync = _Sync();
     final container = ProviderContainer(
       overrides: [
+        cottonSyncServiceProvider.overrideWithValue(sync),
         currentUserControllerProvider.overrideWithBuild(
           (_, _) =>
               const User(id: 1, login: Login(username: 'a@b.co', password: 'x')),
@@ -54,5 +67,6 @@ void main() {
         .createPin('1234567');
 
     expect(container.read(decryptionControllerProvider).pin?.pin, '1234567');
+    expect(sync.changed, [(1, 'pin')], reason: 'other devices need it too');
   });
 }

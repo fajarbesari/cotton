@@ -1294,7 +1294,7 @@ abstract class AppLocalizations {
   /// No description provided for @createPinBody.
   ///
   /// In en, this message translates to:
-  /// **'Create a 7-digit PIN to unlock encrypted notes on this device.'**
+  /// **'Create a 7-digit PIN to unlock your encrypted notes.'**
   String get createPinBody;
 
   /// No description provided for @createPinLabel.
@@ -1312,7 +1312,7 @@ abstract class AppLocalizations {
   /// No description provided for @createPinWarning.
   ///
   /// In en, this message translates to:
-  /// **'This PIN is used only on this device. Keep it safe.'**
+  /// **'This PIN also works on your other devices. It is encrypted before it syncs. Keep it safe.'**
   String get createPinWarning;
 
   /// No description provided for @savePin.
@@ -1696,7 +1696,7 @@ abstract class AppLocalizations {
   /// No description provided for @recycleInfo.
   ///
   /// In en, this message translates to:
-  /// **'Notes here stay on this device until you delete them permanently.'**
+  /// **'Notes here can be restored until you delete them permanently.'**
   String get recycleInfo;
 
   /// No description provided for @recycleEmptyTitle.
@@ -1744,7 +1744,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteForeverBody.
   ///
   /// In en, this message translates to:
-  /// **'This can\'t be undone. The note will be removed from this device.'**
+  /// **'This can\'t be undone. The note will be removed from all your devices.'**
   String get deleteForeverBody;
 
   /// No description provided for @deletedForeverSuccess.

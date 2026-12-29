@@ -87,7 +87,7 @@ class CreatePinScreen extends HookConsumerWidget {
                           const SizedBox(height: 8),
                           Text(
                             l10n?.createPinBody ??
-                                'Create a 7-digit PIN to unlock encrypted notes on this device.',
+                                'Create a 7-digit PIN to unlock your encrypted notes.',
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: p.textSecondary),
                           ),
@@ -114,7 +114,7 @@ class CreatePinScreen extends HookConsumerWidget {
                             type: CottonInlineAlertType.info,
                             message:
                                 l10n?.createPinWarning ??
-                                "This PIN is used only on this device. Keep it safe.",
+                                "This PIN also works on your other devices. It is encrypted before it syncs. Keep it safe.",
                           ),
                         ],
                       ),

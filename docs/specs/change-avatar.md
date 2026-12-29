@@ -12,6 +12,8 @@ Kode terkait saat ini:
 - `lib/services/preferences.dart` (`Preferences.send/get/delete`) → Hive lokal via `hive_box_service.dart`. Key `PROFILE_IMAGE_KEY`. (Nama `send` menyesatkan — isinya lokal, bukan network.)
 - UI: `ChangeProfileImage` + `ImageGridSelector` di `lib/features/profile/presentation/screens/profile_screen.dart`; dipakai juga di `greeting_profile.dart` (`CircleAvatarProfile`) dan `packages/cotton_ui` (`CottonAvatar`, sudah menerima `ImageProvider`).
 
+> **Diperbarui:** avatar kini ikut tersync antar device milik user, terenkripsi end-to-end (lihat "Sync pengaturan akun" di `docs/DECISIONS.md`). Bagian "local-only" di spesifikasi ini tidak berlaku lagi.
+
 ## 2. Goals
 
 1. User dapat memilih avatar dari **input user**: galeri, kamera, atau file — bukan hanya preset.

@@ -11,6 +11,7 @@ import 'package:cotton/features/dashboard/presentation/widgets/near_waiting_card
 import 'package:cotton/features/dashboard/presentation/widgets/greeting_profile.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/page_body_container.dart';
+import 'package:cotton/widgets/pull_to_sync.dart';
 import '../../../authentication/providers/current_user_controller.dart';
 import '../../../dashboard/presentation/widgets/card_dashboard.dart';
 import '../../../dashboard/presentation/widgets/pin_banner.dart';
@@ -32,53 +33,56 @@ class CottonScreen extends HookConsumerWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: PageBodyContainer(
-            maxWidth: CottonLayout.maxPageWidth,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const GreetingProfile(),
-                const SizedBox(height: 16),
-                if (!hasPin) ...[
-                  const PinMaterialBanner(),
+        child: PullToSync(
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: PageBodyContainer(
+              maxWidth: CottonLayout.maxPageWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const GreetingProfile(),
                   const SizedBox(height: 16),
-                ],
-                const NearestContainer(),
-                if (dashboard.error != null) ...[
-                  CottonInlineAlert(
-                    type: CottonInlineAlertType.error,
-                    title: l10n.dashboardLoadErrorTitle,
-                    message: dashboard.error!,
-                    action: CottonButton(
-                      label: l10n.retry,
-                      variant: CottonButtonVariant.secondary,
-                      height: 40,
-                      onPressed: () => ref
-                          .read(dashboardControllerProvider.notifier)
-                          .initialize(),
+                  if (!hasPin) ...[
+                    const PinMaterialBanner(),
+                    const SizedBox(height: 16),
+                  ],
+                  const NearestContainer(),
+                  if (dashboard.error != null) ...[
+                    CottonInlineAlert(
+                      type: CottonInlineAlertType.error,
+                      title: l10n.dashboardLoadErrorTitle,
+                      message: dashboard.error!,
+                      action: CottonButton(
+                        label: l10n.retry,
+                        variant: CottonButtonVariant.secondary,
+                        height: 40,
+                        onPressed: () => ref
+                            .read(dashboardControllerProvider.notifier)
+                            .initialize(),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                CottonSectionHeader(title: l10n.vaultOverview),
-                const SizedBox(height: 12),
-                const DashboardGrid(),
-                const SizedBox(height: 24),
-                CottonSectionHeader(title: l10n.recentActivity),
-                const SizedBox(height: 12),
-                const LatestCard(),
-                if (dashboard.hasLoaded && (dashboard.amount ?? 0) == 0) ...[
+                    const SizedBox(height: 16),
+                  ],
+                  CottonSectionHeader(title: l10n.vaultOverview),
+                  const SizedBox(height: 12),
+                  const DashboardGrid(),
                   const SizedBox(height: 24),
-                  CottonEmptyState(
-                    icon: Icons.shield_outlined,
-                    title: l10n.vaultEmptyTitle,
-                    message: l10n.vaultEmptyMessage,
-                  ),
+                  CottonSectionHeader(title: l10n.recentActivity),
+                  const SizedBox(height: 12),
+                  const LatestCard(),
+                  if (dashboard.hasLoaded && (dashboard.amount ?? 0) == 0) ...[
+                    const SizedBox(height: 24),
+                    CottonEmptyState(
+                      icon: Icons.shield_outlined,
+                      title: l10n.vaultEmptyTitle,
+                      message: l10n.vaultEmptyMessage,
+                    ),
+                  ],
+                  SizedBox(height: showBottomNav ? 88 : 24),
                 ],
-                SizedBox(height: showBottomNav ? 88 : 24),
-              ],
+              ),
             ),
           ),
         ),

@@ -352,6 +352,33 @@ class CottonApiClient {
     return data;
   }
 
+  /// The encrypted profile settings that changed after revision [after], or
+  /// null when the backend is too old to keep them.
+  Future<Map<String, dynamic>?> getSettings({int after = 0}) async {
+    final res = await _authorizedGet('/api/settings?after=$after');
+    if (res.statusCode == 404) return null;
+    final data = _decode(res);
+    _assertNoForbiddenInItems(data['items']);
+    return data;
+  }
+
+  /// Stores one encrypted profile setting. Returns what the backend has now:
+  /// when a newer one was there already, that one and `accepted` false.
+  Future<({Map<String, dynamic> item, bool accepted})> putSetting(
+    String name,
+    Map<String, dynamic> sealed,
+  ) async {
+    _assertCiphertextOnly(sealed);
+    final res = await _authorizedPut('/api/settings/$name', sealed);
+    if (res.statusCode == 409) {
+      return (
+        item: jsonDecode(res.body) as Map<String, dynamic>,
+        accepted: false,
+      );
+    }
+    return (item: _decode(res), accepted: true);
+  }
+
   void _captureAuth(Map<String, dynamic> data) {
     final token = data['accessToken'] ?? data['token'];
     if (token is String && token.isNotEmpty) _token = token;
