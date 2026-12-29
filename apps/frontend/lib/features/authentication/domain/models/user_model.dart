@@ -18,45 +18,6 @@ class UserModel {
     return await _userRepository.getById(id);
   }
 
-  final int _usernameLength = 5;
-  String? usernameValidator(String? value, String empty, String char) {
-    if (value == null || value.isEmpty) {
-      return empty;
-    } else if (value.length < _usernameLength) {
-      return char;
-    }
-    return null;
-  }
-
-  Future<User> modifyUsername(int id, String username) async {
-    try {
-      // fetch user by id
-      final user = await _userRepository.getById(id);
-
-      // if no return throw an exception
-      if (user == null) {
-        Logging.messages('user not found when modify');
-        throw CottonException('could not find user with id $id');
-      }
-
-      // make a copy to the existing data
-      final modifiedField = user.login.copyWith(username: username);
-
-      final updatedUser = user.copyWith(login: modifiedField);
-
-      // and return the modify user model
-      await _userRepository.updateUser(updatedUser);
-
-      Logging.messages(
-        'modify user with id $id field username successful',
-        LoggingInfo.success,
-      );
-      return updatedUser;
-    } catch (e) {
-      rethrow;
-    }
-  }
-
   Future<User> modifyName({
     required int id,
     String? firstname,

@@ -51,7 +51,7 @@ final class CurrentProfileImageProvider
 }
 
 String _$currentProfileImageHash() =>
-    r'2ab497106f8077ec0b47f130bd0a4cbfcbc0026e';
+    r'964e82c09ad88f121248078a23d2e79d593e2ba0';
 
 /// Avatar of the signed-in user: either a bundled preset asset or a compressed
 /// file picked by the user (see [AvatarStore]). Changes are sent to the user's

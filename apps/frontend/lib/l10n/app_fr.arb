@@ -809,8 +809,6 @@
   "accountSection": "Compte",
   "securitySection": "Sécurité",
   "appSection": "Application",
-  "nameLabel": "Nom",
-  "notSet": "Non défini",
   "pinStatusLabel": "Code PIN du coffre",
   "pinActive": "Actif",
   "pinNotSet": "Non défini",
@@ -820,15 +818,6 @@
   "themeSystem": "Syst\u00e8me",
   "aboutCotton": "À propos de Cotton",
   "signOut": "Se déconnecter",
-  "editProfile": "Modifier le profil",
-  "saveChanges": "Enregistrer",
-  "profileUpdated": "Profil mis à jour.",
-  "profileUpdateFailed": "Impossible de mettre à jour le profil.",
-  "firstNameLabel": "Prénom",
-  "lastNameLabel": "Nom de famille",
-  "optional": "Facultatif",
-  "usernameHelper": "Utilisez un nom que vous reconnaîtrez.",
-  "nameValidation": "Le nom ne peut pas contenir de caractères spéciaux.",
   "usernameMinValidation": "Le nom d'utilisateur doit contenir au moins 3 caractères.",
   "encryptionSettingsTitle": "Paramètres de chiffrement",
   "sensitiveSettings": "Paramètres sensibles",
@@ -909,10 +898,6 @@
   "@noteKeyMissingBody": {
     "description": "Shown when a note cannot be opened because its key is gone"
   },
-  "signInEmailHelper": "Vous vous connectez avec cet e-mail. Il ne peut pas être modifié ici.",
-  "@signInEmailHelper": {
-    "description": "Under the read-only email in Edit profile"
-  },
   "keyDontShare": "Cette clé verrouille vos notes sur cet appareil. Elle reste dans le stockage sécurisé : Afficher ne montre que son empreinte.",
   "@keyDontShare": {
     "description": "Above the encryption key"
@@ -950,6 +935,44 @@
     "description": "Notification when a note is ready; time is when it is erased",
     "placeholders": {
       "time": {
+        "type": "String"
+      }
+    }
+  },
+  "versionLabel": "Version",
+  "@versionLabel": {
+    "description": "Label of the installed app version"
+  },
+  "updateAvailableTitle": "Mise à jour disponible",
+  "@updateAvailableTitle": {
+    "description": "Title when a newer app can be downloaded"
+  },
+  "updateAvailableBody": "La version {version} est prête. Téléchargez-la dans votre navigateur, puis ouvrez le fichier pour l'installer. Vos notes restent sur cet appareil.",
+  "@updateAvailableBody": {
+    "description": "How to update; version is the new one",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadUpdate": "Télécharger la mise à jour",
+  "@downloadUpdate": {
+    "description": "Button that downloads the new app"
+  },
+  "appUpToDate": "Vous avez la dernière version.",
+  "@appUpToDate": {
+    "description": "Under the version when there is nothing newer"
+  },
+  "updateCheckFailed": "Impossible de rechercher les mises à jour.",
+  "@updateCheckFailed": {
+    "description": "Under the version when the server could not be asked"
+  },
+  "updateOpenFailed": "Impossible d'ouvrir le téléchargement. Ouvrez cette adresse dans un navigateur : {url}",
+  "@updateOpenFailed": {
+    "description": "Shown when no browser could open the download",
+    "placeholders": {
+      "url": {
         "type": "String"
       }
     }

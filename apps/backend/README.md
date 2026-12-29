@@ -57,11 +57,12 @@ Forbidden fields (e.g. `secretKey`, `plaintext`/`note`, `pin`, `key`, `amk`, `de
 - `GET /health` (liveness)
 - `GET /ready` (readiness: DB open + required schema present)
 - `GET /metrics` (safe counters only; optional bearer token via `METRICS_TOKEN`)
-- `POST /api/auth/register` (`username` must be a valid email address: 400 `invalid_email`, 409 `email_taken`; login also accepts older plain usernames)
+- `GET /api/app/android/latest` (public; `version`, `build` and `url` of the newest Android app, 404 `no_release` when there is none)
+- `POST /api/auth/register` (`email` and `password`; 400 `invalid_email`, 409 `email_taken`; older apps send the email as `username`)
   - With email verification on, it answers 202 with a `verificationId` instead of creating the account. The request must include `"emailVerification": true`, otherwise 403 `verification_required`. Also 429 `code_recently_sent`, 503 `email_unavailable`.
 - `POST /api/auth/register/verify` (`verificationId`, `code`; creates the account and signs in; 400 `invalid_code`, 410 `code_expired`)
 - `POST /api/auth/register/resend` (`verificationId`; 410 `registration_expired`, 429 `code_recently_sent`)
-- `POST /api/auth/login`
+- `POST /api/auth/login` (`email`, or `username` for accounts from before email sign-in; the answer has `user.email`, null for those accounts)
 - `POST /api/auth/refresh`
 - `POST /api/auth/logout`
 - `GET /api/auth/sessions` (auth)
@@ -117,6 +118,7 @@ Environment variables (process env takes precedence, `.env` local fallback):
 - `ADMIN_CONSOLE_ENABLED` (default `false`; in production the server refuses to start with it on unless the next two are set)
 - `ADMIN_MFA_REQUIRED` (default `false`) and `ADMIN_MFA_ENCRYPTION_KEY` (32 bytes in base64; encrypts authenticator secrets; `ADMIN_MFA_ENCRYPTION_KEY_PREVIOUS` holds older keys during a rotation)
 - Other `ADMIN_*` settings: see `.env.example`
+- `ANDROID_APP_VERSION` / `ANDROID_APP_BUILD` (set in the image by CD: the Android app released with it, offered to older apps as an update)
 - `IMAGE_TAG` (optional; shown as the version in the admin console)
 - `DATABASE_URL` (reserved)
 

@@ -33,6 +33,13 @@ ENV APP_ENV=production \
     DB_PATH=/data/cotton_backend.db \
     LOG_FORMAT=json
 
+# The Android app that is released with this image. Apps ask for it to offer an
+# update; empty means there is none.
+ARG ANDROID_APP_VERSION=""
+ARG ANDROID_APP_BUILD=""
+ENV ANDROID_APP_VERSION=${ANDROID_APP_VERSION} \
+    ANDROID_APP_BUILD=${ANDROID_APP_BUILD}
+
 EXPOSE 3000
 USER cotton:cotton
 VOLUME ["/data"]

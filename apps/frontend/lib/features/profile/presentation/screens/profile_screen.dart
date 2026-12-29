@@ -2,7 +2,9 @@ import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/current_cipher_controller.dart';
 import 'package:cotton/features/profile/providers/current_theme_controller.dart';
 import 'package:cotton/core/usesCase/theme_model.dart';
+import 'package:cotton/features/profile/presentation/widgets/app_version.dart';
 import 'package:cotton/features/profile/presentation/widgets/change_profile_image.dart';
+import 'package:cotton/features/profile/presentation/widgets/profile_row.dart';
 import 'package:cotton/features/profile/presentation/widgets/setting_action_button.dart';
 import 'package:cotton/features/profile/presentation/widgets/sync_preferences.dart';
 import 'package:cotton/features/profile/presentation/widgets/theme_toggle.dart';
@@ -91,6 +93,7 @@ class Preferences extends ConsumerWidget {
         CottonSectionHeader(title: l10n?.appSection ?? 'App'),
         const SizedBox(height: 12),
         const ThemePreferences(),
+        const AppVersion(),
         const SizedBox(height: 20),
         CottonSectionHeader(title: l10n?.syncSection ?? 'Sync'),
         const SizedBox(height: 12),
@@ -113,7 +116,7 @@ class EncryptorPreferences extends ConsumerWidget {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          _Row(
+          ProfileRow(
             label: l10n?.algorithmLabel ?? 'Algorithm',
             value: encryptor.cipher?.name ?? '-',
           ),
@@ -158,34 +161,7 @@ class ThemePreferences extends ConsumerWidget {
     };
     return CottonCard(
       padding: const EdgeInsets.all(16),
-      child: _Row(label: l10n?.themeLabel ?? 'Theme', value: name),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({required this.label, required this.value});
-  final String label;
-  final String value;
-  @override
-  Widget build(BuildContext context) {
-    final p = CottonPalette.of(context);
-    return Row(
-      children: [
-        Expanded(
-            child: Text(label,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: p.textSecondary))),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(value,
-              textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: p.textPrimary, fontWeight: FontWeight.w600)),
-        ),
-      ],
+      child: ProfileRow(label: l10n?.themeLabel ?? 'Theme', value: name),
     );
   }
 }

@@ -809,8 +809,6 @@
   "accountSection": "Account",
   "securitySection": "Security",
   "appSection": "App",
-  "nameLabel": "Name",
-  "notSet": "Not set",
   "pinStatusLabel": "Vault PIN",
   "pinActive": "Active",
   "pinNotSet": "Not set",
@@ -820,15 +818,6 @@
   "themeSystem": "System",
   "aboutCotton": "About Cotton",
   "signOut": "Sign out",
-  "editProfile": "Edit profile",
-  "saveChanges": "Save changes",
-  "profileUpdated": "Profile updated.",
-  "profileUpdateFailed": "Couldn't update profile. Try again.",
-  "firstNameLabel": "First name",
-  "lastNameLabel": "Last name",
-  "optional": "Optional",
-  "usernameHelper": "Use a name you'll recognize.",
-  "nameValidation": "Name can't contain special characters.",
   "usernameMinValidation": "Username must be at least 3 characters.",
   "encryptionSettingsTitle": "Encryption settings",
   "sensitiveSettings": "Sensitive settings",
@@ -1059,10 +1048,6 @@
   "@noteKeyMissingBody": {
     "description": "Shown when a note cannot be opened because its key is gone"
   },
-  "signInEmailHelper": "You sign in with this email. It can't be changed here.",
-  "@signInEmailHelper": {
-    "description": "Under the read-only email in Edit profile"
-  },
   "keyDontShare": "This key locks your notes on this device. It stays in secure storage, so Reveal shows only its fingerprint.",
   "@keyDontShare": {
     "description": "Above the encryption key"
@@ -1100,6 +1085,44 @@
     "description": "Notification when a note is ready; time is when it is erased",
     "placeholders": {
       "time": {
+        "type": "String"
+      }
+    }
+  },
+  "versionLabel": "Version",
+  "@versionLabel": {
+    "description": "Label of the installed app version"
+  },
+  "updateAvailableTitle": "Update available",
+  "@updateAvailableTitle": {
+    "description": "Title when a newer app can be downloaded"
+  },
+  "updateAvailableBody": "Version {version} is ready. Download it in your browser, then open the file to install it. Your notes stay on this device.",
+  "@updateAvailableBody": {
+    "description": "How to update; version is the new one",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadUpdate": "Download update",
+  "@downloadUpdate": {
+    "description": "Button that downloads the new app"
+  },
+  "appUpToDate": "You have the latest version.",
+  "@appUpToDate": {
+    "description": "Under the version when there is nothing newer"
+  },
+  "updateCheckFailed": "Couldn't check for updates.",
+  "@updateCheckFailed": {
+    "description": "Under the version when the server could not be asked"
+  },
+  "updateOpenFailed": "Couldn't open the download. Open this address in a browser: {url}",
+  "@updateOpenFailed": {
+    "description": "Shown when no browser could open the download",
+    "placeholders": {
+      "url": {
         "type": "String"
       }
     }

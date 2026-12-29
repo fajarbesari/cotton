@@ -62,6 +62,14 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cotton/app").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "version" -> result.success(appVersion())
+                "openUrl" -> result.success(openUrl(call.arguments as String))
+                else -> result.notImplemented()
+            }
+        }
+
         // Capture launch intent route.
         initialRoute = extractRoute(intent)
     }
@@ -113,6 +121,21 @@ class MainActivity : FlutterActivity() {
         } catch (_: ActivityNotFoundException) {
             // This device has no such screen: reminders stay inexact.
         }
+    }
+
+    private fun appVersion(): Map<String, Any?> {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        @Suppress("DEPRECATION")
+        val build = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+        return mapOf("name" to info.versionName, "build" to build)
+    }
+
+    /** Opens a web address outside the app. Returns whether something could. */
+    private fun openUrl(url: String): Boolean = try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
     }
 
     private fun scheduleNotification(id: Int, title: String, body: String, triggerAtMillis: Long, encryptBoxId: Int, expiresAtMillis: Long) {

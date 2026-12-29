@@ -27,7 +27,6 @@ void main() {
         '/createPin',
         '/validatePin',
         '/profile',
-        '/profile/modifyProfile',
         '/profile/modifyEncryptor',
         '/profile/logout',
         '/elapsedEncryptBox',

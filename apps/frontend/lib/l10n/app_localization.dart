@@ -1777,18 +1777,6 @@ abstract class AppLocalizations {
   /// **'App'**
   String get appSection;
 
-  /// No description provided for @nameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Name'**
-  String get nameLabel;
-
-  /// No description provided for @notSet.
-  ///
-  /// In en, this message translates to:
-  /// **'Not set'**
-  String get notSet;
-
   /// No description provided for @pinStatusLabel.
   ///
   /// In en, this message translates to:
@@ -1842,60 +1830,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign out'**
   String get signOut;
-
-  /// No description provided for @editProfile.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit profile'**
-  String get editProfile;
-
-  /// No description provided for @saveChanges.
-  ///
-  /// In en, this message translates to:
-  /// **'Save changes'**
-  String get saveChanges;
-
-  /// No description provided for @profileUpdated.
-  ///
-  /// In en, this message translates to:
-  /// **'Profile updated.'**
-  String get profileUpdated;
-
-  /// No description provided for @profileUpdateFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t update profile. Try again.'**
-  String get profileUpdateFailed;
-
-  /// No description provided for @firstNameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'First name'**
-  String get firstNameLabel;
-
-  /// No description provided for @lastNameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Last name'**
-  String get lastNameLabel;
-
-  /// No description provided for @optional.
-  ///
-  /// In en, this message translates to:
-  /// **'Optional'**
-  String get optional;
-
-  /// No description provided for @usernameHelper.
-  ///
-  /// In en, this message translates to:
-  /// **'Use a name you\'ll recognize.'**
-  String get usernameHelper;
-
-  /// No description provided for @nameValidation.
-  ///
-  /// In en, this message translates to:
-  /// **'Name can\'t contain special characters.'**
-  String get nameValidation;
 
   /// No description provided for @usernameMinValidation.
   ///
@@ -2299,12 +2233,6 @@ abstract class AppLocalizations {
   /// **'The key for this note is no longer on this device. If the note was synced, it comes back after the next sync.'**
   String get noteKeyMissingBody;
 
-  /// Under the read-only email in Edit profile
-  ///
-  /// In en, this message translates to:
-  /// **'You sign in with this email. It can\'t be changed here.'**
-  String get signInEmailHelper;
-
   /// Above the encryption key
   ///
   /// In en, this message translates to:
@@ -2358,6 +2286,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open it before {time}. After that it is permanently erased.'**
   String reminderReadyBody(String time);
+
+  /// Label of the installed app version
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get versionLabel;
+
+  /// Title when a newer app can be downloaded
+  ///
+  /// In en, this message translates to:
+  /// **'Update available'**
+  String get updateAvailableTitle;
+
+  /// How to update; version is the new one
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is ready. Download it in your browser, then open the file to install it. Your notes stay on this device.'**
+  String updateAvailableBody(String version);
+
+  /// Button that downloads the new app
+  ///
+  /// In en, this message translates to:
+  /// **'Download update'**
+  String get downloadUpdate;
+
+  /// Under the version when there is nothing newer
+  ///
+  /// In en, this message translates to:
+  /// **'You have the latest version.'**
+  String get appUpToDate;
+
+  /// Under the version when the server could not be asked
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check for updates.'**
+  String get updateCheckFailed;
+
+  /// Shown when no browser could open the download
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the download. Open this address in a browser: {url}'**
+  String updateOpenFailed(String url);
 }
 
 class _AppLocalizationsDelegate

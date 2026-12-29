@@ -4,7 +4,7 @@ This folder contains the production runtime (`docker-compose.prod.yml`) and help
 
 ## Model
 
-- **GitHub Actions (`.github/workflows/cd.yml`)** runs on every push to `main` and `prod`: it runs all tests, builds the APK, the web app and the images, and pushes the images to GHCR as `sha-<short>`.
+- **GitHub Actions (`.github/workflows/cd.yml`)** runs on every push to `main` and `prod`: it runs all tests, builds the APK, the web app and the images, and pushes the images to GHCR as `sha-<short>`. The backend image knows the version and build number of the APK built with it, so installed apps can offer the update after a deploy.
 - **Deploy (`prod` only)**: the workflow connects over SSH through Cloudflare Access, sets `IMAGE_TAG` in `deploy/.env` on the host, starts the new images and checks their health. If that fails, it **restores the previous `deploy/.env`** and starts the previous images.
 - **Cloudflare Tunnel** runs on the host with `TUNNEL_TOKEN`. The workflow keeps the public route up to date. No inbound port is open.
 
