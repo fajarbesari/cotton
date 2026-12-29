@@ -6,11 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-enum SettingPopMenuItem { modifyProfile, changeEncryptor, about, logout }
+enum SettingPopMenuItem { changeEncryptor, about, logout }
 
 extension _SettingPopMenuItemX on SettingPopMenuItem {
   String label(AppLocalizations? l10n) => switch (this) {
-        SettingPopMenuItem.modifyProfile => l10n?.editProfile ?? 'Edit profile',
         SettingPopMenuItem.changeEncryptor => l10n?.encryptionSettingsTitle ?? 'Encryption settings',
         SettingPopMenuItem.about => l10n?.aboutCotton ?? 'About Cotton',
         SettingPopMenuItem.logout => l10n?.signOut ?? 'Sign out',
@@ -18,8 +17,6 @@ extension _SettingPopMenuItemX on SettingPopMenuItem {
 
   void onPressedItem(BuildContext context) {
     switch (this) {
-      case SettingPopMenuItem.modifyProfile:
-        unawaited(context.push('/profile/modifyProfile'));
       case SettingPopMenuItem.changeEncryptor:
         unawaited(context.push('/profile/modifyEncryptor'));
       case SettingPopMenuItem.about:

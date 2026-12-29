@@ -1,6 +1,7 @@
 ﻿import 'package:cotton/features/profile/providers/current_profile_image.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/clock.dart';
+import '../../../authentication/domain/entities/user.dart';
 import '../../../authentication/providers/current_user_controller.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +14,7 @@ class GreetingProfile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserControllerProvider);
     final hasPin = user.value?.pin != null;
-    final username = user.value?.login.username;
+    final username = user.value?.displayName;
     final p = CottonPalette.of(context);
     final l10n = AppLocalizations.of(context)!;
 
@@ -113,9 +114,9 @@ class CircleAvatarProfile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(currentProfileImageProvider);
     final user = ref.watch(currentUserControllerProvider).value;
-    final username = user?.login.username ?? '';
+    final username = user?.displayName ?? '';
     final l10n = AppLocalizations.of(context);
-    final initials = username.isNotEmpty ? username.substring(0, 1).toUpperCase() : null;
+    final initials = username.isNotEmpty ? username.characters.first.toUpperCase() : null;
     return Semantics(
       label: username.isNotEmpty ? (l10n?.profileSemantics(username) ?? 'Profile: $username') : (l10n?.navProfile ?? 'Profile'),
       child: CottonAvatar(

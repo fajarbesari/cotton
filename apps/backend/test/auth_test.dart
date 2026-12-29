@@ -1,4 +1,5 @@
 import 'package:cotton_backend/src/auth.dart';
+import 'package:cotton_backend/src/db.dart';
 import 'package:test/test.dart';
 
 import 'support/test_app.dart';
@@ -44,6 +45,40 @@ void main() {
       });
       return res;
     }
+
+    test('the email has a field of its own', () async {
+      const password = 'password123';
+      Future<Map<String, dynamic>> send(String path, Map<String, Object?> id) =>
+          app.requestJson('POST', '/api/auth/$path',
+              body: {...id, 'password': password});
+      Object? user(Map<String, dynamic> res) => (res['body'] as Map)['user'];
+
+      final created = await send('register', {'email': ' Alice@Example.com '});
+      expect(created['status'], 201);
+      expect(user(created), containsPair('email', 'alice@example.com'));
+      // Newer apps send both, for servers that only know the username.
+      final both = await send('login',
+          {'email': 'alice@example.com', 'username': 'alice@example.com'});
+      expect(user(both), user(created));
+      // Older apps send and read the username.
+      final old = await send('login', {'username': 'alice@example.com'});
+      expect(user(old), containsPair('username', 'alice@example.com'));
+
+      expect((await send('register', {}))['status'], 400);
+      expect((await send('login', {'email': 5}))['status'], 400);
+    });
+
+    test('an account from before email sign-in has no email', () async {
+      app.db.createUser(AuthUserRecord(
+        id: 'old',
+        username: 'olduser',
+        salt: 'x',
+        passwordHash: hashPassword('password123'),
+      ));
+      final res = await login('olduser', 'password123');
+      expect((res['body'] as Map)['user'],
+          {'id': 'old', 'email': null, 'username': 'olduser'});
+    });
 
     test('register issues access + refresh + session', () async {
       final res = await register('alice@example.com', 'password123',

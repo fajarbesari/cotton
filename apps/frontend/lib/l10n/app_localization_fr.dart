@@ -1036,12 +1036,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get appSection => 'Application';
 
   @override
-  String get nameLabel => 'Nom';
-
-  @override
-  String get notSet => 'Non défini';
-
-  @override
   String get pinStatusLabel => 'Code PIN du coffre';
 
   @override
@@ -1067,34 +1061,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get signOut => 'Se déconnecter';
-
-  @override
-  String get editProfile => 'Modifier le profil';
-
-  @override
-  String get saveChanges => 'Enregistrer';
-
-  @override
-  String get profileUpdated => 'Profil mis à jour.';
-
-  @override
-  String get profileUpdateFailed => 'Impossible de mettre à jour le profil.';
-
-  @override
-  String get firstNameLabel => 'Prénom';
-
-  @override
-  String get lastNameLabel => 'Nom de famille';
-
-  @override
-  String get optional => 'Facultatif';
-
-  @override
-  String get usernameHelper => 'Utilisez un nom que vous reconnaîtrez.';
-
-  @override
-  String get nameValidation =>
-      'Le nom ne peut pas contenir de caractères spéciaux.';
 
   @override
   String get usernameMinValidation =>
@@ -1334,10 +1300,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'La clé de cette note n\'est plus sur cet appareil. Si la note a été synchronisée, elle reviendra à la prochaine synchronisation.';
 
   @override
-  String get signInEmailHelper =>
-      'Vous vous connectez avec cet e-mail. Il ne peut pas être modifié ici.';
-
-  @override
   String get keyDontShare =>
       'Cette clé verrouille vos notes sur cet appareil. Elle reste dans le stockage sécurisé : Afficher ne montre que son empreinte.';
 
@@ -1367,5 +1329,30 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String reminderReadyBody(String time) {
     return 'Ouvrez-la avant $time. Ensuite, elle sera définitivement effacée.';
+  }
+
+  @override
+  String get versionLabel => 'Version';
+
+  @override
+  String get updateAvailableTitle => 'Mise à jour disponible';
+
+  @override
+  String updateAvailableBody(String version) {
+    return 'La version $version est prête. Téléchargez-la dans votre navigateur, puis ouvrez le fichier pour l\'installer. Vos notes restent sur cet appareil.';
+  }
+
+  @override
+  String get downloadUpdate => 'Télécharger la mise à jour';
+
+  @override
+  String get appUpToDate => 'Vous avez la dernière version.';
+
+  @override
+  String get updateCheckFailed => 'Impossible de rechercher les mises à jour.';
+
+  @override
+  String updateOpenFailed(String url) {
+    return 'Impossible d\'ouvrir le téléchargement. Ouvrez cette adresse dans un navigateur : $url';
   }
 }

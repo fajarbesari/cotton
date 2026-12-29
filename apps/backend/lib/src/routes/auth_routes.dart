@@ -40,7 +40,12 @@ void registerAuthRoutes(Router router, AppDb db,
     );
     return {
       'ok': true,
-      'user': {'id': user.id, 'username': user.username},
+      'user': {
+        'id': user.id,
+        // Null for accounts from before email sign-in.
+        'email': normalizeEmail(user.username),
+        'username': user.username, // for older apps
+      },
       'session': {
         'id': sessionId,
         if (deviceId != null) 'deviceId': deviceId,
@@ -52,6 +57,12 @@ void registerAuthRoutes(Router router, AppDb db,
       'tokenType': 'Bearer',
       'expiresInSeconds': 900,
     };
+  }
+
+  // Older apps send the email as `username`.
+  String? identifier(Map<String, dynamic> body) {
+    final value = body['email'] ?? body['username'];
+    return value is String && value.trim().isNotEmpty ? value : null;
   }
 
   String? optString(Map<String, dynamic> body, String key, {int maxLen = 128}) {
@@ -95,13 +106,11 @@ void registerAuthRoutes(Router router, AppDb db,
       return badRequest('Request body must be a JSON object');
     }
 
-    final username = body['username'];
+    final email = identifier(body);
     final password = body['password'];
-    if (username is! String || username.trim().isEmpty) {
-      return badRequest('username is required');
-    }
+    if (email == null) return badRequest('email is required');
     // New accounts are identified by email. Login still accepts older usernames.
-    final normalized = normalizeEmail(username);
+    final normalized = normalizeEmail(email);
     if (normalized == null) {
       return jsonResponse(
         {'error': 'A valid email address is required', 'code': 'invalid_email'},
@@ -220,11 +229,9 @@ void registerAuthRoutes(Router router, AppDb db,
       return badRequest('Request body must be a JSON object');
     }
 
-    final username = body['username'];
+    final username = identifier(body);
     final password = body['password'];
-    if (username is! String || username.trim().isEmpty) {
-      return badRequest('username is required');
-    }
+    if (username == null) return badRequest('email is required');
     if (password is! String || password.isEmpty) {
       return badRequest('password is required');
     }

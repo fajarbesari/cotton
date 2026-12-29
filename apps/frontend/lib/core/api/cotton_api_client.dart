@@ -1,6 +1,7 @@
 ﻿import 'dart:async';
 import 'dart:convert';
 
+import 'package:cotton/core/utils/email.dart';
 import 'package:http/http.dart' as http;
 
 class CottonApiException implements Exception {
@@ -75,6 +76,28 @@ class CottonApiClient {
 
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
 
+  /// Who signs in. Accounts from before email sign-in have a plain username,
+  /// and servers from before the `email` field read only `username`.
+  Map<String, String> _identifier(String username) => {
+    'email': ?normalizeEmail(username),
+    'username': username,
+  };
+
+  /// The newest Android app the server offers, or null when it offers none.
+  Future<({String version, int build, Uri url})?> latestAndroidApp() async {
+    final res = await _client
+        .get(_uri('/api/app/android/latest'))
+        .timeout(const Duration(seconds: 10));
+    // Servers from before this question ask for a sign-in instead.
+    if (res.statusCode == 404 || res.statusCode == 401) return null;
+    final data = _decode(res);
+    return (
+      version: data['version'] as String,
+      build: data['build'] as int,
+      url: Uri.parse(baseUrl).resolve(data['url'] as String),
+    );
+  }
+
   /// With [emailVerification], the backend may answer that it sent a code; see
   /// [verifyRegistration].
   Future<Map<String, dynamic>> register({
@@ -88,7 +111,7 @@ class CottonApiClient {
       _uri('/api/auth/register'),
       headers: _headers(jsonBody: true),
       body: jsonEncode({
-        'username': username,
+        ..._identifier(username),
         'password': password,
         if (emailVerification) 'emailVerification': true,
         'deviceId': ?deviceId,
@@ -133,7 +156,7 @@ class CottonApiClient {
       _uri('/api/auth/login'),
       headers: _headers(jsonBody: true),
       body: jsonEncode({
-        'username': username,
+        ..._identifier(username),
         'password': password,
         'deviceId': ?deviceId,
         'deviceName': ?deviceName,

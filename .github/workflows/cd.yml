@@ -247,6 +247,10 @@ jobs:
           context: apps/backend
           file: apps/backend/Dockerfile
           push: true
+          # The APK in the landing page image, for "update available" in the app.
+          build-args: |
+            ANDROID_APP_VERSION=${{ steps.meta_tag.outputs.build_name }}
+            ANDROID_APP_BUILD=${{ steps.meta_tag.outputs.build_number }}
           tags: ${{ steps.meta_backend.outputs.tags }}
           labels: ${{ steps.meta_backend.outputs.labels }}
           cache-from: type=gha,scope=cotton-backend

@@ -1023,12 +1023,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appSection => 'App';
 
   @override
-  String get nameLabel => 'Name';
-
-  @override
-  String get notSet => 'Not set';
-
-  @override
   String get pinStatusLabel => 'Vault PIN';
 
   @override
@@ -1054,33 +1048,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signOut => 'Sign out';
-
-  @override
-  String get editProfile => 'Edit profile';
-
-  @override
-  String get saveChanges => 'Save changes';
-
-  @override
-  String get profileUpdated => 'Profile updated.';
-
-  @override
-  String get profileUpdateFailed => 'Couldn\'t update profile. Try again.';
-
-  @override
-  String get firstNameLabel => 'First name';
-
-  @override
-  String get lastNameLabel => 'Last name';
-
-  @override
-  String get optional => 'Optional';
-
-  @override
-  String get usernameHelper => 'Use a name you\'ll recognize.';
-
-  @override
-  String get nameValidation => 'Name can\'t contain special characters.';
 
   @override
   String get usernameMinValidation => 'Username must be at least 3 characters.';
@@ -1314,10 +1281,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The key for this note is no longer on this device. If the note was synced, it comes back after the next sync.';
 
   @override
-  String get signInEmailHelper =>
-      'You sign in with this email. It can\'t be changed here.';
-
-  @override
   String get keyDontShare =>
       'This key locks your notes on this device. It stays in secure storage, so Reveal shows only its fingerprint.';
 
@@ -1347,5 +1310,30 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String reminderReadyBody(String time) {
     return 'Open it before $time. After that it is permanently erased.';
+  }
+
+  @override
+  String get versionLabel => 'Version';
+
+  @override
+  String get updateAvailableTitle => 'Update available';
+
+  @override
+  String updateAvailableBody(String version) {
+    return 'Version $version is ready. Download it in your browser, then open the file to install it. Your notes stay on this device.';
+  }
+
+  @override
+  String get downloadUpdate => 'Download update';
+
+  @override
+  String get appUpToDate => 'You have the latest version.';
+
+  @override
+  String get updateCheckFailed => 'Couldn\'t check for updates.';
+
+  @override
+  String updateOpenFailed(String url) {
+    return 'Couldn\'t open the download. Open this address in a browser: $url';
   }
 }
