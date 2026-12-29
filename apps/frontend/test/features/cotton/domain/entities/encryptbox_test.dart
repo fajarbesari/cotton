@@ -29,14 +29,37 @@ void main() {
 
     test('happy path: toDbMap/fromDbMap roundtrip preserves data', () {
       final box = sample(
-        latestDecryptionAt: DateTime.utc(2026, 1, 2, 3, 4, 5),
-        scheduleAt: DateTime.utc(2026, 2, 3, 4, 5, 6),
+        latestDecryptionAt: DateTime(2026, 1, 2, 3, 4, 5),
+        scheduleAt: DateTime(2026, 2, 3, 4, 5, 6),
       );
 
       final map = box.toDbMap();
       final restored = EncryptBoxDbX.fromDbMap(map);
 
       expect(restored, equals(box));
+    });
+
+    test('dates are stored in UTC and shown in local time', () {
+      final local = DateTime(2026, 2, 3, 4, 5, 6);
+      final map = sample(
+        latestDecryptionAt: local,
+        scheduleAt: local,
+        deletedAt: local,
+      ).toDbMap();
+      for (final name in ['latestDecryptionAt', 'scheduleAt', 'deletedAt']) {
+        // Without the zone, a server elsewhere would read another moment.
+        expect(map[name], endsWith('Z'), reason: name);
+        expect(DateTime.parse(map[name] as String).isAtSameMomentAs(local), isTrue);
+      }
+      final restored = EncryptBoxDbX.fromDbMap(map);
+      expect(restored.latestDecryptionAt!.isUtc, isFalse);
+      expect(restored.scheduleAt, local);
+      expect(restored.deletedAt, local);
+    });
+
+    test('dates that older versions stored without a zone keep their time', () {
+      final map = sample().toDbMap()..['scheduleAt'] = '2026-02-03T04:05:06.000';
+      expect(EncryptBoxDbX.fromDbMap(map).scheduleAt, DateTime(2026, 2, 3, 4, 5, 6));
     });
 
     test('edge case: nullable dates are preserved as null', () {

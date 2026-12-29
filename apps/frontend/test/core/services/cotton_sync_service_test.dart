@@ -6,6 +6,7 @@ import 'package:cotton/core/services/cotton_sync_service.dart';
 import 'package:cotton/core/services/key_envelope_service.dart';
 import 'package:cotton/services/note_key_vault.dart';
 import 'package:cotton/services/secure_storage.dart';
+import 'package:cotton/services/tab_lock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -33,7 +34,10 @@ FakeSecureStorage _signedInStorage() => FakeSecureStorage()
   });
 
 class FakeSecureStorage implements SecureStorage {
-  final Map<String, String> store = {};
+  FakeSecureStorage([Map<String, String>? store]) : store = store ?? {};
+
+  /// Browser tabs share one.
+  final Map<String, String> store;
 
   @override
   Future<bool> save(String key, String value) async {
@@ -54,6 +58,21 @@ class FakeSecureStorage implements SecureStorage {
     store.remove(key);
     return true;
   }
+}
+
+/// One lock of each name for every tab, as the browser has.
+class _Queue implements TabLock {
+  final _last = <String, Future<void>>{};
+
+  @override
+  Future<T> run<T>(String name, Future<T> Function() action) {
+    final result = (_last[name] ?? Future.value()).then((_) => action());
+    _last[name] = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  @override
+  Future<void> settle() async {}
 }
 
 Future<Database> _openTestDb() async {
@@ -187,11 +206,15 @@ void main() {
     });
 
     group('signInExistingBackend (account not on this device)', () {
-      CottonSyncService serviceAnswering(int status, List<String> paths) {
+      CottonSyncService serviceAnswering(
+        int status,
+        List<String> paths, [
+        String? code,
+      ]) {
         final client = MockClient((request) async {
           paths.add(request.url.path);
           return http.Response(
-            jsonEncode({'error': 'x'}),
+            jsonEncode({'error': 'x', 'code': ?code}),
             status,
             headers: {'content-type': 'application/json'},
           );
@@ -227,6 +250,14 @@ void main() {
         await expectLater(register(409), authError('auth.email_taken'));
         await expectLater(register(429), authError('auth.register_refused'));
         expect(await register(503), isFalse);
+      });
+
+      test('says when an account was disabled', () async {
+        await expectLater(
+          serviceAnswering(403, [], 'account_disabled')
+              .signInExistingBackend(username: 'alice', password: 'secret'),
+          authError('auth.account_disabled'),
+        );
       });
 
       test('reports a server failure separately', () async {
@@ -291,6 +322,146 @@ void main() {
       expect(registerCalls, 1);
       expect(storage.store['cotton.backend.accessToken'], 'access-2');
       expect(storage.store['cotton.backend.refreshToken'], 'refresh-2');
+    });
+
+    test('a schedule is sent with its zone, also from older versions', () async {
+      final db = await _openTestDb();
+      addTearDown(db.close);
+      final storage = _signedInStorage();
+      final vault = NoteKeyVault(secureStorage: storage);
+      await db.insert('encryptbox', {
+        ..._localRow(id: 1),
+        'scheduleAt': '2026-02-03T15:30:00.000',
+      });
+      final pushed = <Map<String, dynamic>>[];
+      final service = CottonSyncService(
+        CottonApiClient(
+          baseUrl: 'http://localhost:3000',
+          client: MockClient((request) async {
+            if (request.url.path == '/v1/sync/push') {
+              final body = jsonDecode(request.body) as Map<String, dynamic>;
+              pushed.addAll((body['items'] as List).cast());
+            }
+            return http.Response(jsonEncode({'items': <Object>[]}), 200);
+          }),
+        ),
+        secureStorage: storage,
+        vault: vault,
+      );
+      await service.syncNow(db);
+      expect(
+        pushed.single['scheduleAt'],
+        DateTime(2026, 2, 3, 15, 30).toUtc().toIso8601String(),
+      );
+    });
+
+    group('several browser tabs', () {
+      late Map<String, String> browser;
+      late Set<String> used;
+      late int issued;
+      late bool revoked;
+
+      setUp(() {
+        browser = _signedInStorage().store;
+        used = {};
+        issued = 0;
+        revoked = false;
+      });
+
+      /// Like the backend: every access token has run out, and a refresh token
+      /// that is used twice ends the session.
+      Future<http.Response> backend(http.Request request) async {
+        if (request.url.path == '/api/auth/refresh') {
+          final token = (jsonDecode(request.body) as Map)['refreshToken'] as String;
+          if (!used.add(token)) revoked = true;
+          if (revoked) return http.Response('{}', 401);
+          issued++;
+          return http.Response(
+            jsonEncode({
+              'accessToken': 'access-$issued',
+              'refreshToken': 'refresh-$issued',
+            }),
+            200,
+          );
+        }
+        final ok = !revoked &&
+            issued > 0 &&
+            request.headers['authorization'] == 'Bearer access-$issued';
+        if (!ok) return http.Response('{}', 401);
+        return http.Response(jsonEncode({'items': <Object>[]}), 200);
+      }
+
+      CottonSyncService tab(TabLock lock) {
+        final storage = FakeSecureStorage(browser);
+        return CottonSyncService(
+          CottonApiClient(
+            client: MockClient(backend),
+            baseUrl: 'http://localhost:3000',
+          ),
+          secureStorage: storage,
+          vault: NoteKeyVault(secureStorage: storage),
+          tabLock: lock,
+        );
+      }
+
+      test('share one refresh and stay signed in', () async {
+        final db = await _openTestDb();
+        addTearDown(db.close);
+        final lock = _Queue();
+        final tabs = [for (var i = 0; i < 3; i++) tab(lock)];
+        // Loaded before any of them refreshes, as when a browser starts.
+        await Future.wait(tabs.map((t) => t.restoreSession()));
+        final results = await Future.wait(tabs.map((t) => t.syncNow(db)));
+        expect(results.map((r) => r.ok), everyElement(isTrue));
+        expect(revoked, isFalse);
+        expect(browser['cotton.backend.refreshToken'], 'refresh-$issued');
+      });
+
+      test('a tab with old tokens takes over the new ones', () async {
+        final service = tab(_Queue());
+        await service.restoreSession();
+        issued = 1;
+        used.add('refresh');
+        browser['cotton.backend.accessToken'] = 'access-1';
+        browser['cotton.backend.refreshToken'] = 'refresh-1';
+        await service.ensureKeyEnvelope(password: 'pw');
+        expect(revoked, isFalse);
+        expect(issued, 1, reason: 'no second refresh');
+      });
+
+      test('new tokens are saved before the sync goes on', () async {
+        final db = await _openTestDb();
+        addTearDown(db.close);
+        String? savedAtPull;
+        final storage = FakeSecureStorage(browser);
+        final service = CottonSyncService(
+          CottonApiClient(
+            baseUrl: 'http://localhost:3000',
+            client: MockClient((request) async {
+              final response = await backend(request);
+              if (response.statusCode == 200 && request.url.path.contains('pull')) {
+                savedAtPull = browser['cotton.backend.refreshToken'];
+              }
+              return response;
+            }),
+          ),
+          secureStorage: storage,
+          vault: NoteKeyVault(secureStorage: storage),
+        );
+        await service.syncNow(db);
+        // Closing the page now must not lose the only token that still works.
+        expect(savedAtPull, 'refresh-1');
+      });
+
+      test('a tab does not take over the session of another account', () async {
+        final service = tab(_Queue());
+        await service.restoreSession();
+        browser['cotton.backend.account'] = 'bob';
+        browser['cotton.backend.refreshToken'] = 'refresh-bob';
+        await service.ensureKeyEnvelope(password: 'pw');
+        expect(used, isEmpty);
+        expect(browser['cotton.backend.refreshToken'], 'refresh-bob');
+      });
     });
 
     test('does not sync while the account key is locked', () async {

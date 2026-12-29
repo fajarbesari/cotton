@@ -51,13 +51,22 @@ class ScheduleReminderService {
     }
 
     if (beforeReadyAt.isAfter(now)) {
-      _beforeReadyTimer = Timer(beforeReadyAt.difference(now), () {
-        showSoon();
-      });
+      _wait(beforeReadyAt.difference(now), showSoon, (t) => _beforeReadyTimer = t);
     }
     // The screen itself says when the note becomes ready.
     if (readyAt.isAfter(now)) {
-      _readyTimer = Timer(readyAt.difference(now), onDue);
+      _wait(readyAt.difference(now), onDue, (t) => _readyTimer = t);
     }
   }
+
+  static const _longestTimer = Duration(days: 1);
+
+  /// Runs [then] after [time]. Browsers fire a timer of more than 24.8 days
+  /// right away, so a long wait takes several. [keep] gets the current one.
+  void _wait(Duration time, void Function() then, void Function(Timer) keep) =>
+      keep(
+        time <= _longestTimer
+            ? Timer(time, then)
+            : Timer(_longestTimer, () => _wait(time - _longestTimer, then, keep)),
+      );
 }

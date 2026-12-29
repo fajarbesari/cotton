@@ -4,6 +4,7 @@ import 'package:cotton/features/cotton/presentation/utils/importance_label.dart'
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/page_body_container.dart';
 import 'package:cotton_ui/cotton_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/decryption_controller.dart';
@@ -88,15 +89,22 @@ class DecryptionScreen extends HookConsumerWidget {
                                 minHeight: 140,
                                 minWidth: double.infinity,
                               ),
-                              child: SelectableText(
-                                note.body,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyLarge
-                                    ?.copyWith(
-                                      color: p.textPrimary,
-                                      height: 1.5,
-                                    ),
+                              // Browsers get selectable text as a disabled
+                              // text box without its content, which screen
+                              // readers skip.
+                              child: Semantics(
+                                label: kIsWeb ? note.body : null,
+                                excludeSemantics: kIsWeb,
+                                child: SelectableText(
+                                  note.body,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyLarge
+                                      ?.copyWith(
+                                        color: p.textPrimary,
+                                        height: 1.5,
+                                      ),
+                                ),
                               ),
                             ),
                           ),

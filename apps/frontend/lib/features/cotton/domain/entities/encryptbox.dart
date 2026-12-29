@@ -34,6 +34,8 @@ abstract class EncryptBox with _$EncryptBox {
 }
 
 extension EncryptBoxDbX on EncryptBox {
+  /// Dates are stored in UTC. A time without a zone would mean another moment to
+  /// the server and to devices in other time zones.
   Map<String, dynamic> toDbMap() => {
     "id": id,
     "algorithm": algorithm,
@@ -44,9 +46,9 @@ extension EncryptBoxDbX on EncryptBox {
     "mac": jsonEncode(mac),
     "secretKey": jsonEncode(secretKey),
     "wrappedKey": wrappedKey,
-    "latestDecryptionAt": latestDecryptionAt?.toIso8601String(),
-    "scheduleAt": scheduleAt?.toIso8601String(),
-    "deletedAt": deletedAt?.toIso8601String(),
+    "latestDecryptionAt": latestDecryptionAt?.toUtc().toIso8601String(),
+    "scheduleAt": scheduleAt?.toUtc().toIso8601String(),
+    "deletedAt": deletedAt?.toUtc().toIso8601String(),
     "reminderEnabled": reminderEnabled ? 1 : 0,
   };
 
@@ -71,13 +73,13 @@ extension EncryptBoxDbX on EncryptBox {
       secretKey: secretKey,
       wrappedKey: wrappedKey,
       latestDecryptionAt: map["latestDecryptionAt"] != null
-          ? DateTime.parse(map["latestDecryptionAt"] as String)
+          ? DateTime.parse(map["latestDecryptionAt"] as String).toLocal()
           : null,
       scheduleAt: map["scheduleAt"] != null
-          ? DateTime.parse(map["scheduleAt"] as String)
+          ? DateTime.parse(map["scheduleAt"] as String).toLocal()
           : null,
       deletedAt: map["deletedAt"] != null
-          ? DateTime.parse(map["deletedAt"] as String)
+          ? DateTime.parse(map["deletedAt"] as String).toLocal()
           : null,
       reminderEnabled: (map["reminderEnabled"] as int?) != 0,
     );

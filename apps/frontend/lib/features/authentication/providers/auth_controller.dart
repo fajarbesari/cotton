@@ -172,6 +172,19 @@ class AuthStateController extends _$AuthStateController {
   void leaveVerification() =>
       state = state.copyWith(verification: null, error: null);
 
+  /// Leaves the vault when another browser tab signed out. What that tab stored
+  /// since, such as the session of another account, stays.
+  Future<void> followOtherTabs() async {
+    if (state.isAuthenticated != true || state.isLoading) return;
+    if (!await _auth.endedInAnotherTab() || !ref.mounted) return;
+    _pending = null;
+    state = state.copyWith(
+      isAuthenticated: false,
+      user: null,
+      verification: null,
+    );
+  }
+
   Future<void> logout() async {
     try {
       _pending = null;

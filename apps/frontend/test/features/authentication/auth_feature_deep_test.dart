@@ -106,6 +106,11 @@ class _ThrowingDeleteSecureStorage extends FakeSecureStorage {
   }
 }
 
+class _LockedSecureStorage extends FakeSecureStorage {
+  @override
+  Future<String?> read(String key) async => throw StateError('locked');
+}
+
 class _FailingSendPreferences extends FakePreferences {
   @override
   Future<bool> send(String key, String value) async {
@@ -192,6 +197,14 @@ void main() {
       expect(again?.id, user.id);
     });
 
+    test('adoptVerified: an email is kept the way the backend knows it', () async {
+      final user = await AuthModel().adoptVerified(
+        const Login(username: ' Alice01@Example.COM ', password: 'password'),
+      );
+      expect(user.login.username, 'alice01@example.com');
+      expect(user.firstname, 'alice01');
+    });
+
     test('registration refuses an invalid email and creates nothing', () async {
       for (final email in ['alice01', 'alice01@example', 'a..b@example.com']) {
         await expectLater(
@@ -211,6 +224,34 @@ void main() {
         const Login(username: 'Alice01@Example.com', password: 'password123'),
       );
       expect(again?.id, user.id);
+    });
+
+    test('a sign-out or another account in another browser tab is noticed', () async {
+      final auth = AuthModel();
+      expect(await auth.endedInAnotherTab(), isFalse, reason: 'signed out here');
+      await auth.adoptVerified(
+        const Login(username: 'alice01@example.com', password: 'password'),
+      );
+      expect(await auth.endedInAnotherTab(), isFalse);
+
+      // The other tab changes the storage; this tab still knows its token.
+      final hash = secure.store['PASSWORD_SECURE_KEY']!;
+      secure.store['PASSWORD_SECURE_KEY'] = 'hash of bob';
+      expect(await auth.endedInAnotherTab(), isTrue);
+      secure.store.remove('PASSWORD_SECURE_KEY');
+      expect(await auth.endedInAnotherTab(), isTrue);
+      secure.store['PASSWORD_SECURE_KEY'] = hash;
+      expect(await auth.endedInAnotherTab(), isFalse);
+    });
+
+    test('a storage that cannot be read does not end the session', () async {
+      final auth = AuthModel();
+      await auth.adoptVerified(
+        const Login(username: 'alice01@example.com', password: 'password'),
+      );
+      await locator.unregister<SecureStorage>();
+      locator.registerSingleton<SecureStorage>(_LockedSecureStorage());
+      expect(await AuthModel().endedInAnotherTab(), isFalse);
     });
 
     test('happy path: registration creates user only (no session persisted)', () async {

@@ -1081,6 +1081,12 @@ abstract class AppLocalizations {
   /// **'The server couldn\'t sign you in right now. Try again in a few minutes.'**
   String get loginErrorServer;
 
+  /// No description provided for @loginErrorDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This account has been disabled. Contact the people who run this service.'**
+  String get loginErrorDisabled;
+
   /// No description provided for @loginErrorSession.
   ///
   /// In en, this message translates to:

@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../core/exceptions/cotton_exception.dart';
 import '../core/locator_service.dart';
+import '../core/utils/utc_date.dart';
 import '../features/cotton/domain/entities/encryptbox.dart';
 import '../services/sqflite_service.dart';
 
@@ -278,8 +279,8 @@ class EncryptBoxRepository {
       'cipherText': _decodeBytes(row['cipherText']),
       'nonce': _decodeBytes(row['nonce']),
       'mac': _decodeBytes(row['mac']),
-      'latestDecryptionAt': row['latestDecryptionAt'],
-      'scheduleAt': row['scheduleAt'],
+      'latestDecryptionAt': utcDate(row['latestDecryptionAt']),
+      'scheduleAt': utcDate(row['scheduleAt']),
       'deletedAt': deletedAtIso,
       'reminderEnabled': (row['reminderEnabled'] as int?) != 0,
       'updatedAt': updatedAtIso,

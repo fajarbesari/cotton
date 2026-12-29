@@ -107,6 +107,7 @@ class CreatePinScreen extends HookConsumerWidget {
                             semanticLabel:
                                 l10n?.createPinLabel ?? '7-digit PIN',
                             onChanged: (value) => pin.value = value,
+                            onSubmitted: (_) => unawaited(onSubmitPin()),
                           ),
                           const SizedBox(height: 16),
                           CottonInlineAlert(

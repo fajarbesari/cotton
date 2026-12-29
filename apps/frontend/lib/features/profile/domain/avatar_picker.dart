@@ -1,3 +1,4 @@
+import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/features/profile/domain/avatar_pick_registry.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -14,7 +15,8 @@ import 'package:image_picker/image_picker.dart';
 /// | macOS           | `image_picker` | `null`          | `file_selector`   |
 ///
 /// Every method returns `null` when the user cancels or the platform does not
-/// support the request — it never throws for "unsupported/cancelled".
+/// support the request — it never throws for "unsupported/cancelled". It throws
+/// a [CottonException] when a file was chosen but cannot be read.
 ///
 /// Returned values are source handles, not persisted avatars:
 /// - native: a real (usually temporary) file path;
@@ -60,17 +62,18 @@ class AvatarPicker {
             defaultTargetPlatform == TargetPlatform.iOS)) {
       return pickFromGallery();
     }
+    final XFile? file;
     try {
-      final file = await openFile(
+      file = await openFile(
         acceptedTypeGroups: [
           XTypeGroup(label: 'Images', extensions: _imageExtensions),
         ],
       );
-      return await _handle(file);
     } catch (_) {
       // Missing plugin / unsupported platform / dialog failure.
       return null;
     }
+    return _handle(file);
   }
 
   Future<String?> _pick(ImageSource source) async {
@@ -94,12 +97,15 @@ class AvatarPicker {
   Future<String?> _handle(XFile? file) async {
     if (file == null) return null; // user cancelled
     if (!kIsWeb && file.path.isNotEmpty) return file.path;
+    final Uint8List bytes;
     try {
-      final bytes = await file.readAsBytes();
-      if (bytes.isEmpty) return null;
-      return AvatarPickRegistry.put(bytes);
-    } catch (_) {
-      return null;
+      bytes = await file.readAsBytes();
+    } catch (e) {
+      throw CottonException('Could not read the selected image', e);
     }
+    if (bytes.isEmpty) {
+      throw CottonException('The selected avatar image is empty');
+    }
+    return AvatarPickRegistry.put(bytes);
   }
 }

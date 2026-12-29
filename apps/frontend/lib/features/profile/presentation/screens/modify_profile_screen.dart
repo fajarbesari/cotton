@@ -173,6 +173,7 @@ class _ModifyForm extends HookConsumerWidget {
               hintText: l10n?.optional ?? 'Optional',
               textInputAction: TextInputAction.next,
               validator: nameValidator,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
             );
             final last = CottonTextField(
               controller: lastname,
@@ -180,6 +181,7 @@ class _ModifyForm extends HookConsumerWidget {
               hintText: l10n?.optional ?? 'Optional',
               textInputAction: TextInputAction.done,
               validator: nameValidator,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
             );
             if (sideBySide) {
               return Row(
