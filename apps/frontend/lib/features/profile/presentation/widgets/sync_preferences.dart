@@ -24,7 +24,7 @@ class SyncPreferences extends HookConsumerWidget {
       SyncStatus outcome;
       try {
         outcome = SyncStatus.fromResult(
-          await ref.read(cottonSyncServiceProvider).syncNowAuto(),
+          await ref.read(cottonSyncServiceProvider).syncLatest(),
         );
       } catch (_) {
         outcome = const SyncFailed();
@@ -234,6 +234,13 @@ class _Look {
       icon: Icons.sync_disabled_rounded,
       tone: p.textSecondary,
       action: _Action.retry,
+    ),
+    SyncSkipped(reason: SyncSkipReason.signedOut) => _Look(
+      l10n.syncSignedOutTitle,
+      [l10n.syncSignedOutMessage],
+      icon: Icons.cloud_off_rounded,
+      tone: AppColors.warning,
+      action: _Action.signIn,
     ),
     SyncSkipped(reason: SyncSkipReason.session) => _Look(
       l10n.syncSessionTitle,

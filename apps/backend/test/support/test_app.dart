@@ -12,10 +12,12 @@ import 'package:cotton_backend/src/metrics.dart';
 import 'package:cotton_backend/src/middleware/rate_limit.dart';
 import 'package:cotton_backend/src/middleware/request_log.dart';
 import 'package:cotton_backend/src/routes/admin_routes.dart';
+import 'package:cotton_backend/src/routes/app_routes.dart';
 import 'package:cotton_backend/src/routes/auth_routes.dart';
 import 'package:cotton_backend/src/routes/encryptbox_routes.dart';
 import 'package:cotton_backend/src/routes/health_routes.dart';
 import 'package:cotton_backend/src/routes/keys_routes.dart';
+import 'package:cotton_backend/src/routes/settings_routes.dart';
 import 'package:cotton_backend/src/routes/sync_routes.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
@@ -142,6 +144,7 @@ class TestApp {
     registerAuthRoutes(router, db,
         verification:
             mailer == null ? null : EmailVerification(db, mailer, now: now));
+    registerAppRoutes(router, androidApp: config?.androidApp);
 
     final protected = Router(
       notFoundHandler: (Request request) =>
@@ -151,6 +154,7 @@ class TestApp {
     registerAuthSessionRoutes(protected, db);
     registerSyncRoutes(protected, db);
     registerKeyRoutes(protected, db);
+    registerSettingsRoutes(protected, db);
 
     router.mount('/api/',
         Pipeline().addMiddleware(requireAuth(db)).addHandler(protected.call));

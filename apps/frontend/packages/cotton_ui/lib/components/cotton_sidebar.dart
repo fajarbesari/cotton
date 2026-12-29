@@ -124,59 +124,65 @@ class CottonSidebar extends StatelessWidget {
                   final color = selected ? AppColors.primary : p.textSecondary;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Tooltip(
-                      message: collapsed ? item.label : '',
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => onItemSelected?.call(index),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: EdgeInsets.symmetric(
-                              horizontal: collapsed ? 0 : 12, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? AppColors.primary.withValues(alpha: 0.10)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                                color: selected
-                                    ? AppColors.primary.withValues(alpha: 0.28)
-                                    : Colors.transparent),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: collapsed
-                                ? MainAxisAlignment.center
-                                : MainAxisAlignment.start,
-                            children: [
-                              Icon(
-                                  selected
-                                      ? (item.selectedIcon ?? item.icon)
-                                      : item.icon,
-                                  color: color,
-                                  size: 20),
-                              if (!collapsed) ...[
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    item.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.bodyMedium.copyWith(
-                                      color: selected
-                                          ? p.textPrimary
-                                          : p.textSecondary,
-                                      fontWeight: selected
-                                          ? FontWeight.w600
-                                          : FontWeight.w500,
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      selected: selected,
+                      child: Tooltip(
+                        message: collapsed ? item.label : '',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => onItemSelected?.call(index),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding: EdgeInsets.symmetric(
+                                horizontal: collapsed ? 0 : 12, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? AppColors.primary.withValues(alpha: 0.10)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                  color: selected
+                                      ? AppColors.primary
+                                          .withValues(alpha: 0.28)
+                                      : Colors.transparent),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: collapsed
+                                  ? MainAxisAlignment.center
+                                  : MainAxisAlignment.start,
+                              children: [
+                                Icon(
+                                    selected
+                                        ? (item.selectedIcon ?? item.icon)
+                                        : item.icon,
+                                    color: color,
+                                    size: 20),
+                                if (!collapsed) ...[
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      item.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.bodyMedium.copyWith(
+                                        color: selected
+                                            ? p.textPrimary
+                                            : p.textSecondary,
+                                        fontWeight: selected
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                if (item.badge != null)
-                                  Text(item.badge!,
-                                      style: AppTypography.caption
-                                          .copyWith(color: AppColors.primary)),
+                                  if (item.badge != null)
+                                    Text(item.badge!,
+                                        style: AppTypography.caption.copyWith(
+                                            color: AppColors.primary)),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
                       ),

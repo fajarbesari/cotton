@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$EncryptBox {
 
- int? get id; String get algorithm; int get userId; int get codecrypt; List<int> get cipherText; List<int> get nonce; List<int> get mac; List<int> get secretKey; DateTime? get latestDecryptionAt; DateTime? get scheduleAt; DateTime? get deletedAt; bool get reminderEnabled;
+ int? get id; String get algorithm; int get userId; int get codecrypt; List<int> get cipherText; List<int> get nonce; List<int> get mac;/// The note key as releases before [wrappedKey] stored it. Empty since.
+ List<int> get secretKey;/// The note key, wrapped by NoteKeyVault.
+ String? get wrappedKey; DateTime? get latestDecryptionAt; DateTime? get scheduleAt; DateTime? get deletedAt; bool get reminderEnabled;
 /// Create a copy of EncryptBox
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +32,20 @@ $EncryptBoxCopyWith<EncryptBox> get copyWith => _$EncryptBoxCopyWithImpl<Encrypt
 @override
 bool operator ==(Object other) {
   final _this = this as EncryptBox;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EncryptBox&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.algorithm, _this.algorithm) || other.algorithm == _this.algorithm)&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.codecrypt, _this.codecrypt) || other.codecrypt == _this.codecrypt)&&const DeepCollectionEquality().equals(other.cipherText, _this.cipherText)&&const DeepCollectionEquality().equals(other.nonce, _this.nonce)&&const DeepCollectionEquality().equals(other.mac, _this.mac)&&const DeepCollectionEquality().equals(other.secretKey, _this.secretKey)&&(identical(other.latestDecryptionAt, _this.latestDecryptionAt) || other.latestDecryptionAt == _this.latestDecryptionAt)&&(identical(other.scheduleAt, _this.scheduleAt) || other.scheduleAt == _this.scheduleAt)&&(identical(other.deletedAt, _this.deletedAt) || other.deletedAt == _this.deletedAt)&&(identical(other.reminderEnabled, _this.reminderEnabled) || other.reminderEnabled == _this.reminderEnabled));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EncryptBox&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.algorithm, _this.algorithm) || other.algorithm == _this.algorithm)&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.codecrypt, _this.codecrypt) || other.codecrypt == _this.codecrypt)&&const DeepCollectionEquality().equals(other.cipherText, _this.cipherText)&&const DeepCollectionEquality().equals(other.nonce, _this.nonce)&&const DeepCollectionEquality().equals(other.mac, _this.mac)&&const DeepCollectionEquality().equals(other.secretKey, _this.secretKey)&&(identical(other.wrappedKey, _this.wrappedKey) || other.wrappedKey == _this.wrappedKey)&&(identical(other.latestDecryptionAt, _this.latestDecryptionAt) || other.latestDecryptionAt == _this.latestDecryptionAt)&&(identical(other.scheduleAt, _this.scheduleAt) || other.scheduleAt == _this.scheduleAt)&&(identical(other.deletedAt, _this.deletedAt) || other.deletedAt == _this.deletedAt)&&(identical(other.reminderEnabled, _this.reminderEnabled) || other.reminderEnabled == _this.reminderEnabled));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as EncryptBox;
-  return Object.hash(runtimeType,_this.id,_this.algorithm,_this.userId,_this.codecrypt,const DeepCollectionEquality().hash(_this.cipherText),const DeepCollectionEquality().hash(_this.nonce),const DeepCollectionEquality().hash(_this.mac),const DeepCollectionEquality().hash(_this.secretKey),_this.latestDecryptionAt,_this.scheduleAt,_this.deletedAt,_this.reminderEnabled);
+  return Object.hash(runtimeType,_this.id,_this.algorithm,_this.userId,_this.codecrypt,const DeepCollectionEquality().hash(_this.cipherText),const DeepCollectionEquality().hash(_this.nonce),const DeepCollectionEquality().hash(_this.mac),const DeepCollectionEquality().hash(_this.secretKey),_this.wrappedKey,_this.latestDecryptionAt,_this.scheduleAt,_this.deletedAt,_this.reminderEnabled);
 }
 
 @override
 String toString() {
   final _this = this as EncryptBox;
-  return 'EncryptBox(id: ${_this.id}, algorithm: ${_this.algorithm}, userId: ${_this.userId}, codecrypt: ${_this.codecrypt}, cipherText: ${_this.cipherText}, nonce: ${_this.nonce}, mac: ${_this.mac}, secretKey: ${_this.secretKey}, latestDecryptionAt: ${_this.latestDecryptionAt}, scheduleAt: ${_this.scheduleAt}, deletedAt: ${_this.deletedAt}, reminderEnabled: ${_this.reminderEnabled})';
+  return 'EncryptBox(id: ${_this.id}, algorithm: ${_this.algorithm}, userId: ${_this.userId}, codecrypt: ${_this.codecrypt}, cipherText: ${_this.cipherText}, nonce: ${_this.nonce}, mac: ${_this.mac}, secretKey: ${_this.secretKey}, wrappedKey: ${_this.wrappedKey}, latestDecryptionAt: ${_this.latestDecryptionAt}, scheduleAt: ${_this.scheduleAt}, deletedAt: ${_this.deletedAt}, reminderEnabled: ${_this.reminderEnabled})';
 }
 
 
@@ -54,7 +56,7 @@ abstract mixin class $EncryptBoxCopyWith<$Res>  {
   factory $EncryptBoxCopyWith(EncryptBox value, $Res Function(EncryptBox) _then) = _$EncryptBoxCopyWithImpl;
 @useResult
 $Res call({
- int? id, String algorithm, int userId, int codecrypt, List<int> cipherText, List<int> nonce, List<int> mac, List<int> secretKey, DateTime? latestDecryptionAt, DateTime? scheduleAt, DateTime? deletedAt, bool reminderEnabled
+ int? id, String algorithm, int userId, int codecrypt, List<int> cipherText, List<int> nonce, List<int> mac, List<int> secretKey, String? wrappedKey, DateTime? latestDecryptionAt, DateTime? scheduleAt, DateTime? deletedAt, bool reminderEnabled
 });
 
 
@@ -71,7 +73,7 @@ class _$EncryptBoxCopyWithImpl<$Res>
 
 /// Create a copy of EncryptBox
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? algorithm = null,Object? userId = null,Object? codecrypt = null,Object? cipherText = null,Object? nonce = null,Object? mac = null,Object? secretKey = null,Object? latestDecryptionAt = freezed,Object? scheduleAt = freezed,Object? deletedAt = freezed,Object? reminderEnabled = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? algorithm = null,Object? userId = null,Object? codecrypt = null,Object? cipherText = null,Object? nonce = null,Object? mac = null,Object? secretKey = null,Object? wrappedKey = freezed,Object? latestDecryptionAt = freezed,Object? scheduleAt = freezed,Object? deletedAt = freezed,Object? reminderEnabled = null,}) {
   return _then(EncryptBox(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int?,algorithm: null == algorithm ? _self.algorithm : algorithm // ignore: cast_nullable_to_non_nullable
@@ -81,7 +83,8 @@ as int,cipherText: null == cipherText ? _self.cipherText : cipherText // ignore:
 as List<int>,nonce: null == nonce ? _self.nonce : nonce // ignore: cast_nullable_to_non_nullable
 as List<int>,mac: null == mac ? _self.mac : mac // ignore: cast_nullable_to_non_nullable
 as List<int>,secretKey: null == secretKey ? _self.secretKey : secretKey // ignore: cast_nullable_to_non_nullable
-as List<int>,latestDecryptionAt: freezed == latestDecryptionAt ? _self.latestDecryptionAt : latestDecryptionAt // ignore: cast_nullable_to_non_nullable
+as List<int>,wrappedKey: freezed == wrappedKey ? _self.wrappedKey : wrappedKey // ignore: cast_nullable_to_non_nullable
+as String?,latestDecryptionAt: freezed == latestDecryptionAt ? _self.latestDecryptionAt : latestDecryptionAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,scheduleAt: freezed == scheduleAt ? _self.scheduleAt : scheduleAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,reminderEnabled: null == reminderEnabled ? _self.reminderEnabled : reminderEnabled // ignore: cast_nullable_to_non_nullable
@@ -170,10 +173,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? id,  String algorithm,  int userId,  int codecrypt,  List<int> cipherText,  List<int> nonce,  List<int> mac,  List<int> secretKey,  DateTime? latestDecryptionAt,  DateTime? scheduleAt,  DateTime? deletedAt,  bool reminderEnabled)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? id,  String algorithm,  int userId,  int codecrypt,  List<int> cipherText,  List<int> nonce,  List<int> mac,  List<int> secretKey,  String? wrappedKey,  DateTime? latestDecryptionAt,  DateTime? scheduleAt,  DateTime? deletedAt,  bool reminderEnabled)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _EncryptBox() when $default != null:
-return $default(_that.id,_that.algorithm,_that.userId,_that.codecrypt,_that.cipherText,_that.nonce,_that.mac,_that.secretKey,_that.latestDecryptionAt,_that.scheduleAt,_that.deletedAt,_that.reminderEnabled);case _:
+return $default(_that.id,_that.algorithm,_that.userId,_that.codecrypt,_that.cipherText,_that.nonce,_that.mac,_that.secretKey,_that.wrappedKey,_that.latestDecryptionAt,_that.scheduleAt,_that.deletedAt,_that.reminderEnabled);case _:
   return orElse();
 
 }
@@ -191,10 +194,10 @@ return $default(_that.id,_that.algorithm,_that.userId,_that.codecrypt,_that.ciph
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? id,  String algorithm,  int userId,  int codecrypt,  List<int> cipherText,  List<int> nonce,  List<int> mac,  List<int> secretKey,  DateTime? latestDecryptionAt,  DateTime? scheduleAt,  DateTime? deletedAt,  bool reminderEnabled)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? id,  String algorithm,  int userId,  int codecrypt,  List<int> cipherText,  List<int> nonce,  List<int> mac,  List<int> secretKey,  String? wrappedKey,  DateTime? latestDecryptionAt,  DateTime? scheduleAt,  DateTime? deletedAt,  bool reminderEnabled)  $default,) {final _that = this;
 switch (_that) {
 case _EncryptBox():
-return $default(_that.id,_that.algorithm,_that.userId,_that.codecrypt,_that.cipherText,_that.nonce,_that.mac,_that.secretKey,_that.latestDecryptionAt,_that.scheduleAt,_that.deletedAt,_that.reminderEnabled);case _:
+return $default(_that.id,_that.algorithm,_that.userId,_that.codecrypt,_that.cipherText,_that.nonce,_that.mac,_that.secretKey,_that.wrappedKey,_that.latestDecryptionAt,_that.scheduleAt,_that.deletedAt,_that.reminderEnabled);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -211,10 +214,10 @@ return $default(_that.id,_that.algorithm,_that.userId,_that.codecrypt,_that.ciph
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? id,  String algorithm,  int userId,  int codecrypt,  List<int> cipherText,  List<int> nonce,  List<int> mac,  List<int> secretKey,  DateTime? latestDecryptionAt,  DateTime? scheduleAt,  DateTime? deletedAt,  bool reminderEnabled)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? id,  String algorithm,  int userId,  int codecrypt,  List<int> cipherText,  List<int> nonce,  List<int> mac,  List<int> secretKey,  String? wrappedKey,  DateTime? latestDecryptionAt,  DateTime? scheduleAt,  DateTime? deletedAt,  bool reminderEnabled)?  $default,) {final _that = this;
 switch (_that) {
 case _EncryptBox() when $default != null:
-return $default(_that.id,_that.algorithm,_that.userId,_that.codecrypt,_that.cipherText,_that.nonce,_that.mac,_that.secretKey,_that.latestDecryptionAt,_that.scheduleAt,_that.deletedAt,_that.reminderEnabled);case _:
+return $default(_that.id,_that.algorithm,_that.userId,_that.codecrypt,_that.cipherText,_that.nonce,_that.mac,_that.secretKey,_that.wrappedKey,_that.latestDecryptionAt,_that.scheduleAt,_that.deletedAt,_that.reminderEnabled);case _:
   return null;
 
 }
@@ -226,7 +229,7 @@ return $default(_that.id,_that.algorithm,_that.userId,_that.codecrypt,_that.ciph
 @JsonSerializable()
 
 class _EncryptBox implements EncryptBox {
-  const _EncryptBox({this.id, required this.algorithm, required this.userId, required this.codecrypt, required  List<int> cipherText, required  List<int> nonce, required  List<int> mac, required  List<int> secretKey, this.latestDecryptionAt, this.scheduleAt, this.deletedAt, this.reminderEnabled = true}): _cipherText = cipherText,_nonce = nonce,_mac = mac,_secretKey = secretKey;
+  const _EncryptBox({this.id, required this.algorithm, required this.userId, required this.codecrypt, required  List<int> cipherText, required  List<int> nonce, required  List<int> mac,  List<int> secretKey = const <int>[], this.wrappedKey, this.latestDecryptionAt, this.scheduleAt, this.deletedAt, this.reminderEnabled = true}): _cipherText = cipherText,_nonce = nonce,_mac = mac,_secretKey = secretKey;
   factory _EncryptBox.fromJson(Map<String, dynamic> json) => _$EncryptBoxFromJson(json);
 
 @override final  int? id;
@@ -254,13 +257,17 @@ class _EncryptBox implements EncryptBox {
   return EqualUnmodifiableListView(_mac);
 }
 
+/// The note key as releases before [wrappedKey] stored it. Empty since.
  final  List<int> _secretKey;
-@override List<int> get secretKey {
+/// The note key as releases before [wrappedKey] stored it. Empty since.
+@override@JsonKey() List<int> get secretKey {
   if (_secretKey is EqualUnmodifiableListView) return _secretKey;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_secretKey);
 }
 
+/// The note key, wrapped by NoteKeyVault.
+@override final  String? wrappedKey;
 @override final  DateTime? latestDecryptionAt;
 @override final  DateTime? scheduleAt;
 @override final  DateTime? deletedAt;
@@ -279,18 +286,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EncryptBox&&(identical(other.id, id) || other.id == id)&&(identical(other.algorithm, algorithm) || other.algorithm == algorithm)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.codecrypt, codecrypt) || other.codecrypt == codecrypt)&&const DeepCollectionEquality().equals(other.cipherText, _cipherText)&&const DeepCollectionEquality().equals(other.nonce, _nonce)&&const DeepCollectionEquality().equals(other.mac, _mac)&&const DeepCollectionEquality().equals(other.secretKey, _secretKey)&&(identical(other.latestDecryptionAt, latestDecryptionAt) || other.latestDecryptionAt == latestDecryptionAt)&&(identical(other.scheduleAt, scheduleAt) || other.scheduleAt == scheduleAt)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt)&&(identical(other.reminderEnabled, reminderEnabled) || other.reminderEnabled == reminderEnabled));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _EncryptBox&&(identical(other.id, id) || other.id == id)&&(identical(other.algorithm, algorithm) || other.algorithm == algorithm)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.codecrypt, codecrypt) || other.codecrypt == codecrypt)&&const DeepCollectionEquality().equals(other.cipherText, _cipherText)&&const DeepCollectionEquality().equals(other.nonce, _nonce)&&const DeepCollectionEquality().equals(other.mac, _mac)&&const DeepCollectionEquality().equals(other.secretKey, _secretKey)&&(identical(other.wrappedKey, wrappedKey) || other.wrappedKey == wrappedKey)&&(identical(other.latestDecryptionAt, latestDecryptionAt) || other.latestDecryptionAt == latestDecryptionAt)&&(identical(other.scheduleAt, scheduleAt) || other.scheduleAt == scheduleAt)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt)&&(identical(other.reminderEnabled, reminderEnabled) || other.reminderEnabled == reminderEnabled));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,algorithm,userId,codecrypt,const DeepCollectionEquality().hash(_cipherText),const DeepCollectionEquality().hash(_nonce),const DeepCollectionEquality().hash(_mac),const DeepCollectionEquality().hash(_secretKey),latestDecryptionAt,scheduleAt,deletedAt,reminderEnabled);
+    return Object.hash(runtimeType,id,algorithm,userId,codecrypt,const DeepCollectionEquality().hash(_cipherText),const DeepCollectionEquality().hash(_nonce),const DeepCollectionEquality().hash(_mac),const DeepCollectionEquality().hash(_secretKey),wrappedKey,latestDecryptionAt,scheduleAt,deletedAt,reminderEnabled);
 }
 
 @override
 String toString() {
-    return 'EncryptBox(id: $id, algorithm: $algorithm, userId: $userId, codecrypt: $codecrypt, cipherText: $cipherText, nonce: $nonce, mac: $mac, secretKey: $secretKey, latestDecryptionAt: $latestDecryptionAt, scheduleAt: $scheduleAt, deletedAt: $deletedAt, reminderEnabled: $reminderEnabled)';
+    return 'EncryptBox(id: $id, algorithm: $algorithm, userId: $userId, codecrypt: $codecrypt, cipherText: $cipherText, nonce: $nonce, mac: $mac, secretKey: $secretKey, wrappedKey: $wrappedKey, latestDecryptionAt: $latestDecryptionAt, scheduleAt: $scheduleAt, deletedAt: $deletedAt, reminderEnabled: $reminderEnabled)';
 }
 
 
@@ -301,7 +308,7 @@ abstract mixin class _$EncryptBoxCopyWith<$Res> implements $EncryptBoxCopyWith<$
   factory _$EncryptBoxCopyWith(_EncryptBox value, $Res Function(_EncryptBox) _then) = __$EncryptBoxCopyWithImpl;
 @override @useResult
 $Res call({
- int? id, String algorithm, int userId, int codecrypt, List<int> cipherText, List<int> nonce, List<int> mac, List<int> secretKey, DateTime? latestDecryptionAt, DateTime? scheduleAt, DateTime? deletedAt, bool reminderEnabled
+ int? id, String algorithm, int userId, int codecrypt, List<int> cipherText, List<int> nonce, List<int> mac, List<int> secretKey, String? wrappedKey, DateTime? latestDecryptionAt, DateTime? scheduleAt, DateTime? deletedAt, bool reminderEnabled
 });
 
 
@@ -318,7 +325,7 @@ class __$EncryptBoxCopyWithImpl<$Res>
 
 /// Create a copy of EncryptBox
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? algorithm = null,Object? userId = null,Object? codecrypt = null,Object? cipherText = null,Object? nonce = null,Object? mac = null,Object? secretKey = null,Object? latestDecryptionAt = freezed,Object? scheduleAt = freezed,Object? deletedAt = freezed,Object? reminderEnabled = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? algorithm = null,Object? userId = null,Object? codecrypt = null,Object? cipherText = null,Object? nonce = null,Object? mac = null,Object? secretKey = null,Object? wrappedKey = freezed,Object? latestDecryptionAt = freezed,Object? scheduleAt = freezed,Object? deletedAt = freezed,Object? reminderEnabled = null,}) {
   return _then(_EncryptBox(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int?,algorithm: null == algorithm ? _self.algorithm : algorithm // ignore: cast_nullable_to_non_nullable
@@ -328,7 +335,8 @@ as int,cipherText: null == cipherText ? _self._cipherText : cipherText // ignore
 as List<int>,nonce: null == nonce ? _self._nonce : nonce // ignore: cast_nullable_to_non_nullable
 as List<int>,mac: null == mac ? _self._mac : mac // ignore: cast_nullable_to_non_nullable
 as List<int>,secretKey: null == secretKey ? _self._secretKey : secretKey // ignore: cast_nullable_to_non_nullable
-as List<int>,latestDecryptionAt: freezed == latestDecryptionAt ? _self.latestDecryptionAt : latestDecryptionAt // ignore: cast_nullable_to_non_nullable
+as List<int>,wrappedKey: freezed == wrappedKey ? _self.wrappedKey : wrappedKey // ignore: cast_nullable_to_non_nullable
+as String?,latestDecryptionAt: freezed == latestDecryptionAt ? _self.latestDecryptionAt : latestDecryptionAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,scheduleAt: freezed == scheduleAt ? _self.scheduleAt : scheduleAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,reminderEnabled: null == reminderEnabled ? _self.reminderEnabled : reminderEnabled // ignore: cast_nullable_to_non_nullable

@@ -11,6 +11,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../authentication/providers/current_user_controller.dart';
 import '../domain/entities/encryptbox.dart';
 import '../../../core/locator_service.dart';
+import '../../../services/note_key_vault.dart';
 import '../domain/models/decryption_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -26,6 +27,9 @@ abstract class DecryptionState with _$DecryptionState {
     bool? isPinValid,
     bool? isLoading,
     String? error,
+
+    /// The note cannot be opened because its key is gone from this device.
+    @Default(false) bool isKeyMissing,
   }) = _DecryptionState;
 }
 
@@ -58,43 +62,75 @@ class DecryptionController extends _$DecryptionController {
   }
 
   Future<void> decryption(EncryptBox encryptBox) async {
-    state = state.copyWith(isLoading: true, isPinValid: false);
+    state = state.copyWith(
+      isLoading: true,
+      isPinValid: false,
+      error: null,
+      isKeyMissing: false,
+    );
+
+    // Leaving the screen resets this provider. `ref` then already belongs to the
+    // next note, so hold on to the one of this note to notice that.
+    final session = ref;
+    final notifications = ref.read(osNotificationServiceProvider);
+    final sync = ref.read(cottonSyncServiceProvider);
 
     await Future.delayed(Duration(seconds: 3));
+    // Left before anything was shown: a scheduled note must not be erased.
+    if (!session.mounted) return;
 
-    var latestDecryption = await _decryption.updatedLatestDecryption(
-      encryptBox.id!,
-      encryptBox.copyWith(latestDecryptionAt: DateTime.now()),
-    );
-    final decrypted = await _decryption.decryptById(latestDecryption.id!);
+    final EncryptBox latestDecryption;
+    final Cotton decrypted;
+    try {
+      // Decrypt first, so a note that fails to open is not marked as opened.
+      decrypted = await _decryption.decryptById(encryptBox.id!);
+      final opened = await _decryption.updatedLatestDecryption(
+        encryptBox.id!,
+        encryptBox.copyWith(latestDecryptionAt: DateTime.now()),
+      );
 
-    // Scheduled notes are erased once decrypted (tombstone synced, then removed locally).
-    if (latestDecryption.scheduleAt != null && latestDecryption.id != null) {
-      await ref.read(osNotificationServiceProvider).cancelForEncryptBoxId(latestDecryption.id!);
-      // Two-phase: tombstone + enqueue durable outbox atomically. Sync drains
-      // the outbox and purges the local row only after server ACK.
-      final tombstoned = await _decryption.tombstoneAndEnqueueDestroy(latestDecryption.id!);
-      try {
-        await ref.read(cottonSyncServiceProvider).syncNowAuto();
-      } catch (_) {}
-      if (tombstoned != null) {
-        latestDecryption = tombstoned;
+      if (opened.scheduleAt == null) {
+        latestDecryption = opened;
+      } else {
+        // Scheduled notes are erased once decrypted. Two-phase: tombstone +
+        // enqueue durable outbox atomically. Sync drains the outbox and purges
+        // the local row only after server ACK.
+        await notifications.cancelForEncryptBoxId(encryptBox.id!);
+        final tombstoned = await _decryption.tombstoneAndEnqueueDestroy(
+          encryptBox.id!,
+        );
+        latestDecryption = tombstoned ?? opened;
+        // Not awaited: offline, the note would only show after the request
+        // timed out.
+        unawaited(sync.syncNowAuto().then((_) {}, onError: (_) {}));
       }
+    } catch (e) {
+      if (session.mounted) {
+        state = state.copyWith(
+          isLoading: false,
+          error: e.toString(),
+          isKeyMissing: e is NoteKeyUnavailableException,
+        );
+      }
+      return;
     }
 
-    if (!ref.mounted) return;
+    if (session.mounted) {
+      state = state.copyWith(
+        encryptBox: latestDecryption,
+        decryptedCotton: decrypted,
+        isLoading: false,
+      );
+    }
 
-    state = state.copyWith(
-      encryptBox: latestDecryption,
-      decryptedCotton: decrypted,
-      isLoading: false,
-    );
+    // The lists change even when the screen was left meanwhile.
+    if (!ref.mounted) return;
 
     ref
       ..invalidate(dashboardControllerProvider)
       ..invalidate(encryptBoxCollectionControllerProvider)
       ..invalidate(currentNearestEncryptBoxControllerProvider);
-    ref.read(cottonSyncServiceProvider).scheduleSync();
+    sync.scheduleSync();
   }
 
   Future<void> updatedCompleted(bool completed) async {

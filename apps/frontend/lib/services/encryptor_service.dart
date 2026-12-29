@@ -1,21 +1,45 @@
-import 'dart:convert';
-
 import 'package:cryptography/cryptography.dart';
 
 import '../core/exceptions/cotton_exception.dart';
 import '../core/locator_service.dart';
 import '../features/cotton/domain/entities/encryptbox.dart';
+import 'note_cipher.dart';
+import 'note_key_vault.dart';
 import 'preferences.dart';
+import 'sqflite_service.dart';
 
+export 'note_cipher.dart';
+
+/// An encrypted note and everything needed to open it again on this device.
+class EncryptedNote {
+  const EncryptedNote({
+    required this.algorithm,
+    required this.box,
+    required this.wrappedKey,
+  });
+
+  final String algorithm;
+  final SecretBox box;
+  final String wrappedKey;
+}
+
+/// Encrypts and decrypts notes. New notes use the chosen [algorithm]; existing
+/// ones keep the algorithm they were encrypted with.
 class EncryptorService {
   final Preferences _prefs = locator<Preferences>();
-  final SecretKeyHelper secretKeyHelper = locator<SecretKeyHelper>();
+  final NoteKeyVault _vault = locator<NoteKeyVault>();
+
+  static const String cipherKey = 'CIPHER_KEY';
+
+  /// Where older releases kept their single key, readable by anyone with the
+  /// file. Only the migration still uses it.
+  static const String oldSecretKeyKey = 'SECRET_KEY';
+
+  static Cipher get defaultAlgorithm => Xchacha20.poly1305Aead();
 
   Cipher? _algorithm;
-  SecretKey? _secretKey;
-  List<int>? modifiedKey;
 
-  bool get isInitialized => _algorithm != null && _secretKey != null;
+  bool get isInitialized => _algorithm != null;
 
   Cipher get algorithm {
     final value = _algorithm;
@@ -25,76 +49,39 @@ class EncryptorService {
     return value;
   }
 
-  SecretKey get secretKey {
-    final value = _secretKey;
-    if (value == null) {
-      throw StateError('EncryptorService not initialized. Call ensureInitialized() first.');
-    }
-    return value;
-  }
-
-
-  static const String cipherKey = 'CIPHER_KEY';
-  static const String secretKeyKey = 'SECRET_KEY';
-
   List<Cipher> get ciphers => CipherX.ciphers;
 
-  Future<void> ensureInitialized() => _ensureInitialized();
-
-  Future<void> initialize() async {
-    final stored = await Future.wait<String?>([
-      _prefs.get(cipherKey),
-      _prefs.get(secretKeyKey),
-    ]);
-
-    final storedCipherName = stored[0];
-    final storedSecret = stored[1];
-
-    if (storedCipherName == null || storedCipherName.isEmpty || storedSecret == null || storedSecret.isEmpty) {
-      final defaultAlgorithm = AesGcm.with128bits();
-      final defaultSecret = await secretKeyHelper.createSecretKey();
-      await setConfig(algorithm: defaultAlgorithm, secretKey: defaultSecret);
-      return;
+  Future<void> ensureInitialized() async {
+    if (isInitialized) return;
+    final stored = await _prefs.get(cipherKey);
+    // A shortened name does not tell which one was chosen, but it can only be
+    // the old default: choosing another one did not work in those releases.
+    if (stored == null || stored.isEmpty || CipherX.isShortened(stored)) {
+      await setAlgorithm(defaultAlgorithm);
+    } else {
+      _algorithm = CipherX.fromName(stored);
     }
-
-    _algorithm = CipherX.fromName(storedCipherName);
-    _secretKey = SecretKeyX.fromName(storedSecret);
-  }
-
-  /// Backward-compatible accessor used by existing controllers.
-  Future<List<dynamic>> get() async {
-    await _ensureInitialized();
-    return [algorithm, secretKey];
-  }
-
-  Future<void> setConfig({required Cipher algorithm, required SecretKey secretKey}) async {
-    _algorithm = algorithm;
-    _secretKey = secretKey;
-    final encodedSecret = await secretKey.asString;
-    await Future.wait([
-      _prefs.send(cipherKey, algorithm.name),
-      _prefs.send(secretKeyKey, encodedSecret),
-    ]);
   }
 
   Future<void> setAlgorithm(Cipher value) async {
-    await _ensureInitialized();
-    await setConfig(algorithm: value, secretKey: secretKey);
+    _algorithm = value;
+    await _prefs.send(cipherKey, value.name);
   }
 
-  Future<void> setSecretKey(SecretKey value) async {
-    await _ensureInitialized();
-    await setConfig(algorithm: algorithm, secretKey: value);
-  }
-
-  Future<SecretBox> encrypt(String cotton) async {
+  /// Encrypts [plainText] with a new random key, used for nothing else.
+  Future<EncryptedNote> encrypt(String plainText, {required int userId}) async {
     try {
-      await _ensureInitialized();
-      final sc = await secretKeyHelper.keyChanger(algorithm, secretKey);
-      modifiedKey = await sc.extractBytes();
-
-      final wand = await algorithm.newCipherWandFromSecretKey(sc);
-      return await wand.encryptString(cotton);
+      await ensureInitialized();
+      final cipher = algorithm;
+      final key = SecretKeyData.random(length: cipher.secretKeyLength);
+      final wand = await cipher.newCipherWandFromSecretKey(key);
+      final box = await wand.encryptString(plainText);
+      final db = await locator<SqfliteService>().initialize();
+      return EncryptedNote(
+        algorithm: cipher.name,
+        box: box,
+        wrappedKey: await _vault.wrap(db, userId, key.bytes),
+      );
     } catch (e) {
       throw CryptoException('Encryption failed', e, 'crypto.encrypt_failed');
     }
@@ -102,10 +89,12 @@ class EncryptorService {
 
   Future<String> decrypt(EncryptBox encryptBox) async {
     try {
-      final al = CipherX.fromName(encryptBox.algorithm);
-      final wand = await al.newCipherWandFromSecretKey(
-        SecretKey(encryptBox.secretKey),
-      );
+      final wrappedKey = encryptBox.wrappedKey;
+      final key = wrappedKey == null
+          ? encryptBox.secretKey
+          : await _vault.unwrap(encryptBox.userId, wrappedKey);
+      final cipher = CipherX.fromName(encryptBox.algorithm);
+      final wand = await cipher.newCipherWandFromSecretKey(SecretKey(key));
 
       return await wand.decryptString(
         SecretBox(
@@ -114,70 +103,10 @@ class EncryptorService {
           mac: Mac(encryptBox.mac),
         ),
       );
+    } on NoteKeyUnavailableException {
+      rethrow;
     } catch (e) {
       throw CryptoException('Decryption failed', e, 'crypto.decrypt_failed');
     }
   }
-
-  Future<void> _ensureInitialized() async {
-    if (!isInitialized) {
-      await initialize();
-    }
-  }
-}
-
-class SecretKeyHelper {
-  Future<SecretKey> createSecretKey() async {
-    return SecretKeyData.random(length: 32);
-  }
-
-  Future<SecretKey> keyChanger(Cipher cipher, SecretKey secretKey) async {
-    if (cipher == AesGcm.with128bits()) {
-      final bytes = await secretKey.extractBytes();
-      final bytes16 = bytes.sublist(0, 16);
-      return SecretKey(bytes16);
-    }
-    return secretKey;
-  }
-}
-
-enum CiphersName { aesGcm, chacha20, xchacha20 }
-
-extension CipherX on Cipher {
-  String get name => toString()
-      .split(RegExp(r'[(.]'))
-      .first
-      .replaceAll('Dart', '')
-      .replaceAll('Browser', '');
-
-  static Cipher fromName(String name) {
-    final normalized = name.replaceAll('Dart', '').replaceAll('Browser', '');
-    switch (normalized) {
-      case 'AesGcm':
-        return AesGcm.with128bits();
-      case 'Chacha20':
-        return Chacha20.poly1305Aead();
-      case 'Xchacha20':
-        return Xchacha20.poly1305Aead();
-      default:
-        throw UnsupportedError('Unknown cipher: $name');
-    }
-  }
-
-  static List<Cipher> get ciphers => [
-        AesGcm.with128bits(),
-        Chacha20.poly1305Aead(),
-        Xchacha20.poly1305Aead(),
-      ];
-}
-
-extension SecretKeyX on SecretKey {
-  Future<String> get asString async => jsonEncode(await extractBytes());
-
-  static SecretKey fromName(String name) =>
-      SecretKey(List<int>.from(jsonDecode(name) as List));
-}
-
-extension SecretKeyDataX on SecretKeyData {
-  static SecretKey fromBytes(List<int> bytes) => SecretKey(List<int>.from(bytes));
 }

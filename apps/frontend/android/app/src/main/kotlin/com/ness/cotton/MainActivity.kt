@@ -1,10 +1,13 @@
-package com.example.cotton
+package com.ness.cotton
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -36,8 +39,9 @@ class MainActivity : FlutterActivity() {
                         val body = call.argument<String>("body") ?: ""
                         val triggerAtMillis = (call.argument<Number>("triggerAtMillis") ?: 0L).toLong()
                         val encryptBoxId = call.argument<Int>("encryptBoxId") ?: -1
+                        val expiresAtMillis = (call.argument<Number>("expiresAtMillis") ?: 0L).toLong()
                         try {
-                            scheduleNotification(id, title, body, triggerAtMillis, encryptBoxId)
+                            scheduleNotification(id, title, body, triggerAtMillis, encryptBoxId, expiresAtMillis)
                             result.success(true)
                         } catch (e: Exception) {
                             result.error("schedule_failed", e.message, null)
@@ -48,8 +52,21 @@ class MainActivity : FlutterActivity() {
                         cancelNotification(id)
                         result.success(true)
                     }
+                    "canScheduleExact" -> result.success(NotificationScheduler.canScheduleExact(this))
+                    "openExactAlarmSettings" -> {
+                        openExactAlarmSettings()
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
+            }
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cotton/app").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "version" -> result.success(appVersion())
+                "openUrl" -> result.success(openUrl(call.arguments as String))
+                else -> result.notImplemented()
             }
         }
 
@@ -95,8 +112,34 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun scheduleNotification(id: Int, title: String, body: String, triggerAtMillis: Long, encryptBoxId: Int) {
-        NotificationScheduler.schedule(this, id, title, body, triggerAtMillis, encryptBoxId)
+    private fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))
+            )
+        } catch (_: ActivityNotFoundException) {
+            // This device has no such screen: reminders stay inexact.
+        }
+    }
+
+    private fun appVersion(): Map<String, Any?> {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        @Suppress("DEPRECATION")
+        val build = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+        return mapOf("name" to info.versionName, "build" to build)
+    }
+
+    /** Opens a web address outside the app. Returns whether something could. */
+    private fun openUrl(url: String): Boolean = try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    }
+
+    private fun scheduleNotification(id: Int, title: String, body: String, triggerAtMillis: Long, encryptBoxId: Int, expiresAtMillis: Long) {
+        NotificationScheduler.schedule(this, id, title, body, triggerAtMillis, encryptBoxId, expiresAtMillis)
     }
 
     private fun cancelNotification(id: Int) {

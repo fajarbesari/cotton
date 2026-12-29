@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:cotton/core/utils/extensions_build_context.dart';
 import 'package:cotton/l10n/app_localization.dart';
@@ -26,7 +26,8 @@ class CreatePinScreen extends HookConsumerWidget {
       if (!isValid) return;
       await notifier.createPin(pin.value);
       if (!context.mounted) return;
-      final created = ref.read(currentUserControllerProvider).value?.pin != null;
+      final created =
+          ref.read(currentUserControllerProvider).value?.pin != null;
       if (created) {
         context.showSnackBar(l10n?.pinSaved ?? 'PIN saved.');
         if (context.canPop()) {
@@ -35,72 +36,91 @@ class CreatePinScreen extends HookConsumerWidget {
           context.go('/cotton');
         }
       } else {
-        context.showSnackBar(l10n?.pinSaveError ?? "Couldn't save PIN. Try again.");
+        context.showSnackBar(
+          l10n?.pinSaveError ?? "Couldn't save PIN. Try again.",
+        );
       }
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n?.createPinTitle ?? 'Create PIN'),
-      ),
+      appBar: AppBar(title: Text(l10n?.createPinTitle ?? 'Create PIN')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: Padding(
               padding: const EdgeInsets.all(24.0),
+              // The button stays above the keyboard; the rest scrolls.
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 72,
+                              height: 72,
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.12,
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Icon(
+                                Icons.lock_outline_rounded,
+                                color: p.primaryOnSurface,
+                                size: 34,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            l10n?.createPinHeadline ?? 'Protect your vault',
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(
+                                  color: p.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            l10n?.createPinBody ??
+                                'Create a 7-digit PIN to unlock your encrypted notes.',
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: p.textSecondary),
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            l10n?.createPinLabel ?? '7-digit PIN',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
+                                  color: p.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                          const SizedBox(height: 12),
+                          CottonPinInput(
+                            length: 7,
+                            autofocus: true,
+                            semanticLabel:
+                                l10n?.createPinLabel ?? '7-digit PIN',
+                            onChanged: (value) => pin.value = value,
+                            onSubmitted: (_) => unawaited(onSubmitPin()),
+                          ),
+                          const SizedBox(height: 16),
+                          CottonInlineAlert(
+                            type: CottonInlineAlertType.info,
+                            message:
+                                l10n?.createPinWarning ??
+                                "This PIN also works on your other devices. It is encrypted before it syncs. Keep it safe.",
+                          ),
+                        ],
                       ),
-                      child: Icon(Icons.lock_outline_rounded,
-                          color: p.primaryOnSurface, size: 34),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    l10n?.createPinHeadline ?? 'Protect your vault',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        color: p.textPrimary, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n?.createPinBody ??
-                        'Create a 7-digit PIN to unlock encrypted notes on this device.',
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyMedium
-                        ?.copyWith(color: p.textSecondary),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    l10n?.createPinLabel ?? '7-digit PIN',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: p.textPrimary, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 12),
-                  CottonPinInput(
-                    length: 7,
-                    obscureText: true,
-                    onChanged: (value) => pin.value = value,
-                    onCompleted: (value) {
-                      pin.value = value;
-                    },
-                  ),
                   const SizedBox(height: 16),
-                  CottonInlineAlert(
-                    type: CottonInlineAlertType.info,
-                    message: l10n?.createPinWarning ??
-                        "This PIN is used only on this device. Keep it safe.",
-                  ),
-                  const Spacer(),
                   CottonButton(
                     label: l10n?.savePin ?? 'Save PIN',
                     icon: Icons.lock_outline_rounded,

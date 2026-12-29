@@ -170,7 +170,7 @@ abstract class AppLocalizations {
   /// label legale and lisence
   ///
   /// In en, this message translates to:
-  /// **'? 2026 Cotton. All rights reserved.'**
+  /// **'© 2026 Cotton. All rights reserved.'**
   String get applicationLegalese;
 
   /// label error password validation
@@ -958,13 +958,13 @@ abstract class AppLocalizations {
   /// No description provided for @fiveMinuteWarning.
   ///
   /// In en, this message translates to:
-  /// **'You?ll have 5 minutes to decrypt before the note is permanently erased.'**
+  /// **'You\'ll have 5 minutes to decrypt before the note is permanently erased.'**
   String get fiveMinuteWarning;
 
   /// No description provided for @decryptBeforeErased.
   ///
   /// In en, this message translates to:
-  /// **'Decrypt before it?s erased'**
+  /// **'Decrypt before it\'s erased'**
   String get decryptBeforeErased;
 
   /// No description provided for @autoErasesIn.
@@ -1080,6 +1080,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server couldn\'t sign you in right now. Try again in a few minutes.'**
   String get loginErrorServer;
+
+  /// No description provided for @loginErrorDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This account has been disabled. Contact the people who run this service.'**
+  String get loginErrorDisabled;
 
   /// No description provided for @loginErrorSession.
   ///
@@ -1288,7 +1294,7 @@ abstract class AppLocalizations {
   /// No description provided for @createPinBody.
   ///
   /// In en, this message translates to:
-  /// **'Create a 7-digit PIN to unlock encrypted notes on this device.'**
+  /// **'Create a 7-digit PIN to unlock your encrypted notes.'**
   String get createPinBody;
 
   /// No description provided for @createPinLabel.
@@ -1306,7 +1312,7 @@ abstract class AppLocalizations {
   /// No description provided for @createPinWarning.
   ///
   /// In en, this message translates to:
-  /// **'This PIN is used only on this device. Keep it safe.'**
+  /// **'This PIN also works on your other devices. It is encrypted before it syncs. Keep it safe.'**
   String get createPinWarning;
 
   /// No description provided for @savePin.
@@ -1516,7 +1522,7 @@ abstract class AppLocalizations {
   /// No description provided for @createNoteTrust.
   ///
   /// In en, this message translates to:
-  /// **'Your note will be encrypted and stored only on this device.'**
+  /// **'Your note is encrypted on this device before it is saved or synced.'**
   String get createNoteTrust;
 
   /// No description provided for @secretNoteLabel.
@@ -1690,7 +1696,7 @@ abstract class AppLocalizations {
   /// No description provided for @recycleInfo.
   ///
   /// In en, this message translates to:
-  /// **'Notes here stay on this device until you delete them permanently.'**
+  /// **'Notes here can be restored until you delete them permanently.'**
   String get recycleInfo;
 
   /// No description provided for @recycleEmptyTitle.
@@ -1738,7 +1744,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteForeverBody.
   ///
   /// In en, this message translates to:
-  /// **'This can\'t be undone. The note will be removed from this device.'**
+  /// **'This can\'t be undone. The note will be removed from all your devices.'**
   String get deleteForeverBody;
 
   /// No description provided for @deletedForeverSuccess.
@@ -1770,18 +1776,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'App'**
   String get appSection;
-
-  /// No description provided for @nameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Name'**
-  String get nameLabel;
-
-  /// No description provided for @notSet.
-  ///
-  /// In en, this message translates to:
-  /// **'Not set'**
-  String get notSet;
 
   /// No description provided for @pinStatusLabel.
   ///
@@ -1837,60 +1831,6 @@ abstract class AppLocalizations {
   /// **'Sign out'**
   String get signOut;
 
-  /// No description provided for @editProfile.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit profile'**
-  String get editProfile;
-
-  /// No description provided for @saveChanges.
-  ///
-  /// In en, this message translates to:
-  /// **'Save changes'**
-  String get saveChanges;
-
-  /// No description provided for @profileUpdated.
-  ///
-  /// In en, this message translates to:
-  /// **'Profile updated.'**
-  String get profileUpdated;
-
-  /// No description provided for @profileUpdateFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t update profile. Try again.'**
-  String get profileUpdateFailed;
-
-  /// No description provided for @firstNameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'First name'**
-  String get firstNameLabel;
-
-  /// No description provided for @lastNameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Last name'**
-  String get lastNameLabel;
-
-  /// No description provided for @optional.
-  ///
-  /// In en, this message translates to:
-  /// **'Optional'**
-  String get optional;
-
-  /// No description provided for @usernameHelper.
-  ///
-  /// In en, this message translates to:
-  /// **'Use a name you\'ll recognize.'**
-  String get usernameHelper;
-
-  /// No description provided for @nameValidation.
-  ///
-  /// In en, this message translates to:
-  /// **'Name can only contain letters and spaces.'**
-  String get nameValidation;
-
   /// No description provided for @usernameMinValidation.
   ///
   /// In en, this message translates to:
@@ -1912,7 +1852,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensitiveKeyWarning.
   ///
   /// In en, this message translates to:
-  /// **'Your encryption key is stored locally on this device. Changing it may make older notes unreadable.'**
+  /// **'The algorithm applies to new notes. Notes you already have keep theirs, and still open.'**
   String get sensitiveKeyWarning;
 
   /// No description provided for @algorithmHelper.
@@ -1960,7 +1900,7 @@ abstract class AppLocalizations {
   /// No description provided for @generateKeyBody.
   ///
   /// In en, this message translates to:
-  /// **'A new key will be stored on this device. Make sure you understand the impact before continuing.'**
+  /// **'All your notes on this device will be locked with the new key. They still open as before.'**
   String get generateKeyBody;
 
   /// No description provided for @newKeyGenerated.
@@ -2188,8 +2128,20 @@ abstract class AppLocalizations {
   /// Sync card text when the sync was skipped without a stated reason
   ///
   /// In en, this message translates to:
-  /// **'Another sync was already running, or this device isn\'t signed in to sync. Try again, and sign in again if this keeps happening.'**
+  /// **'Another sync was already running. Try again in a moment.'**
   String get syncSkippedMessage;
+
+  /// Sync status: the account has no session with the sync service on this device
+  ///
+  /// In en, this message translates to:
+  /// **'Not signed in to sync'**
+  String get syncSignedOutTitle;
+
+  /// Explains how to start syncing
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again while you\'re online to start syncing. Until then your notes stay on this device only.'**
+  String get syncSignedOutMessage;
 
   /// Sync card title when the session could not be renewed
   ///
@@ -2268,6 +2220,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only encrypted data is synced. Your secret key is never sent unencrypted.'**
   String get syncPrivacy;
+
+  /// Shown when a note could not be decrypted
+  ///
+  /// In en, this message translates to:
+  /// **'Please go back and try again.'**
+  String get couldNotUnlockNoteBody;
+
+  /// Shown when a note cannot be opened because its key is gone
+  ///
+  /// In en, this message translates to:
+  /// **'The key for this note is no longer on this device. If the note was synced, it comes back after the next sync.'**
+  String get noteKeyMissingBody;
+
+  /// Above the encryption key
+  ///
+  /// In en, this message translates to:
+  /// **'This key locks your notes on this device. It stays in secure storage, so Reveal shows only its fingerprint.'**
+  String get keyDontShare;
+
+  /// Asks for Android's exact alarm permission
+  ///
+  /// In en, this message translates to:
+  /// **'Get reminders on time?'**
+  String get exactReminderTitle;
+
+  /// Explains Android's exact alarm permission
+  ///
+  /// In en, this message translates to:
+  /// **'Android may deliver reminders late, after the 5-minute unlock window has closed. Allow alarms and reminders for Cotton to get them on time.'**
+  String get exactReminderBody;
+
+  /// Declines an optional permission
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get notNow;
+
+  /// Opens the Android settings
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get openSettings;
+
+  /// Title of the notification 10 minutes before a note is ready
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled note'**
+  String get reminderSoonTitle;
+
+  /// Notification 10 minutes before a note is ready
+  ///
+  /// In en, this message translates to:
+  /// **'A scheduled note will be ready to decrypt in 10 minutes.'**
+  String get reminderSoonBody;
+
+  /// Title of the notification when a note is ready
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled note ready'**
+  String get reminderReadyTitle;
+
+  /// Notification when a note is ready; time is when it is erased
+  ///
+  /// In en, this message translates to:
+  /// **'Open it before {time}. After that it is permanently erased.'**
+  String reminderReadyBody(String time);
+
+  /// Label of the installed app version
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get versionLabel;
+
+  /// Title when a newer app can be downloaded
+  ///
+  /// In en, this message translates to:
+  /// **'Update available'**
+  String get updateAvailableTitle;
+
+  /// How to update; version is the new one
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is ready. Download it in your browser, then open the file to install it. Your notes stay on this device.'**
+  String updateAvailableBody(String version);
+
+  /// Button that downloads the new app
+  ///
+  /// In en, this message translates to:
+  /// **'Download update'**
+  String get downloadUpdate;
+
+  /// Under the version when there is nothing newer
+  ///
+  /// In en, this message translates to:
+  /// **'You have the latest version.'**
+  String get appUpToDate;
+
+  /// Under the version when the server could not be asked
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check for updates.'**
+  String get updateCheckFailed;
+
+  /// Shown when no browser could open the download
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the download. Open this address in a browser: {url}'**
+  String updateOpenFailed(String url);
 }
 
 class _AppLocalizationsDelegate

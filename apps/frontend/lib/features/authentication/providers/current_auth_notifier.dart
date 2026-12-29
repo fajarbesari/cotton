@@ -15,7 +15,6 @@ enum AuthGuard {
     '/validatePin',
     '/profile',
     '/profile/privacyPolicy',
-    '/profile/modifyProfile',
     '/profile/modifyEncryptor',
     '/profile/logout',
     '/elapsedEncryptBox',

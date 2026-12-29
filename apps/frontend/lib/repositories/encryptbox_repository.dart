@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../core/exceptions/cotton_exception.dart';
 import '../core/locator_service.dart';
+import '../core/utils/utc_date.dart';
 import '../features/cotton/domain/entities/encryptbox.dart';
 import '../services/sqflite_service.dart';
 
@@ -15,6 +16,22 @@ class EncryptBoxRepository {
 
   static const _entityEncryptBox = 'encryptbox';
   static const _opDestroy = 'destroy';
+
+  /// A time for a change to [row] that is later than the previous change, also
+  /// when that was made by a device whose clock runs ahead of this one.
+  static DateTime _nextChange(Map<String, dynamic> row) {
+    final now = DateTime.now().toUtc();
+    final updatedAt = row['updatedAt'];
+    final last = updatedAt is String ? DateTime.tryParse(updatedAt) : null;
+    return last == null || now.isAfter(last)
+        ? now
+        : last.toUtc().add(_justAfter);
+  }
+
+  /// Orders `deletedAt` and `updatedAt`, which tells other devices whether a
+  /// note is in the recycle bin (deletedAt is later) or was deleted forever
+  /// (updatedAt is later).
+  static const _justAfter = Duration(milliseconds: 1);
 
   Future<List<EncryptBox>> get(int userId) async {
     try {
@@ -73,7 +90,7 @@ class EncryptBoxRepository {
       final find = records.where((e) => e['id'] == id).toList();
       if (find.isEmpty) return null;
 
-      final now = DateTime.now().toUtc().toIso8601String();
+      final now = _nextChange(find.first).toIso8601String();
       final maybeRestored = EncryptBoxDbX.fromDbMap(find.first).copyWith(deletedAt: null);
       final map = maybeRestored.toDbMap();
       map['updatedAt'] = now;
@@ -130,8 +147,10 @@ class EncryptBoxRepository {
       final find = record.where((e) => e['id'] == id).toList();
       if (find.isEmpty) return null;
 
-      final now = DateTime.now().toUtc();
-      final deleted = EncryptBoxDbX.fromDbMap(find.first).copyWith(deletedAt: now);
+      final now = _nextChange(find.first);
+      final deleted = EncryptBoxDbX.fromDbMap(
+        find.first,
+      ).copyWith(deletedAt: now.add(_justAfter));
       final map = deleted.toDbMap();
       map['updatedAt'] = now.toIso8601String();
       final deletedEncryptbox = await _sqfliteService.update(
@@ -182,12 +201,18 @@ class EncryptBoxRepository {
         }
 
         final existing = rows.first;
-        final now = DateTime.now().toUtc();
-        final nowIso = now.toIso8601String();
+        var now = _nextChange(existing);
         final existingDeletedAt = existing['deletedAt'];
-        final deletedAtIso = (existingDeletedAt is String && existingDeletedAt.isNotEmpty)
-            ? existingDeletedAt
-            : nowIso;
+        final String deletedAtIso;
+        if (existingDeletedAt is String && existingDeletedAt.isNotEmpty) {
+          deletedAtIso = existingDeletedAt;
+          final inBinSince = DateTime.parse(existingDeletedAt);
+          if (!now.isAfter(inBinSince)) now = inBinSince.toUtc().add(_justAfter);
+        } else {
+          deletedAtIso = now.toIso8601String();
+          now = now.add(_justAfter);
+        }
+        final nowIso = now.toIso8601String();
 
         // Mark tombstoned + bump updatedAt so this delete wins via LWW.
         final updated = Map<String, dynamic>.from(existing);
@@ -278,8 +303,8 @@ class EncryptBoxRepository {
       'cipherText': _decodeBytes(row['cipherText']),
       'nonce': _decodeBytes(row['nonce']),
       'mac': _decodeBytes(row['mac']),
-      'latestDecryptionAt': row['latestDecryptionAt'],
-      'scheduleAt': row['scheduleAt'],
+      'latestDecryptionAt': utcDate(row['latestDecryptionAt']),
+      'scheduleAt': utcDate(row['scheduleAt']),
       'deletedAt': deletedAtIso,
       'reminderEnabled': (row['reminderEnabled'] as int?) != 0,
       'updatedAt': updatedAtIso,
@@ -351,6 +376,7 @@ class EncryptBoxRepository {
         nonce: updatedEncryptBox.nonce,
         mac: updatedEncryptBox.mac,
         secretKey: updatedEncryptBox.secretKey,
+        wrappedKey: updatedEncryptBox.wrappedKey,
         latestDecryptionAt: updatedEncryptBox.latestDecryptionAt,
         scheduleAt: updatedEncryptBox.scheduleAt,
         deletedAt: updatedEncryptBox.deletedAt,

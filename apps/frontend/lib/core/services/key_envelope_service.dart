@@ -91,9 +91,33 @@ class KeyEnvelopeService {
     );
   }
 
+  /// Encrypts a profile setting with the AMK. [context] names the setting, so
+  /// that the server cannot pass one off as another.
+  Future<WrappedBlob> seal({
+    required List<int> plainBytes,
+    required List<int> amkBytes,
+    required String context,
+  }) => _encryptBytes(
+    plainBytes: plainBytes,
+    secretKey: SecretKey(amkBytes),
+    aad: utf8.encode(context),
+  );
+
+  /// Decrypts what [seal] encrypted for the same [context].
+  Future<List<int>> open({
+    required WrappedBlob sealed,
+    required List<int> amkBytes,
+    required String context,
+  }) => _decryptBytes(
+    wrapped: sealed,
+    secretKey: SecretKey(amkBytes),
+    aad: utf8.encode(context),
+  );
+
   Future<WrappedBlob> _encryptBytes({
     required List<int> plainBytes,
     required SecretKey secretKey,
+    List<int> aad = const [],
   }) async {
     final algo = AesGcm.with256bits();
     final nonce = _randomBytes(nonceLength);
@@ -101,6 +125,7 @@ class KeyEnvelopeService {
       plainBytes,
       secretKey: secretKey,
       nonce: nonce,
+      aad: aad,
     );
     return WrappedBlob(
       nonceB64: base64Encode(box.nonce),
@@ -112,6 +137,7 @@ class KeyEnvelopeService {
   Future<List<int>> _decryptBytes({
     required WrappedBlob wrapped,
     required SecretKey secretKey,
+    List<int> aad = const [],
   }) async {
     final algo = AesGcm.with256bits();
     final box = SecretBox(
@@ -119,7 +145,7 @@ class KeyEnvelopeService {
       nonce: base64Decode(wrapped.nonceB64),
       mac: Mac(base64Decode(wrapped.macB64)),
     );
-    final clear = await algo.decrypt(box, secretKey: secretKey);
+    final clear = await algo.decrypt(box, secretKey: secretKey, aad: aad);
     return List<int>.from(clear);
   }
 

@@ -413,6 +413,10 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
 
     final normalized = username.trim().toLowerCase();
     final admin = db.findAdminUserByUsername(normalized);
+    // Always checked, so an unknown or disabled account takes as long.
+    final passwordOk = wantsPasswordless ||
+        verifyAdminPassword(
+            password as String, admin?.passwordHash ?? unknownAdminHash);
     if (admin == null || admin.isDisabled) {
       writeAdminAuditLog(
         db,
@@ -433,7 +437,7 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     }
 
     if (!wantsPasswordless) {
-      if (password is! String || !verifyAdminPassword(password, admin.passwordHash)) {
+      if (!passwordOk) {
         writeAdminAuditLog(
           db,
           request,
@@ -1321,6 +1325,8 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
     return jsonResponse({
       'ok': true,
       'remaining': remaining,
+      // Not every role may read /config.
+      'required': config.adminMfaRequired,
     });
   });
 
@@ -2270,6 +2276,8 @@ void registerAdminRoutes(Router router, AppDb db, AppConfig config) {
 
     if (target.id == actorId) return useOwnAccount();
     db.resetAdminMfaState(target.id);
+    // A passkey is a second step too, and may be on the same lost phone.
+    db.revokeAllAdminWebAuthnCredentials(target.id);
     db.revokeAllAdminSessionsForUser(target.id);
     db.clearAdminPendingLoginsForUser(target.id);
     db.clearAdminWebAuthnChallengesForUser(target.id);

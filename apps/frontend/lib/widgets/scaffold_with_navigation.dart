@@ -1,7 +1,6 @@
 // for implementing shell route, persisted navbar
 import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/presentation/screens/modify_encryptor_screen.dart';
-import 'package:cotton/features/profile/presentation/screens/modify_profile_screen.dart';
 import 'package:cotton/features/profile/presentation/screens/profile_screen.dart';
 import 'package:cotton/features/profile/presentation/widgets/about_lisence_dialog.dart';
 import 'package:cotton/features/profile/presentation/widgets/logout_dialog.dart';
@@ -73,7 +72,14 @@ class _ScaffoldWithNavigationState extends State<ScaffoldWithNavigation> {
                   selectedIndex: widget.statefulNavigationShell.currentIndex,
                   onItemSelected: widget.statefulNavigationShell.goBranch,
                 ),
-                Expanded(child: widget.statefulNavigationShell),
+                // Pages block the semantics of everything painted before
+                // them. Their own container keeps the sidebar readable.
+                Expanded(
+                  child: Semantics(
+                    container: true,
+                    child: widget.statefulNavigationShell,
+                  ),
+                ),
               ],
             ),
           );
@@ -141,10 +147,6 @@ final List<NavigationBottomBar> navbar = [
       GoRoute(
         path: '/aboutAndLisence',
         builder: (context, state) => AboutAndLisenceDialog(),
-      ),
-      GoRoute(
-        path: '/modifyProfile',
-        builder: (context, state) => ModifyProfileScreen(),
       ),
       GoRoute(
         path: '/modifyEncryptor',

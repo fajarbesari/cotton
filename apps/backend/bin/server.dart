@@ -20,10 +20,12 @@ import 'package:cotton_backend/src/middleware/request_id.dart';
 import 'package:cotton_backend/src/middleware/request_log.dart';
 import 'package:cotton_backend/src/middleware/security_headers.dart';
 import 'package:cotton_backend/src/routes/admin_routes.dart';
+import 'package:cotton_backend/src/routes/app_routes.dart';
 import 'package:cotton_backend/src/routes/auth_routes.dart';
 import 'package:cotton_backend/src/routes/encryptbox_routes.dart';
 import 'package:cotton_backend/src/routes/health_routes.dart';
 import 'package:cotton_backend/src/routes/keys_routes.dart';
+import 'package:cotton_backend/src/routes/settings_routes.dart';
 import 'package:cotton_backend/src/routes/sync_routes.dart';
 
 Future<void> main(List<String> args) async {
@@ -57,7 +59,7 @@ Future<void> main(List<String> args) async {
             'service': 'cotton-backend',
             'status': 'ok',
             'docs':
-                '/health, /ready, /metrics, /api/auth/*, /api/encryptboxes, /v1/sync/*',
+                '/health, /ready, /metrics, /api/app/*, /api/auth/*, /api/encryptboxes, /v1/sync/*',
           }));
 
   registerHealthRoutes(router, db: db);
@@ -91,6 +93,8 @@ Future<void> main(List<String> args) async {
           ),
   );
 
+  registerAppRoutes(router, androidApp: config.androidApp);
+
   // Protected API (requires Bearer access token).
   final protected = Router(
     notFoundHandler: (Request request) =>
@@ -100,6 +104,7 @@ Future<void> main(List<String> args) async {
   registerAuthSessionRoutes(protected, db);
   registerSyncRoutes(protected, db);
   registerKeyRoutes(protected, db);
+  registerSettingsRoutes(protected, db);
   router.mount('/api/',
       Pipeline().addMiddleware(requireAuth(db)).addHandler(protected.call));
   // v1 sync alias (also protected).

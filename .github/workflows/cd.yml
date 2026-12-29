@@ -28,10 +28,22 @@ env:
   REGISTRY: ghcr.io
   # Public origin compiled into the web app and the APK.
   PUBLIC_BASE_URL: https://plung.squidward.fly
+  # Keep the same as in ci.yaml.
+  FLUTTER_VERSION: '3.50.4'
+  # SHA-256 of the release signing certificate (public). Android refuses an
+  # update signed with another key, so the build stops when it differs.
+  ANDROID_CERT_SHA256: a31b47f2285c811a61608fefcd9c25c8d3b8d0db2d377de1fd555408d5e6ae22
 
 jobs:
+  tests:
+    name: Tests
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yaml
+
   build-and-push:
     name: Build & push images
+    needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -40,7 +52,7 @@ jobs:
       admin_web_image: ${{ steps.names.outputs.admin_web }}
       landing_page_image: ${{ steps.names.outputs.landing_page }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Compute image names (lowercase)
         id: names
@@ -74,7 +86,7 @@ jobs:
           fi
 
       - name: Set up Java (Android build)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -83,7 +95,31 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+
+      - name: Prepare the Android signing key
+        shell: bash
+        working-directory: apps/frontend/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [ -n "${!v}" ] || { echo "::error::Missing the ANDROID_$v secret"; exit 1; }
+          done
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > app/upload-keystore.jks
+          # A backslash starts an escape in a properties file.
+          {
+            printf 'storeFile=upload-keystore.jks\n'
+            printf 'storePassword=%s\n' "${KEYSTORE_PASSWORD//\\/\\\\}"
+            printf 'keyAlias=%s\n' "${KEY_ALIAS//\\/\\\\}"
+            printf 'keyPassword=%s\n' "${KEY_PASSWORD//\\/\\\\}"
+          } > key.properties
 
       - name: Build Android APK (release)
         shell: bash
@@ -101,8 +137,26 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "../../dist/apk/cotton-release-${{ steps.meta_tag.outputs.version }}.apk"
           ls -lh ../../dist/apk/
 
+      - name: Check the APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          certs="$("$apksigner" verify --print-certs dist/apk/cotton.apk)"
+          actual="$(sed -n 's/.*certificate SHA-256 digest: //p' <<<"$certs" | sort -u)"
+          if [ "$actual" != "$ANDROID_CERT_SHA256" ]; then
+            echo "::error::The APK is signed with another key (${actual:-none}), so it could not update installed apps"
+            exit 1
+          fi
+          echo "Signed with the release key."
+
+      - name: Remove the Android signing key
+        if: always()
+        shell: bash
+        run: rm -f apps/frontend/android/key.properties apps/frontend/android/app/upload-keystore.jks
+
       - name: Upload Android APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cotton-android-apk-${{ steps.meta_tag.outputs.short_sha }}
           path: dist/apk/
@@ -110,7 +164,7 @@ jobs:
 
       - name: Attach APK to GitHub Release (tagged releases)
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/apk/cotton.apk
@@ -139,10 +193,10 @@ jobs:
           bash ../../deploy/fingerprint-web.sh ../landing_page/public/app
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -150,7 +204,7 @@ jobs:
 
       - name: Docker metadata (backend)
         id: meta_backend
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ steps.names.outputs.backend }}
           tags: |
@@ -163,7 +217,7 @@ jobs:
 
       - name: Docker metadata (admin web)
         id: meta_admin_web
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ steps.names.outputs.admin_web }}
           tags: |
@@ -176,7 +230,7 @@ jobs:
 
       - name: Docker metadata (landing page)
         id: meta_landing_page
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ steps.names.outputs.landing_page }}
           tags: |
@@ -188,11 +242,15 @@ jobs:
             type=semver,pattern={{major}}
 
       - name: Build & push backend image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: apps/backend
           file: apps/backend/Dockerfile
           push: true
+          # The APK in the landing page image, for "update available" in the app.
+          build-args: |
+            ANDROID_APP_VERSION=${{ steps.meta_tag.outputs.build_name }}
+            ANDROID_APP_BUILD=${{ steps.meta_tag.outputs.build_number }}
           tags: ${{ steps.meta_backend.outputs.tags }}
           labels: ${{ steps.meta_backend.outputs.labels }}
           cache-from: type=gha,scope=cotton-backend
@@ -200,7 +258,7 @@ jobs:
           provenance: false
 
       - name: Build & push admin web image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: apps/admin_web
           file: apps/admin_web/Dockerfile
@@ -212,7 +270,7 @@ jobs:
           provenance: false
 
       - name: Build & push landing page image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: apps/landing_page
           file: apps/landing_page/Dockerfile
@@ -239,7 +297,7 @@ jobs:
           EOF
 
       - name: Upload deploy bundle artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cotton-deploy-${{ steps.meta_tag.outputs.short_sha }}
           path: dist/cotton-deploy/
@@ -271,13 +329,14 @@ jobs:
     name: Configure Cloudflare Tunnel route (prod)
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/prod') || (github.event_name == 'workflow_dispatch' && inputs.deploy == true)
+    needs: build-and-push
+    if: github.ref == 'refs/heads/prod' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
     environment: production
     concurrency:
       group: cotton-production-tunnel-route
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Configure public hostname route (idempotent)
         env:
@@ -376,16 +435,22 @@ jobs:
 
       - name: Install cloudflared
         shell: bash
+        env:
+          # The checksums belong to this version: change them together.
+          CLOUDFLARED_VERSION: 2026.12.2
+          SHA256_AMD64: 758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2
+          SHA256_ARM64: 4dcab96c353485a9b7f3919c2762f2875560553469460c821a696b6f16e2d947
         run: |
           set -euo pipefail
           arch="$(uname -m)"
           case "$arch" in
-            x86_64|amd64) pkg="cloudflared-linux-amd64" ;;
-            aarch64|arm64) pkg="cloudflared-linux-arm64" ;;
+            x86_64|amd64) pkg="cloudflared-linux-amd64"; sum="$SHA256_AMD64" ;;
+            aarch64|arm64) pkg="cloudflared-linux-arm64"; sum="$SHA256_ARM64" ;;
             *) echo "::error::Unsupported runner arch: $arch"; exit 1 ;;
           esac
-          curl -fsSL "https://github.com/cloudflare/cloudflared/releases/latest/download/${pkg}" -o /usr/local/bin/cloudflared
-          chmod +x /usr/local/bin/cloudflared
+          curl -fsSL "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/${pkg}" -o /tmp/cloudflared
+          echo "$sum  /tmp/cloudflared" | sha256sum -c -
+          install -m 755 /tmp/cloudflared /usr/local/bin/cloudflared
           cloudflared --version
 
       - name: Prepare SSH key and known_hosts

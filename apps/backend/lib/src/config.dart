@@ -50,6 +50,9 @@ class AppConfig {
   final String appEnv;
   // Image tag the container was started from, shown in the admin console.
   final String? version;
+  // The Android app that belongs to this server, set by CD in the image. Null
+  // when there is none to offer.
+  final ({String version, int build})? androidApp;
   final String logFormat; // 'text' | 'json'
   final String? metricsToken;
   final String rateLimitStore; // 'memory' | 'redis'
@@ -112,6 +115,7 @@ class AppConfig {
     required this.databaseUrl,
     required this.appEnv,
     this.version,
+    this.androidApp,
     required this.logFormat,
     required this.metricsToken,
     required this.rateLimitStore,
@@ -507,6 +511,15 @@ class AppConfig {
       windowSeconds: readInt('RATE_LIMIT_EMAIL_WINDOW_SECONDS', '3600', min: 1),
     );
 
+    final androidVersion = readOptional('ANDROID_APP_VERSION');
+    final androidApp =
+        androidVersion == null || readOptional('ANDROID_APP_BUILD') == null
+            ? null
+            : (
+                version: androidVersion,
+                build: readInt('ANDROID_APP_BUILD', '', min: 1),
+              );
+
     return AppConfig(
       port: port,
       corsOrigin: corsOrigin,
@@ -523,6 +536,7 @@ class AppConfig {
       databaseUrl: databaseUrl,
       appEnv: appEnv,
       version: readOptional('IMAGE_TAG'),
+      androidApp: androidApp,
       logFormat: logFormat,
       metricsToken: metricsToken,
       rateLimitStore: rateLimitStore,

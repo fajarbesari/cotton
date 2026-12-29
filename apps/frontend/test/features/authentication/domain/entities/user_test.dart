@@ -46,6 +46,16 @@ void main() {
       expect(user.fullname, '');
     });
 
+    test('the username is separate from the email', () {
+      const user = User(
+        login: Login(username: 'zoe.l@example.com', password: 'y'),
+      );
+      expect(user.email, 'zoe.l@example.com');
+      expect(user.displayName, 'zoe.l');
+      expect(sample().email, isNull);
+      expect(sample().displayName, 'alice');
+    });
+
     test('negative: malformed login json throws', () {
       final map = sample().toDbMap();
       map['login'] = '{bad json';

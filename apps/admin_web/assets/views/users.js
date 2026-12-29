@@ -1,7 +1,7 @@
 import { api, session } from '../api.js';
 import { exactTime, number, plural } from '../format.js';
 import {
-  askFirst, announce, backLink, badge, button, card, copyRow, emptyState, facts, field, fill, h, icon, linkButton, notice,
+  askFirst, announce, backLink, badge, button, card, copyRow, emptyState, facts, field, fill, h, icon, lastPage, linkButton, notice,
   pageHead, pager, table, time, toast,
 } from '../ui.js';
 
@@ -44,9 +44,14 @@ export function users({ query, signal, go }) {
       signal,
       load: () => api(`/users?${params}`, { signal }),
       render: ({ items, total }) => {
+        const last = lastPage({ total, limit: LIMIT, offset, count: items.length });
+        if (last) {
+          go({ ...current, page: last }, { replace: true });
+          return null;
+        }
         announce(`${plural(total ?? items.length, 'user')} found`);
         if (!items.length) {
-          return current.q || current.status || offset
+          return current.q || current.status
             ? emptyState('No user matches', 'Check the spelling, or search with fewer letters. Someone who has not verified their email yet is under Registrations.',
               h('div', { class: 'actions center' }, button('Clear search', { onclick: () => go({}) }), linkButton('Look in registrations', `#/registrations${current.q ? `?q=${encodeURIComponent(current.q)}` : ''}`)))
             : emptyState('No users yet', 'People appear here after they register and verify their email.');

@@ -1,6 +1,7 @@
 ﻿import 'dart:async';
 import 'dart:convert';
 
+import 'package:cotton/core/utils/email.dart';
 import 'package:http/http.dart' as http;
 
 class CottonApiException implements Exception {
@@ -54,6 +55,10 @@ class CottonApiClient {
   String? _sessionId;
   Future<bool>? _refreshInFlight;
 
+  /// Runs around each refresh, to save the new tokens and to keep other browser
+  /// tabs from using the same refresh token.
+  Future<bool> Function(Future<bool> Function() refresh)? refreshGuard;
+
   void setToken(String? token) => _token = token;
   void setRefreshToken(String? token) => _refreshToken = token;
   void setSessionId(String? sessionId) => _sessionId = sessionId;
@@ -71,6 +76,28 @@ class CottonApiClient {
 
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
 
+  /// Who signs in. Accounts from before email sign-in have a plain username,
+  /// and servers from before the `email` field read only `username`.
+  Map<String, String> _identifier(String username) => {
+    'email': ?normalizeEmail(username),
+    'username': username,
+  };
+
+  /// The newest Android app the server offers, or null when it offers none.
+  Future<({String version, int build, Uri url})?> latestAndroidApp() async {
+    final res = await _client
+        .get(_uri('/api/app/android/latest'))
+        .timeout(const Duration(seconds: 10));
+    // Servers from before this question ask for a sign-in instead.
+    if (res.statusCode == 404 || res.statusCode == 401) return null;
+    final data = _decode(res);
+    return (
+      version: data['version'] as String,
+      build: data['build'] as int,
+      url: Uri.parse(baseUrl).resolve(data['url'] as String),
+    );
+  }
+
   /// With [emailVerification], the backend may answer that it sent a code; see
   /// [verifyRegistration].
   Future<Map<String, dynamic>> register({
@@ -84,7 +111,7 @@ class CottonApiClient {
       _uri('/api/auth/register'),
       headers: _headers(jsonBody: true),
       body: jsonEncode({
-        'username': username,
+        ..._identifier(username),
         'password': password,
         if (emailVerification) 'emailVerification': true,
         'deviceId': ?deviceId,
@@ -129,7 +156,7 @@ class CottonApiClient {
       _uri('/api/auth/login'),
       headers: _headers(jsonBody: true),
       body: jsonEncode({
-        'username': username,
+        ..._identifier(username),
         'password': password,
         'deviceId': ?deviceId,
         'deviceName': ?deviceName,
@@ -158,7 +185,11 @@ class CottonApiClient {
   }
 
   Future<bool> refreshSession() {
-    _refreshInFlight ??= _doRefreshSession().whenComplete(() {
+    final guard = refreshGuard;
+    _refreshInFlight ??= (guard == null
+            ? _doRefreshSession()
+            : guard(_doRefreshSession))
+        .whenComplete(() {
       _refreshInFlight = null;
     });
     return _refreshInFlight!;
@@ -342,6 +373,33 @@ class CottonApiClient {
     final data = _decode(res);
     _assertCiphertextOnly(data);
     return data;
+  }
+
+  /// The encrypted profile settings that changed after revision [after], or
+  /// null when the backend is too old to keep them.
+  Future<Map<String, dynamic>?> getSettings({int after = 0}) async {
+    final res = await _authorizedGet('/api/settings?after=$after');
+    if (res.statusCode == 404) return null;
+    final data = _decode(res);
+    _assertNoForbiddenInItems(data['items']);
+    return data;
+  }
+
+  /// Stores one encrypted profile setting. Returns what the backend has now:
+  /// when a newer one was there already, that one and `accepted` false.
+  Future<({Map<String, dynamic> item, bool accepted})> putSetting(
+    String name,
+    Map<String, dynamic> sealed,
+  ) async {
+    _assertCiphertextOnly(sealed);
+    final res = await _authorizedPut('/api/settings/$name', sealed);
+    if (res.statusCode == 409) {
+      return (
+        item: jsonDecode(res.body) as Map<String, dynamic>,
+        accepted: false,
+      );
+    }
+    return (item: _decode(res), accepted: true);
   }
 
   void _captureAuth(Map<String, dynamic> data) {

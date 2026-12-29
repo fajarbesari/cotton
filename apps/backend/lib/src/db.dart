@@ -72,6 +72,36 @@ class RefreshTokenRecord {
   final String? replacedBy;
 }
 
+/// One end-to-end encrypted profile setting, such as the PIN or the avatar.
+class UserSettingRecord {
+  UserSettingRecord({
+    required this.name,
+    required this.nonce,
+    required this.cipherText,
+    required this.mac,
+    required this.updatedAt,
+    required this.revision,
+  });
+
+  final String name;
+  final String nonce;
+  final String cipherText;
+  final String mac;
+  final DateTime updatedAt;
+
+  /// Counts the changes of one user's settings; orders pulls.
+  final int revision;
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'nonce': nonce,
+        'cipherText': cipherText,
+        'mac': mac,
+        'updatedAt': updatedAt.toUtc().toIso8601String(),
+        'revision': revision,
+      };
+}
+
 class UserKeyBundleRecord {
   UserKeyBundleRecord({
     required this.userId,
@@ -457,6 +487,22 @@ class AppDb {
         db.execute(stmt);
       } catch (_) {}
     }
+
+    // Profile settings that follow the user to other devices. Encrypted on the
+    // device with the account key: the server cannot read them.
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS user_settings (
+        user_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        nonce TEXT NOT NULL,
+        cipher_text TEXT NOT NULL,
+        mac TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        PRIMARY KEY(user_id, name),
+        FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      );
+    ''');
 
     // End-user account status (admin-managed). Disabled users must not be able
     // to login/refresh/sync. Existing rows default to active (NULL disabled_at).
@@ -1875,8 +1921,16 @@ class AppDb {
 
     addEq('action', action);
     addEq('actor_admin_id', actorAdminId);
-    addEq('target_type', targetType);
-    addEq('target_id', targetId);
+    if (targetType == 'user' && targetId != null) {
+      // Signing out one device is recorded about the session, but it is
+      // something that was done to the user.
+      where.add('''((target_type = 'user' AND target_id = ?) OR
+          (target_type = 'session' AND json_extract(metadata_json, '\$.userId') = ?))''');
+      args.addAll([targetId, targetId]);
+    } else {
+      addEq('target_type', targetType);
+      addEq('target_id', targetId);
+    }
     addEq('outcome', outcome);
     if (from != null) {
       where.add('created_at >= ?');
@@ -2198,7 +2252,13 @@ class AppDb {
     // Clamp future timestamps to limit clock-skew abuse; still accept the write.
     var incomingUpdatedAt = dto.updatedAt?.toUtc() ?? now;
     final maxFuture = now.add(const Duration(minutes: 5));
-    if (incomingUpdatedAt.isAfter(maxFuture)) incomingUpdatedAt = now;
+    var deletedAt = dto.deletedAt;
+    if (incomingUpdatedAt.isAfter(maxFuture)) {
+      // The deletion moves along: apps tell a note in the recycle bin from one
+      // deleted forever by which of the two dates is later.
+      deletedAt = deletedAt?.subtract(incomingUpdatedAt.difference(now));
+      incomingUpdatedAt = now;
+    }
 
     if (existingRows.isNotEmpty) {
       final existing = _rowToDto(existingRows.first);
@@ -2236,7 +2296,7 @@ class AppDb {
       mac: dto.mac,
       latestDecryptionAt: dto.latestDecryptionAt,
       scheduleAt: dto.scheduleAt,
-      deletedAt: dto.deletedAt,
+      deletedAt: deletedAt,
       reminderEnabled: dto.reminderEnabled,
       updatedAt: touchUpdatedAt ? incomingUpdatedAt : (dto.updatedAt ?? now),
       keyVersion: dto.keyVersion,
@@ -2334,11 +2394,11 @@ class AppDb {
       db.select('SELECT 1 AS ok');
       final rows = db.select(
         "SELECT name FROM sqlite_master WHERE type='table' AND name IN ("
-        "'users','sessions','refresh_tokens','encryptboxes','user_key_bundles',"
+        "'users','sessions','refresh_tokens','encryptboxes','user_key_bundles','user_settings',"
         "'admin_users','admin_sessions','admin_audit_log','admin_mfa_recovery_codes',"
         "'admin_webauthn_credentials','admin_webauthn_challenges','admin_pending_logins')",
       );
-      return rows.length == 12;
+      return rows.length == 13;
     } catch (_) {
       return false;
     }
@@ -2536,6 +2596,11 @@ class AppDb {
     return changed > 0;
   }
 
+  void revokeAllAdminWebAuthnCredentials(String adminUserId) => db.execute(
+        'UPDATE admin_webauthn_credentials SET revoked_at = ? WHERE admin_user_id = ? AND revoked_at IS NULL',
+        [DateTime.now().toUtc().toIso8601String(), adminUserId],
+      );
+
   void updateAdminWebAuthnCredentialUse(String id, {required int signCount}) {
     final now = DateTime.now().toUtc().toIso8601String();
     db.execute(
@@ -2627,6 +2692,76 @@ class AppDb {
       usedAt: _dt(row['used_at']),
       createdAt: _dt(row['created_at']) ?? DateTime.now().toUtc(),
     );
+  }
+
+  // --- profile settings (ciphertext-only) ---
+
+  /// The settings of a user that changed after revision [after].
+  List<UserSettingRecord> listUserSettings(String userId, {int after = 0}) => db
+      .select(
+        'SELECT * FROM user_settings WHERE user_id = ? AND revision > ? '
+        'ORDER BY revision',
+        [userId, after],
+      )
+      .map(_userSetting)
+      .toList();
+
+  UserSettingRecord _userSetting(Row row) => UserSettingRecord(
+        name: row['name'] as String,
+        nonce: row['nonce'] as String,
+        cipherText: row['cipher_text'] as String,
+        mac: row['mac'] as String,
+        updatedAt: DateTime.parse(row['updated_at'] as String).toUtc(),
+        revision: row['revision'] as int,
+      );
+
+  /// Stores a setting unless the server has the same or a newer one, which is
+  /// returned then. Times ahead of the server are clamped like those of notes.
+  ({UserSettingRecord record, bool accepted}) upsertUserSettingLww({
+    required String userId,
+    required String name,
+    required String nonce,
+    required String cipherText,
+    required String mac,
+    required DateTime updatedAt,
+  }) {
+    final now = DateTime.now().toUtc();
+    final at = updatedAt.isAfter(now.add(const Duration(minutes: 5)))
+        ? now
+        : updatedAt.toUtc();
+    final all = listUserSettings(userId);
+    final existing = all.where((e) => e.name == name).firstOrNull;
+    if (existing != null && !at.isAfter(existing.updatedAt)) {
+      return (record: existing, accepted: false);
+    }
+    final record = UserSettingRecord(
+      name: name,
+      nonce: nonce,
+      cipherText: cipherText,
+      mac: mac,
+      updatedAt: at,
+      revision: (all.lastOrNull?.revision ?? 0) + 1,
+    );
+    db.execute('''
+      INSERT INTO user_settings
+        (user_id, name, nonce, cipher_text, mac, updated_at, revision)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, name) DO UPDATE SET
+        nonce=excluded.nonce,
+        cipher_text=excluded.cipher_text,
+        mac=excluded.mac,
+        updated_at=excluded.updated_at,
+        revision=excluded.revision
+    ''', [
+      userId,
+      name,
+      nonce,
+      cipherText,
+      mac,
+      at.toIso8601String(),
+      record.revision,
+    ]);
+    return (record: record, accepted: true);
   }
 
   // --- key bundles (E2E envelope, ciphertext-only) ---

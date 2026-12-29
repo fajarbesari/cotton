@@ -5,7 +5,6 @@ import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 
 import '../../providers/auth_controller.dart';
-import '../../providers/current_auth_notifier.dart';
 import '../../../../core/utils/extensions_build_context.dart';
 import '../utils/auth_error_text.dart';
 import '../widgets/login/form_login.dart';
@@ -34,8 +33,12 @@ class LoginScreen extends HookConsumerWidget {
     final authState = ref.watch(authStateControllerProvider);
     final isAccountReady = GoRouterState.of(context).extra == accountReady;
 
-    ref.listen(currentAuthProvider, (_, value) {
-      if (value == AuthGuard.authenticated) {
+    // Only after signing in here: a session that is restored when the app opens
+    // also passes this screen.
+    ref.listen(authStateControllerProvider, (previous, value) {
+      if (previous?.isLoading == true &&
+          previous?.isAuthenticated != true &&
+          value.isAuthenticated == true) {
         context.showSnackBar(l10n?.authenticationsuccessful ?? lang?.authenticationsuccessful ?? '');
       }
     });

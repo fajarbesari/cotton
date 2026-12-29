@@ -18,7 +18,7 @@ class AboutAndLisenceDialog extends ConsumerWidget {
     final version = lang?.applicationVersion ?? '1.0.0';
     final legalese = l10n?.trustLocalEncrypted ??
         (lang?.applicationLegalese ??
-            '? 2026 Cotton. Encrypted notes are stored locally on your device.');
+            '© 2026 Cotton. Encrypted notes are stored locally on your device.');
 
     return AlertDialog(
       backgroundColor: theme.dialogTheme.backgroundColor ?? p.surface,

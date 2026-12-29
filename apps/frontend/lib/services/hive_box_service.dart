@@ -33,4 +33,7 @@ class HiveBoxService {
       return false;
     }
   }
+
+  /// Rewrites the file, so deleted values no longer remain in it.
+  Future<void> compact() async => (await _box).compact();
 }

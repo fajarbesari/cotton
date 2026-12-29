@@ -130,17 +130,6 @@ class EncryptBoxTile extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  Flexible(
-                    fit: FlexFit.loose,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: CottonBadge(
-                          label: statusLabel,
-                          status: statusType,
-                          icon: statusIcon),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
                   PopupMenuButton<String>(
                     tooltip: 'Actions',
                     icon: Icon(Icons.more_vert_rounded,
@@ -170,8 +159,13 @@ class EncryptBoxTile extends ConsumerWidget {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  _MetaChip(icon: Icons.lock_outline_rounded, label: encryptBox.algorithm),
+                  CottonBadge(
+                      label: statusLabel,
+                      status: statusType,
+                      icon: statusIcon),
+                  _MetaChip(icon: Icons.key_rounded, label: encryptBox.algorithm),
                   if (encryptBox.scheduleAt != null)
                     _MetaChip(
                         icon: Icons.schedule_rounded,

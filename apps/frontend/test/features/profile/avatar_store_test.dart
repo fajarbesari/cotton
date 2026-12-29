@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cotton/core/exceptions/cotton_exception.dart';
+import 'package:cotton/features/profile/domain/avatar_compressor.dart';
 import 'package:cotton/features/profile/domain/avatar_pick_registry.dart';
 import 'package:cotton/features/profile/domain/avatar_store.dart';
 import 'package:cotton/features/profile/domain/avatar_store_platform_io.dart';
@@ -254,6 +257,93 @@ void main() {
       expect(AvatarPickRegistry.take(id), isNull,
           reason: 'registry entry consumed after use');
       expect(storedFiles(), hasLength(1));
+    });
+  });
+
+  group('users and devices', () {
+    AvatarStore storeOf(int userId) => AvatarStore(
+      userId: userId,
+      preferences: prefs,
+      platform: AvatarStorePlatformImpl(supportDirectory: () async => tempDir),
+    );
+
+    test('the avatar of an earlier release goes to the first user', () async {
+      prefs.store[AvatarStore.profileImageKey] = 'assets/avatars/avatar_5.png';
+      expect(await storeOf(1).readValue(), 'assets/avatars/avatar_5.png');
+      expect(await storeOf(2).readValue(), isNull);
+      expect(await storeOf(1).readValue(), 'assets/avatars/avatar_5.png');
+    });
+
+    test('replacing an avatar leaves the one of another user', () async {
+      final other = await storeOf(2).saveFromBytes(sourceJpeg(width: 64));
+      await storeOf(1).saveFromBytes(sourceJpeg(width: 64));
+      await storeOf(1).writeValue(AvatarStore.defaultAsset);
+      expect(storedFiles(), hasLength(1));
+      expect(await storeOf(2).resolve(other), isA<FileImage>());
+    });
+
+    test('a preset and a picture arrive unchanged', () async {
+      expect(await storeOf(1).export(), isNull);
+      await storeOf(1).writeValue('assets/avatars/avatar_6.png');
+      await storeOf(2).import(
+        Uint8List.fromList((await storeOf(1).export())!),
+      );
+      expect(await storeOf(2).readValue(), 'assets/avatars/avatar_6.png');
+
+      for (final picture in [sourceJpeg(), sourcePngWithAlpha()]) {
+        await storeOf(1).saveFromBytes(picture);
+        await storeOf(2).import(
+          Uint8List.fromList((await storeOf(1).export())!),
+        );
+        expect(await storeOf(2).export(), await storeOf(1).export());
+      }
+      expect(storedFiles(), hasLength(2), reason: 'old pictures are removed');
+    });
+
+    test('a picture always fits into a request', () async {
+      // Noise compresses worst, and with transparency it stays a PNG.
+      final random = Random(1);
+      final noise = img.Image(width: 700, height: 700, numChannels: 4);
+      for (final pixel in noise) {
+        pixel.setRgba(
+          random.nextInt(256),
+          random.nextInt(256),
+          random.nextInt(256),
+          random.nextInt(256),
+        );
+      }
+      await storeOf(1).saveFromBytes(img.encodePng(noise));
+      final small = (await storeOf(1).export())!;
+      expect(small.length, lessThan(AvatarCompressor.targetBytes + 10));
+
+      // Written by a release without that limit.
+      final name = AvatarStore.fileNameOf((await storeOf(1).readValue())!)!;
+      final file = File('${avatarsDir().path}/$name');
+      final large = img.encodePng(img.copyResize(noise, width: 512));
+      expect(large.length, greaterThan(AvatarCompressor.targetBytes));
+      await file.writeAsBytes(large);
+      expect(
+        (await storeOf(1).export())!.length,
+        lessThan(AvatarCompressor.targetBytes + 10),
+      );
+    });
+
+    test('what is not an avatar is refused', () async {
+      final huge = img.encodePng(img.Image(width: 2000, height: 10));
+      for (final bad in [
+        utf8.encode('no kind'),
+        utf8.encode('asset\nassets/avatars/../secret.png'),
+        utf8.encode('svg\n<svg/>'),
+        utf8.encode('jpg\nnot a picture'),
+        [...utf8.encode('png\n'), ...huge],
+      ]) {
+        await expectLater(
+          storeOf(1).import(Uint8List.fromList(bad)),
+          throwsFormatException,
+        );
+      }
+      expect(await storeOf(1).readValue(), isNull);
+      expect(storedFiles(), isEmpty);
     });
   });
 

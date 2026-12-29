@@ -22,11 +22,11 @@
   "@welcome": {
     "description": "headline login text"
   },
-  "spontanious": "Vos notes, chiffr?es et priv?es.",
+  "spontanious": "Vos notes, chiffrées et privées.",
   "@spontanious": {
     "description": "label login text"
   },
-  "signin": "Connectez-vous ? votre coffre",
+  "signin": "Connectez-vous à votre coffre",
   "@signin": {
     "description": "title login form"
   },
@@ -42,11 +42,11 @@
   "@loginbutton": {
     "description": "label login button"
   },
-  "createaccount": "Cr?er un compte",
+  "createaccount": "Créer un compte",
   "@createaccount": {
     "description": "label navigate text button register"
   },
-  "policy": "Politique de confidentialit? 2026",
+  "policy": "Politique de confidentialité 2026",
   "@policy": {
     "description": "label navigate privacy policy"
   },
@@ -58,11 +58,11 @@
   "@applicationVersion": {
     "description": "label application version"
   },
-  "applicationLegalese": "? 2026 Cotton. Tous droits r?serv?s.",
+  "applicationLegalese": "© 2026 Cotton. Tous droits réservés.",
   "@applicationLegalese": {
     "description": "label legale and lisence"
   },
-  "errorPasswordValidation": "Le mot de passe doit contenir au moins 8 caract?res.",
+  "errorPasswordValidation": "Le mot de passe doit contenir au moins 8 caractères.",
   "@errorPasswordValidation": {
     "description": "label error password validation"
   },
@@ -70,19 +70,19 @@
   "@authenticationsuccessful": {
     "description": "label authentication successful"
   },
-  "authenticationExceptionMessage": "?chec de la connexion. V?rifiez votre nom d'utilisateur et votre mot de passe.",
+  "authenticationExceptionMessage": "Échec de la connexion. Vérifiez votre nom d'utilisateur et votre mot de passe.",
   "@authenticationExceptionMessage": {
     "description": "label authentication failed"
   },
-  "register": "Cr?ez votre compte",
+  "register": "Créez votre compte",
   "@register": {
     "description": "title register form"
   },
-  "registerheadline": "Commencez ? prot?ger vos notes",
+  "registerheadline": "Commencez à protéger vos notes",
   "@registerheadline": {
     "description": "headline text for register"
   },
-  "registertitle": "Gardez des notes priv?es que vous seul pouvez d?verrouiller.",
+  "registertitle": "Gardez des notes privées que vous seul pouvez déverrouiller.",
   "@registertitle": {
     "description": "title text for register title"
   },
@@ -90,11 +90,11 @@
   "@registerbutton": {
     "description": "label text register button"
   },
-  "emptyUsernameValidation": "Le nom d'utilisateur ne peut pas ?tre vide.",
+  "emptyUsernameValidation": "Le nom d'utilisateur ne peut pas être vide.",
   "@emptyUsernameValidation": {
     "description": "label empty username validatin"
   },
-  "charUsernameValidation": "Le nom d'utilisateur doit contenir au moins 5 caract?res.",
+  "charUsernameValidation": "Le nom d'utilisateur doit contenir au moins 5 caractères.",
   "@charUsernameValidation": {
     "description": "label 5 chars username validation"
   },
@@ -110,27 +110,27 @@
   "@registerNow": {
     "description": "label text navigate button register"
   },
-  "registersuccessful": "Compte cr?? avec succ?s.",
+  "registersuccessful": "Compte créé avec succès.",
   "@registersuccessful": {
     "description": "label text for register successful"
   },
-  "registerfailed": "Impossible de cr?er le compte. Veuillez r?essayer.",
+  "registerfailed": "Impossible de créer le compte. Veuillez réessayer.",
   "@registerfailed": {
     "description": "label register failed"
   },
-  "setuppindecryption": "Configurez votre code PIN de d?chiffrement",
+  "setuppindecryption": "Configurez votre code PIN de déchiffrement",
   "@setuppindecryption": {
     "description": "title pin set up decryption"
   },
-  "createpinbutton": "Cr?er le PIN",
+  "createpinbutton": "Créer le PIN",
   "@createpinbutton": {
     "description": "label button navigate create pin"
   },
-  "pincreatesuccessful": "PIN cr?? avec succ?s.",
+  "pincreatesuccessful": "PIN créé avec succès.",
   "@pincreatesuccessful": {
     "description": "label text when pin created successfuly"
   },
-  "pincreatedfailed": "Impossible de cr?er le PIN. Veuillez vous reconnecter.",
+  "pincreatedfailed": "Impossible de créer le PIN. Veuillez vous reconnecter.",
   "@pincreatedfailed": {
     "description": "label text when the creation of pin get fails"
   },
@@ -172,19 +172,19 @@
   "@totalDashboardTitle": {
     "description": "title dashboard for total amount cotton created"
   },
-  "totalDashboardLabel": "Notes chiffr?es cr??es dans ce compte",
+  "totalDashboardLabel": "Notes chiffrées créées dans ce compte",
   "@totalDashboardLabel": {
     "description": "label text for total amount"
   },
-  "waitingDashboardTitle": "Planifi?es",
+  "waitingDashboardTitle": "Planifiées",
   "@waitingDashboardTitle": {
     "description": "title dashboard for total amount of schedule cotton created"
   },
-  "waitingDashboardLabel": "Notes en attente de d?verrouillage ? l'heure pr?vue",
+  "waitingDashboardLabel": "Notes en attente de déverrouillage à l'heure prévue",
   "@waitingDashboardLabel": {
     "description": "label text for schdule cotton created"
   },
-  "deletedDashboardTitle": "Supprim?es",
+  "deletedDashboardTitle": "Supprimées",
   "@deletedDashboardTitle": {
     "description": "title dashboard for total amount of deleted cotton"
   },
@@ -200,15 +200,15 @@
   "@importanceDashboardLabel": {
     "description": "label text for important cotton created"
   },
-  "createpininformation": "Votre PIN est requis pour d?chiffrer les notes et prot?ger l'acc?s ? votre coffre.",
+  "createpininformation": "Votre PIN est requis pour déchiffrer les notes et protéger l'accès à votre coffre.",
   "@createpininformation": {
     "description": "label text to inform when create pin decryption"
   },
-  "erroremptypinvalidation": "Le PIN ne peut pas ?tre vide.",
+  "erroremptypinvalidation": "Le PIN ne peut pas être vide.",
   "@erroremptypinvalidation": {
     "description": "label text error empty pin validation"
   },
-  "errorcharspinvalidation": "Le PIN doit contenir au moins 7 caract?res.",
+  "errorcharspinvalidation": "Le PIN doit contenir au moins 7 caractères.",
   "@errorcharspinvalidation": {
     "description": "label text error chars pin validation"
   },
@@ -216,11 +216,11 @@
   "@encryption": {
     "description": "label text encryption"
   },
-  "createcotton": "Cr?er",
+  "createcotton": "Créer",
   "@createcotton": {
     "description": "label text navigate create cotton"
   },
-  "decryptionschedulenonactive": "Planification du d?chiffrement",
+  "decryptionschedulenonactive": "Planification du déchiffrement",
   "@decryptionschedulenonactive": {
     "description": "label text when decryption schedule omited"
   },
@@ -250,7 +250,7 @@
       }
     }
   },
-  "importancelevel": "Niveau de priorit?",
+  "importancelevel": "Niveau de priorité",
   "@importancelevel": {
     "description": "label for importance level on create cotton"
   },
@@ -258,7 +258,7 @@
   "@encrytionbutton": {
     "description": "label for create encryption button"
   },
-  "encryptionsuccessful": "Note chiffr?e avec succ?s.",
+  "encryptionsuccessful": "Note chiffrée avec succès.",
   "@encryptionsuccessful": {
     "description": "label text when create encryption successful"
   },
@@ -274,7 +274,7 @@
   "@encryptioncollectionitemdeletionaccepted": {
     "description": "label text for the collection item accepted deletation"
   },
-  "emptycollection": "Aucune note chiffr?e pour l'instant.",
+  "emptycollection": "Aucune note chiffrée pour l'instant.",
   "encryptioncollectionitemdeletiondeclined": "Annuler",
   "@encryptioncollectionitemdeletiondeclined": {
     "description": "label text for the collection item declined deletation"
@@ -282,7 +282,7 @@
   "@emptycollection": {
     "description": "label when collection on empty state"
   },
-  "encryptioncollectionitemlatestdecryptiontitle": "Dernier d?chiffrement",
+  "encryptioncollectionitemlatestdecryptiontitle": "Dernier déchiffrement",
   "@encryptioncollectionitemlatestdecryptiontitle": {
     "description": "title text for encryption collection item"
   },
@@ -308,7 +308,7 @@
       }
     }
   },
-  "recycleitemdeletedtitle": "Supprim?e le",
+  "recycleitemdeletedtitle": "Supprimée le",
   "@recycleitemdeletedtitle": {
     "description": "label text for the deleted item in recycle"
   },
@@ -334,7 +334,7 @@
       }
     }
   },
-  "recycledestroytooltip": "Supprimer d?finitivement",
+  "recycledestroytooltip": "Supprimer définitivement",
   "@recycledestroytooltip": {
     "description": "label text for tooltip destroy in recycle items"
   },
@@ -358,7 +358,7 @@
   "@usernameprofile": {
     "description": "label text for username on profile form"
   },
-  "firstnameprofile": "Pr?nom",
+  "firstnameprofile": "Prénom",
   "@firstnameprofile": {
     "description": "label text for firstname on profile form"
   },
@@ -366,7 +366,7 @@
   "@lastnameprofile": {
     "description": "label text for lastname on profile form"
   },
-  "preferences": "Pr?f?rences",
+  "preferences": "Préférences",
   "@preferences": {
     "description": "title text for preferences form"
   },
@@ -384,7 +384,7 @@
       }
     }
   },
-  "secretkeypreferenceslabel": "Cl? secr?te",
+  "secretkeypreferenceslabel": "Clé secrète",
   "@secretkeypreferenceslabel": {
     "description": "label text for secret key on preferences form"
   },
@@ -398,7 +398,7 @@
       }
     }
   },
-  "thememodepreferenceslabel": "Th?me",
+  "thememodepreferenceslabel": "Thème",
   "@thememodepreferenceslabel": {
     "description": "label text for theme mode on preferences form"
   },
@@ -416,15 +416,15 @@
   "@modifyprofilepopmenu": {
     "description": "label text for modify profile on pop menu"
   },
-  "changeencryptorpopmenu": "Modifier les param?tres de chiffrement",
+  "changeencryptorpopmenu": "Modifier les paramètres de chiffrement",
   "@changeencryptorpopmenu": {
     "description": "label text for change encryptor on pop menu"
   },
-  "aboutpopmenu": "? propos",
+  "aboutpopmenu": "À propos",
   "@aboutpopmenu": {
     "description": "label text for about on pop menu"
   },
-  "logoutpopmenu": "Se d?connecter",
+  "logoutpopmenu": "Se déconnecter",
   "@logoutpopmenu": {
     "description": "label text for logout on pop menu"
   },
@@ -436,7 +436,7 @@
   "@newusername": {
     "description": "label text for new username field"
   },
-  "newfirstname": "Nouveau pr?nom",
+  "newfirstname": "Nouveau prénom",
   "@newfirstname": {
     "description": "label text for new first name field"
   },
@@ -444,11 +444,11 @@
   "@newlastname": {
     "description": "label text for last name field"
   },
-  "modifyusernameinformation": "Ne changez votre nom d'utilisateur que si n?cessaire. Vous l'utiliserez pour vous connecter.",
+  "modifyusernameinformation": "Ne changez votre nom d'utilisateur que si nécessaire. Vous l'utiliserez pour vous connecter.",
   "@modifyusernameinformation": {
     "description": "label text for modify username information"
   },
-  "modifyencryptortitle": "Param?tres de chiffrement",
+  "modifyencryptortitle": "Paramètres de chiffrement",
   "@modifyencryptortitle": {
     "description": "title text for modify encryptor"
   },
@@ -472,15 +472,15 @@
       }
     }
   },
-  "modifysecreykeyinformation": "Pour une s?curit? renforc?e, g?n?rez une nouvelle cl? secr?te.",
+  "modifysecreykeyinformation": "Pour une sécurité renforcée, générez une nouvelle clé secrète.",
   "@modifysecreykeyinformation": {
     "description": "label text for generate secret key information"
   },
-  "logoutconfirmation": "Se d?connecter de Cotton ?",
+  "logoutconfirmation": "Se déconnecter de Cotton ?",
   "@logoutconfirmation": {
     "description": "label text for log out confirmation"
   },
-  "logoutconfirmationaccepted": "Se d?connecter",
+  "logoutconfirmationaccepted": "Se déconnecter",
   "@logoutconfirmationaccepted": {
     "description": "label text for log out accepted confirmation"
   },
@@ -488,7 +488,7 @@
   "@logoutconfirmationdeclined": {
     "description": "label text for log out declined confirmation"
   },
-  "nearestdecryption": "Prochain d?verrouillage",
+  "nearestdecryption": "Prochain déverrouillage",
   "@nearestdecryption": {
     "description": "title text for nearest decryption"
   },
@@ -527,7 +527,7 @@
       }
     }
   },
-  "latestdecyption": "Dernier d?chiffrement",
+  "latestdecyption": "Dernier déchiffrement",
   "@latestdecyption": {
     "description": "title text for latest decryption"
   },
@@ -573,11 +573,11 @@
       }
     }
   },
-  "vaultOverview": "Aper?u du coffre",
-  "recentActivity": "Activit? r?cente",
-  "needsAttention": "N?cessite votre attention",
+  "vaultOverview": "Aperçu du coffre",
+  "recentActivity": "Activité récente",
+  "needsAttention": "Nécessite votre attention",
   "greetingMorning": "Bonjour",
-  "greetingAfternoon": "Bon apr?s-midi",
+  "greetingAfternoon": "Bon après-midi",
   "greetingEvening": "Bonsoir",
   "greetingNight": "Bonne nuit",
   "greetingMorningName": "Bonjour, {name}",
@@ -588,7 +588,7 @@
       }
     }
   },
-  "greetingAfternoonName": "Bon apr?s-midi, {name}",
+  "greetingAfternoonName": "Bon après-midi, {name}",
   "@greetingAfternoonName": {
     "placeholders": {
       "name": {
@@ -612,24 +612,24 @@
       }
     }
   },
-  "vaultReadySubtitle": "Votre coffre est pr?t.",
+  "vaultReadySubtitle": "Votre coffre est prêt.",
   "vaultSetupSubtitle": "Configurez votre code PIN pour commencer.",
-  "protectVaultTitle": "Prot?gez votre coffre",
-  "protectVaultMessage": "Cr?ez un code PIN de d?chiffrement avant d'ouvrir des notes chiffr?es. Vos notes restent verrouill?es jusque-l?.",
-  "vaultProtectedTitle": "Coffre prot?g?",
-  "vaultProtectedMessage": "Votre code PIN de d?chiffrement est d?fini. Les notes chiffr?es ne peuvent ?tre ouvertes qu'avec celui-ci.",
+  "protectVaultTitle": "Protégez votre coffre",
+  "protectVaultMessage": "Créez un code PIN de déchiffrement avant d'ouvrir des notes chiffrées. Vos notes restent verrouillées jusque-là.",
+  "vaultProtectedTitle": "Coffre protégé",
+  "vaultProtectedMessage": "Votre code PIN de déchiffrement est défini. Les notes chiffrées ne peuvent être ouvertes qu'avec celui-ci.",
   "statTotalNotes": "Total des notes",
-  "statTotalNotesDesc": "Notes chiffr?es dans votre coffre",
-  "statScheduled": "Planifi?es",
-  "statScheduledDesc": "En attente de l'heure de d?verrouillage",
+  "statTotalNotesDesc": "Notes chiffrées dans votre coffre",
+  "statScheduled": "Planifiées",
+  "statScheduledDesc": "En attente de l'heure de déverrouillage",
   "statRecycleBin": "Dans la corbeille",
-  "statRecycleBinDesc": "Notes supprim?es que vous pouvez restaurer",
+  "statRecycleBinDesc": "Notes supprimées que vous pouvez restaurer",
   "statImportant": "Importantes",
-  "statImportantDesc": "Marqu?es comme priorit? ?lev?e",
-  "lastUnlocked": "Dernier d?verrouillage",
-  "unlockedBadge": "D?verrouill?e",
-  "noActivityYet": "Aucune activit? pour l'instant",
-  "noActivityYetDesc": "Lorsque vous d?chiffrez une note, le dernier d?verrouillage appara?tra ici.",
+  "statImportantDesc": "Marquées comme priorité élevée",
+  "lastUnlocked": "Dernier déverrouillage",
+  "unlockedBadge": "Déverrouillée",
+  "noActivityYet": "Aucune activité pour l'instant",
+  "noActivityYetDesc": "Lorsque vous déchiffrez une note, le dernier déverrouillage apparaîtra ici.",
   "noteIdLabel": "ID de note {id}",
   "@noteIdLabel": {
     "placeholders": {
@@ -639,12 +639,12 @@
     }
   },
   "vaultEmptyTitle": "Votre coffre est vide",
-  "vaultEmptyMessage": "Cr?ez votre premi?re note chiffr?e. Elle sera prot?g?e et lisible uniquement avec votre code PIN.",
-  "dashboardLoadErrorTitle": "Impossible de charger l'aper?u du coffre",
-  "retry": "R?essayer",
-  "nextUnlock": "Prochain d?verrouillage",
-  "unlocksIn": "D?verrouillage dans",
-  "unlockWindowOpens": "La fen?tre de d?verrouillage s'ouvre le {date} ? {time}.",
+  "vaultEmptyMessage": "Créez votre première note chiffrée. Elle sera protégée et lisible uniquement avec votre code PIN.",
+  "dashboardLoadErrorTitle": "Impossible de charger l'aperçu du coffre",
+  "retry": "Réessayer",
+  "nextUnlock": "Prochain déverrouillage",
+  "unlocksIn": "Déverrouillage dans",
+  "unlockWindowOpens": "La fenêtre de déverrouillage s'ouvre le {date} à {time}.",
   "@unlockWindowOpens": {
     "placeholders": {
       "date": {
@@ -655,7 +655,7 @@
       }
     }
   },
-  "unlockWindowOpened": "La fen?tre de d?verrouillage s'est ouverte le {date} ? {time}.",
+  "unlockWindowOpened": "La fenêtre de déverrouillage s'est ouverte le {date} à {time}.",
   "@unlockWindowOpened": {
     "placeholders": {
       "date": {
@@ -666,17 +666,17 @@
       }
     }
   },
-  "fiveMinuteWarning": "Vous aurez 5 minutes pour d?chiffrer avant que la note ne soit d?finitivement effac?e.",
-  "decryptBeforeErased": "D?chiffrez avant l'effacement",
+  "fiveMinuteWarning": "Vous aurez 5 minutes pour déchiffrer avant que la note ne soit définitivement effacée.",
+  "decryptBeforeErased": "Déchiffrez avant l'effacement",
   "autoErasesIn": "Effacement automatique dans",
-  "decryptNow": "D?chiffrer maintenant",
-  "scheduledBadge": "Planifi?e",
-  "readyNowBadge": "Pr?te maintenant",
-  "readyNowBody": "Cette note est disponible maintenant. ? la fin du minuteur, elle sera d?finitivement effac?e.",
-  "scheduledReadySnack": "Une note planifi?e est pr?te. Vous avez 5 minutes pour la d?chiffrer.",
-  "scheduledErasedSnack": "Note planifi?e effac?e. La fen?tre de d?verrouillage est termin?e.",
-  "nearestLoadErrorTitle": "Impossible de charger la note planifi?e",
-  "nearestLoadErrorMessage": "V?rifiez puis r?essayez.",
+  "decryptNow": "Déchiffrer maintenant",
+  "scheduledBadge": "Planifiée",
+  "readyNowBadge": "Prête maintenant",
+  "readyNowBody": "Cette note est disponible maintenant. À la fin du minuteur, elle sera définitivement effacée.",
+  "scheduledReadySnack": "Une note planifiée est prête. Vous avez 5 minutes pour la déchiffrer.",
+  "scheduledErasedSnack": "Note planifiée effacée. La fenêtre de déverrouillage est terminée.",
+  "nearestLoadErrorTitle": "Impossible de charger la note planifiée",
+  "nearestLoadErrorMessage": "Vérifiez puis réessayez.",
   "navHome": "Accueil",
   "navVault": "Coffre",
   "navProfile": "Profil",
@@ -687,6 +687,7 @@
   "loginErrorGeneric": "Une erreur s'est produite. Réessayez.",
   "loginErrorTitle": "Connexion impossible",
   "loginErrorServer": "Le serveur ne peut pas vous connecter pour le moment. Réessayez dans quelques minutes.",
+  "loginErrorDisabled": "Ce compte a été désactivé. Contactez les responsables de ce service.",
   "loginErrorSession": "Cet appareil n'a pas pu enregistrer votre session. Autorisez le stockage de données, puis réessayez.",
   "loginAccountReadyTitle": "Votre compte est prêt",
   "loginAccountReadyMessage": "Connectez-vous pour ouvrir vos notes.",
@@ -725,129 +726,118 @@
   "verifyErrorNotSent": "Impossible d'envoyer l'e-mail pour le moment. Réessayez plus tard.",
   "verifyErrorOffline": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
   "registerErrorGeneric": "Compte non créé",
-  "createPinTitle": "Cr?er un code PIN",
-  "createPinHeadline": "Prot?gez votre coffre",
-  "createPinBody": "Cr?ez un code PIN ? 7 chiffres pour d?verrouiller les notes chiffr?es sur cet appareil.",
-  "createPinLabel": "Code PIN ? 7 chiffres",
+  "createPinTitle": "Créer un code PIN",
+  "createPinHeadline": "Protégez votre coffre",
+  "createPinBody": "Créez un code PIN à 7 chiffres pour déverrouiller vos notes chiffrées.",
+  "createPinLabel": "Code PIN à 7 chiffres",
   "createPinHelper": "Choisissez un code PIN dont vous vous souviendrez.",
-  "createPinWarning": "Ce code PIN est utilis? uniquement sur cet appareil. Gardez-le en s?curit?.",
+  "createPinWarning": "Ce code PIN fonctionne aussi sur vos autres appareils. Il est chiffré avant sa synchronisation. Gardez-le en sécurité.",
   "savePin": "Enregistrer le code PIN",
-  "pinSaved": "Code PIN enregistr?.",
-  "pinSaveError": "Impossible d'enregistrer le code PIN. R?essayez.",
+  "pinSaved": "Code PIN enregistré.",
+  "pinSaveError": "Impossible d'enregistrer le code PIN. Réessayez.",
   "enterPinTitle": "Entrer le code PIN",
-  "enterPinBody": "Entrez votre code PIN ? 7 chiffres pour d?verrouiller cette note chiffr?e.",
+  "enterPinBody": "Entrez votre code PIN à 7 chiffres pour déverrouiller cette note chiffrée.",
   "noPinTitle": "Aucun code PIN",
-  "noPinBody": "Cr?ez d'abord un code PIN pour prot?ger et d?verrouiller vos notes.",
-  "wrongPin": "Code PIN incorrect. R?essayez.",
+  "noPinBody": "Créez d'abord un code PIN pour protéger et déverrouiller vos notes.",
+  "wrongPin": "Code PIN incorrect. Réessayez.",
   "cancel": "Annuler",
   "close": "Fermer",
-  "trustLocalEncrypted": "Chiffr? et stock? sur cet appareil.",
+  "trustLocalEncrypted": "Chiffré et stocké sur cet appareil.",
   "trustEncryptedSync": "Vos notes sont chiffrées avant leur synchronisation.",
   "vaultTitle": "Coffre",
   "newNote": "Nouvelle note",
   "recycleBin": "Corbeille",
-  "noteEncrypted": "Note chiffr?e",
+  "noteEncrypted": "Note chiffrée",
   "noteIdShort": "ID de note",
-  "lastUnlockedLabel": "Dernier d?verrouillage",
-  "neverUnlocked": "Jamais d?verrouill?e",
+  "lastUnlockedLabel": "Dernier déverrouillage",
+  "neverUnlocked": "Jamais déverrouillée",
   "algorithmLabel": "Algorithme",
-  "priorityLabel": "Priorit?",
-  "moveToRecycleTitle": "D?placer vers la corbeille ?",
-  "moveToRecycleBody": "Cette note sera d?plac?e vers la corbeille. Vous pourrez la restaurer plus tard.",
-  "move": "D?placer",
-  "noteMovedToRecycle": "Note d?plac?e vers la corbeille.",
-  "decryptedNoteTitle": "Note d?verrouill?e",
-  "decryptedNoteBanner": "Cette note a ?t? d?verrouill?e localement sur votre appareil.",
+  "priorityLabel": "Priorité",
+  "moveToRecycleTitle": "Déplacer vers la corbeille ?",
+  "moveToRecycleBody": "Cette note sera déplacée vers la corbeille. Vous pourrez la restaurer plus tard.",
+  "move": "Déplacer",
+  "noteMovedToRecycle": "Note déplacée vers la corbeille.",
+  "decryptedNoteTitle": "Note déverrouillée",
+  "decryptedNoteBanner": "Cette note a été déverrouillée localement sur votre appareil.",
   "noteContent": "Contenu de la note",
-  "encryptedOnLabel": "Chiffr?e le",
+  "encryptedOnLabel": "Chiffrée le",
   "closeAction": "Fermer",
-  "unlockingNote": "D?verrouillage...",
-  "couldNotUnlockNote": "Impossible de d?verrouiller cette note. R?essayez.",
-  "details": "D?tails",
-  "createEncryptedNoteTitle": "Cr?er une note chiffr?e",
-  "createNoteTrust": "Votre note sera chiffr?e et stock?e uniquement sur cet appareil.",
-  "secretNoteLabel": "Note secr?te",
-  "secretNoteHint": "?crivez la note que vous souhaitez prot?ger...",
-  "secretNoteHelper": "1000 caract?res maximum.",
-  "noteEmptyError": "La note ne peut pas ?tre vide.",
-  "scheduleSection": "Planification du d?verrouillage (facultatif)",
+  "unlockingNote": "Déverrouillage...",
+  "couldNotUnlockNote": "Impossible de déverrouiller cette note. Réessayez.",
+  "details": "Détails",
+  "createEncryptedNoteTitle": "Créer une note chiffrée",
+  "createNoteTrust": "Votre note est chiffrée sur cet appareil avant d'être enregistrée ou synchronisée.",
+  "secretNoteLabel": "Note secrète",
+  "secretNoteHint": "Écrivez la note que vous souhaitez protéger...",
+  "secretNoteHelper": "1000 caractères maximum.",
+  "noteEmptyError": "La note ne peut pas être vide.",
+  "scheduleSection": "Planification du déverrouillage (facultatif)",
   "noSchedule": "Sans planification",
-  "setUnlockSchedule": "D?finir une planification",
-  "scheduleHelper": "Si planifi?e, cette note ne peut ?tre d?verrouill?e que pendant la fen?tre d?finie.",
+  "setUnlockSchedule": "Définir une planification",
+  "scheduleHelper": "Si planifiée, cette note ne peut être déverrouillée que pendant la fenêtre définie.",
   "pickTime": "Choisir l'heure",
   "removeSchedule": "Supprimer la planification",
   "scheduleFutureError": "Choisissez une date future.",
-  "unlockWindowInfo": "Fen?tre de d?verrouillage : 5 derni?res minutes avant l'expiration.",
+  "unlockWindowInfo": "Fenêtre de déverrouillage : 5 dernières minutes avant l'expiration.",
   "reminderToggle": "Me rappeler",
-  "reminderHelper": "Rappel local sur cet appareil. Si les notifications OS ne sont pas autoris?es, les rappels apparaissent quand l'application est ouverte.",
-  "prioritySection": "Priorit?",
+  "reminderHelper": "Rappel local sur cet appareil. Si les notifications OS ne sont pas autorisées, les rappels apparaissent quand l'application est ouverte.",
+  "prioritySection": "Priorité",
   "priorityLow": "Faible",
   "priorityNormal": "Normale",
-  "priorityHigh": "?lev?e",
+  "priorityHigh": "Élevée",
   "priorityCritical": "Critique",
   "encryptAndSave": "Chiffrer et enregistrer",
   "encrypting": "Chiffrement...",
-  "noteEncryptedSuccess": "Note chiffr?e avec succ?s.",
-  "noteEncryptFailed": "Impossible de chiffrer la note. R?essayez.",
+  "noteEncryptedSuccess": "Note chiffrée avec succès.",
+  "noteEncryptFailed": "Impossible de chiffrer la note. Réessayez.",
   "sessionNotActive": "Session inactive. Veuillez vous reconnecter.",
-  "scheduleSoonTitle": "Planification tr?s proche",
-  "scheduleSoonBody": "Cette planification est dans moins de 5 minutes. La note peut devenir pr?te bient?t et expirer rapidement. Continuer ?",
+  "scheduleSoonTitle": "Planification très proche",
+  "scheduleSoonBody": "Cette planification est dans moins de 5 minutes. La note peut devenir prête bientôt et expirer rapidement. Continuer ?",
   "continueAction": "Continuer",
   "recycleBinTitle": "Corbeille",
-  "recycleInfo": "Les notes ici restent sur cet appareil jusqu'? suppression d?finitive.",
+  "recycleInfo": "Les notes ici peuvent être restaurées jusqu'à leur suppression définitive.",
   "recycleEmptyTitle": "La corbeille est vide",
-  "recycleEmptyBody": "Les notes d?plac?es ici peuvent ?tre restaur?es ou supprim?es d?finitivement.",
-  "deletedOn": "Supprim?e le",
+  "recycleEmptyBody": "Les notes déplacées ici peuvent être restaurées ou supprimées définitivement.",
+  "deletedOn": "Supprimée le",
   "restore": "Restaurer",
-  "deleteForever": "Supprimer d?finitivement",
-  "restoreSuccess": "Note restaur?e.",
-  "deleteForeverTitle": "Supprimer d?finitivement cette note ?",
-  "deleteForeverBody": "Cette action est irr?versible. La note sera supprim?e de cet appareil.",
-  "deletedForeverSuccess": "Note supprim?e d?finitivement.",
+  "deleteForever": "Supprimer définitivement",
+  "restoreSuccess": "Note restaurée.",
+  "deleteForeverTitle": "Supprimer définitivement cette note ?",
+  "deleteForeverBody": "Cette action est irréversible. La note sera supprimée de tous vos appareils.",
+  "deletedForeverSuccess": "Note supprimée définitivement.",
   "profileTitle": "Profil",
   "accountSection": "Compte",
-  "securitySection": "S?curit?",
+  "securitySection": "Sécurité",
   "appSection": "Application",
-  "nameLabel": "Nom",
-  "notSet": "Non d?fini",
   "pinStatusLabel": "Code PIN du coffre",
   "pinActive": "Actif",
-  "pinNotSet": "Non d?fini",
-  "themeLabel": "Th?me",
+  "pinNotSet": "Non défini",
+  "themeLabel": "Thème",
   "themeLight": "Clair",
   "themeDark": "Sombre",
   "themeSystem": "Syst\u00e8me",
-  "aboutCotton": "? propos de Cotton",
-  "signOut": "Se d?connecter",
-  "editProfile": "Modifier le profil",
-  "saveChanges": "Enregistrer",
-  "profileUpdated": "Profil mis ? jour.",
-  "profileUpdateFailed": "Impossible de mettre ? jour le profil.",
-  "firstNameLabel": "Pr?nom",
-  "lastNameLabel": "Nom de famille",
-  "optional": "Facultatif",
-  "usernameHelper": "Utilisez un nom que vous reconna?trez.",
-  "nameValidation": "Le nom ne peut contenir que des lettres et des espaces.",
-  "usernameMinValidation": "Le nom d'utilisateur doit contenir au moins 3 caract?res.",
-  "encryptionSettingsTitle": "Param?tres de chiffrement",
-  "sensitiveSettings": "Param?tres sensibles",
-  "sensitiveKeyWarning": "Votre cl? de chiffrement est stock?e localement sur cet appareil. La modifier peut rendre les anciennes notes illisibles.",
-  "algorithmHelper": "Algorithme utilis? pour chiffrer les nouvelles notes.",
-  "encryptionKeyLabel": "Cl? de chiffrement",
-  "keyHiddenSafety": "Masqu?e pour votre s?curit?",
+  "aboutCotton": "À propos de Cotton",
+  "signOut": "Se déconnecter",
+  "usernameMinValidation": "Le nom d'utilisateur doit contenir au moins 3 caractères.",
+  "encryptionSettingsTitle": "Paramètres de chiffrement",
+  "sensitiveSettings": "Paramètres sensibles",
+  "sensitiveKeyWarning": "L'algorithme s'applique aux nouvelles notes. Vos notes existantes gardent le leur et restent lisibles.",
+  "algorithmHelper": "Algorithme utilisé pour chiffrer les nouvelles notes.",
+  "encryptionKeyLabel": "Clé de chiffrement",
+  "keyHiddenSafety": "Masquée pour votre sécurité",
   "reveal": "Afficher",
   "hide": "Masquer",
-  "generateNewKey": "G?n?rer une nouvelle cl?",
-  "generateKeyTitle": "G?n?rer une nouvelle cl? de chiffrement ?",
-  "generateKeyBody": "Une nouvelle cl? sera stock?e sur cet appareil. Assurez-vous de comprendre l'impact avant de continuer.",
-  "newKeyGenerated": "Nouvelle cl? de chiffrement g?n?r?e.",
-  "keyGenerateFailed": "Impossible de g?n?rer la cl?.",
-  "scheduledNotesTitle": "Notes planifi?es",
-  "noScheduledNotes": "Aucune note planifi?e",
-  "noScheduledNotesBody": "Les notes avec une planification appara?tront ici.",
-  "logoutTitle": "Se d?connecter de Cotton ?",
-  "logoutBody": "Vous pourrez vous reconnecter ? tout moment. Vos notes chiffr?es restent sur cet appareil.",
-  "lockedBadge": "Verrouill?e",
+  "generateNewKey": "Générer une nouvelle clé",
+  "generateKeyTitle": "Générer une nouvelle clé de chiffrement ?",
+  "generateKeyBody": "Toutes vos notes sur cet appareil seront verrouillées avec la nouvelle clé. Elles restent lisibles comme avant.",
+  "newKeyGenerated": "Nouvelle clé de chiffrement générée.",
+  "keyGenerateFailed": "Impossible de générer la clé.",
+  "scheduledNotesTitle": "Notes planifiées",
+  "noScheduledNotes": "Aucune note planifiée",
+  "noScheduledNotesBody": "Les notes avec une planification apparaîtront ici.",
+  "logoutTitle": "Se déconnecter de Cotton ?",
+  "logoutBody": "Vous pourrez vous reconnecter à tout moment. Vos notes chiffrées restent sur cet appareil.",
+  "lockedBadge": "Verrouillée",
   "profileSemantics": "Profil : {name}",
   "@profileSemantics": {
     "placeholders": {
@@ -884,7 +874,9 @@
   "syncNoChanges": "Rien n'a été envoyé ni reçu.",
   "syncConflicts": "{count, plural, =1{1 note en conflit n'a pas été envoyée.} other{{count} notes en conflit n'ont pas été envoyées.}}",
   "syncSkippedTitle": "Rien n'a été synchronisé",
-  "syncSkippedMessage": "Une autre synchronisation était déjà en cours, ou cet appareil n'est pas connecté au service. Réessayez, puis reconnectez-vous si cela se reproduit.",
+  "syncSkippedMessage": "Une autre synchronisation était déjà en cours. Réessayez dans un instant.",
+  "syncSignedOutTitle": "Non connecté à la synchronisation",
+  "syncSignedOutMessage": "Reconnectez-vous en ligne pour commencer la synchronisation. D'ici là, vos notes restent uniquement sur cet appareil.",
   "syncSessionTitle": "Connexion au service impossible",
   "syncSessionMessage": "Vérifiez votre connexion et réessayez. Si cela se reproduit, reconnectez-vous.",
   "syncKeyTitle": "Reconnectez-vous pour synchroniser",
@@ -897,5 +889,92 @@
   "syncSignInDialogTitle": "Se reconnecter ?",
   "syncSignInDialogMessage": "Vous serez déconnecté et redirigé vers l'écran de connexion. Vos notes chiffrées restent sur cet appareil.",
   "syncNowTooltip": "Envoyer vos modifications et recevoir les nouvelles",
-  "syncPrivacy": "Seules des données chiffrées sont synchronisées. Votre clé secrète n'est jamais envoyée sans être chiffrée."
+  "syncPrivacy": "Seules des données chiffrées sont synchronisées. Votre clé secrète n'est jamais envoyée sans être chiffrée.",
+  "couldNotUnlockNoteBody": "Revenez en arrière et réessayez.",
+  "@couldNotUnlockNoteBody": {
+    "description": "Shown when a note could not be decrypted"
+  },
+  "noteKeyMissingBody": "La clé de cette note n'est plus sur cet appareil. Si la note a été synchronisée, elle reviendra à la prochaine synchronisation.",
+  "@noteKeyMissingBody": {
+    "description": "Shown when a note cannot be opened because its key is gone"
+  },
+  "keyDontShare": "Cette clé verrouille vos notes sur cet appareil. Elle reste dans le stockage sécurisé : Afficher ne montre que son empreinte.",
+  "@keyDontShare": {
+    "description": "Above the encryption key"
+  },
+  "exactReminderTitle": "Recevoir les rappels à l'heure ?",
+  "@exactReminderTitle": {
+    "description": "Asks for Android's exact alarm permission"
+  },
+  "exactReminderBody": "Android peut afficher les rappels en retard, après la fin de la fenêtre de déverrouillage de 5 minutes. Autorisez les alarmes et rappels pour Cotton afin de les recevoir à l'heure.",
+  "@exactReminderBody": {
+    "description": "Explains Android's exact alarm permission"
+  },
+  "notNow": "Plus tard",
+  "@notNow": {
+    "description": "Declines an optional permission"
+  },
+  "openSettings": "Ouvrir les réglages",
+  "@openSettings": {
+    "description": "Opens the Android settings"
+  },
+  "reminderSoonTitle": "Note planifiée",
+  "@reminderSoonTitle": {
+    "description": "Title of the notification 10 minutes before a note is ready"
+  },
+  "reminderSoonBody": "Une note planifiée sera prête à être déchiffrée dans 10 minutes.",
+  "@reminderSoonBody": {
+    "description": "Notification 10 minutes before a note is ready"
+  },
+  "reminderReadyTitle": "Note planifiée prête",
+  "@reminderReadyTitle": {
+    "description": "Title of the notification when a note is ready"
+  },
+  "reminderReadyBody": "Ouvrez-la avant {time}. Ensuite, elle sera définitivement effacée.",
+  "@reminderReadyBody": {
+    "description": "Notification when a note is ready; time is when it is erased",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "versionLabel": "Version",
+  "@versionLabel": {
+    "description": "Label of the installed app version"
+  },
+  "updateAvailableTitle": "Mise à jour disponible",
+  "@updateAvailableTitle": {
+    "description": "Title when a newer app can be downloaded"
+  },
+  "updateAvailableBody": "La version {version} est prête. Téléchargez-la dans votre navigateur, puis ouvrez le fichier pour l'installer. Vos notes restent sur cet appareil.",
+  "@updateAvailableBody": {
+    "description": "How to update; version is the new one",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadUpdate": "Télécharger la mise à jour",
+  "@downloadUpdate": {
+    "description": "Button that downloads the new app"
+  },
+  "appUpToDate": "Vous avez la dernière version.",
+  "@appUpToDate": {
+    "description": "Under the version when there is nothing newer"
+  },
+  "updateCheckFailed": "Impossible de rechercher les mises à jour.",
+  "@updateCheckFailed": {
+    "description": "Under the version when the server could not be asked"
+  },
+  "updateOpenFailed": "Impossible d'ouvrir le téléchargement. Ouvrez cette adresse dans un navigateur : {url}",
+  "@updateOpenFailed": {
+    "description": "Shown when no browser could open the download",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  }
 }

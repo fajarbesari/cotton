@@ -42,7 +42,7 @@ final class CurrentCipherControllerProvider
 }
 
 String _$currentCipherControllerHash() =>
-    r'3a076fcc4e248703c59b417f9882b91fad6788cc';
+    r'2221e3b026fb5313feabe91bd85817b7f70b5eeb';
 
 abstract class _$CurrentCipherController extends $Notifier<CipherState> {
   CipherState build();

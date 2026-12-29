@@ -1,6 +1,7 @@
 ﻿import 'package:cotton/features/profile/providers/current_profile_image.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/clock.dart';
+import '../../../authentication/domain/entities/user.dart';
 import '../../../authentication/providers/current_user_controller.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +14,7 @@ class GreetingProfile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserControllerProvider);
     final hasPin = user.value?.pin != null;
-    final username = user.value?.login.username;
+    final username = user.value?.displayName;
     final p = CottonPalette.of(context);
     final l10n = AppLocalizations.of(context)!;
 
@@ -31,7 +32,7 @@ class GreetingProfile extends ConsumerWidget {
               children: [
                 Text(
                   greeting,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                         color: p.textPrimary,
@@ -48,32 +49,37 @@ class GreetingProfile extends ConsumerWidget {
                       ),
                 ),
                 const SizedBox(height: 8),
-                Row(
+                // The clock moves to its own line when the two do not fit.
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
                   children: [
-                    Icon(
-                      hasPin ? Icons.verified_user_outlined : Icons.shield_outlined,
-                      size: 14,
-                      color: hasPin ? AppColors.success : p.textSecondary,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          hasPin ? Icons.verified_user_outlined : Icons.shield_outlined,
+                          size: 14,
+                          color: hasPin ? AppColors.success : p.textSecondary,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            hasPin ? l10n.vaultProtectedTitle : l10n.protectVaultTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: hasPin ? AppColors.success : p.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        hasPin ? l10n.vaultProtectedTitle : l10n.protectVaultTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: hasPin ? AppColors.success : p.textSecondary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Clock(
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: p.textSecondary,
-                            ),
-                      ),
+                    Clock(
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: p.textSecondary,
+                          ),
                     ),
                   ],
                 ),
@@ -108,9 +114,9 @@ class CircleAvatarProfile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(currentProfileImageProvider);
     final user = ref.watch(currentUserControllerProvider).value;
-    final username = user?.login.username ?? '';
+    final username = user?.displayName ?? '';
     final l10n = AppLocalizations.of(context);
-    final initials = username.isNotEmpty ? username.substring(0, 1).toUpperCase() : null;
+    final initials = username.isNotEmpty ? username.characters.first.toUpperCase() : null;
     return Semantics(
       label: username.isNotEmpty ? (l10n?.profileSemantics(username) ?? 'Profile: $username') : (l10n?.navProfile ?? 'Profile'),
       child: CottonAvatar(

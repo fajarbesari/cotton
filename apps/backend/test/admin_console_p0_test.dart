@@ -277,6 +277,15 @@ void main() {
       final items = ((audit['body'] as Map<String, dynamic>)['items'] as List).cast<Map<String, dynamic>>();
       expect(items.any((e) => e['action'] == 'admin.user.revoke_session' && e['targetId'] == toRevoke), isTrue);
 
+      // It belongs to what was done to this user, and to nobody else.
+      Future<Map<String, dynamic>> aboutUser(String id) async =>
+          (await app.requestJson('GET', '/admin/v1/audit?targetType=user&targetId=$id',
+              bearerToken: ownerToken))['body'] as Map<String, dynamic>;
+      final about = await aboutUser(userId);
+      expect((about['items'] as List).single['action'], 'admin.user.revoke_session');
+      expect(about['total'], 1);
+      expect((await aboutUser('someone-else'))['total'], 0);
+
       // both tokens may or may not be the revoked one depending on mapping; revoke-all still works endpoint-wise
       final revokeAll = await app.requestJson('POST', '/admin/v1/users/$userId/sessions/revoke',
           bearerToken: ownerToken, body: {'reason': 'cleanup'});

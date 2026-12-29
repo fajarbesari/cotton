@@ -49,7 +49,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get applicationVersion => '1.0.0';
 
   @override
-  String get applicationLegalese => '? 2026 Cotton. All rights reserved.';
+  String get applicationLegalese => '© 2026 Cotton. All rights reserved.';
 
   @override
   String get errorPasswordValidation =>
@@ -574,10 +574,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fiveMinuteWarning =>
-      'You?ll have 5 minutes to decrypt before the note is permanently erased.';
+      'You\'ll have 5 minutes to decrypt before the note is permanently erased.';
 
   @override
-  String get decryptBeforeErased => 'Decrypt before it?s erased';
+  String get decryptBeforeErased => 'Decrypt before it\'s erased';
 
   @override
   String get autoErasesIn => 'Auto-erases in';
@@ -641,6 +641,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get loginErrorServer =>
       'The server couldn\'t sign you in right now. Try again in a few minutes.';
+
+  @override
+  String get loginErrorDisabled =>
+      'This account has been disabled. Contact the people who run this service.';
 
   @override
   String get loginErrorSession =>
@@ -763,7 +767,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createPinBody =>
-      'Create a 7-digit PIN to unlock encrypted notes on this device.';
+      'Create a 7-digit PIN to unlock your encrypted notes.';
 
   @override
   String get createPinLabel => '7-digit PIN';
@@ -773,7 +777,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createPinWarning =>
-      'This PIN is used only on this device. Keep it safe.';
+      'This PIN also works on your other devices. It is encrypted before it syncs. Keep it safe.';
 
   @override
   String get savePin => 'Save PIN';
@@ -883,7 +887,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createNoteTrust =>
-      'Your note will be encrypted and stored only on this device.';
+      'Your note is encrypted on this device before it is saved or synced.';
 
   @override
   String get secretNoteLabel => 'Secret note';
@@ -975,7 +979,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recycleInfo =>
-      'Notes here stay on this device until you delete them permanently.';
+      'Notes here can be restored until you delete them permanently.';
 
   @override
   String get recycleEmptyTitle => 'Recycle bin is empty';
@@ -1001,7 +1005,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteForeverBody =>
-      'This can\'t be undone. The note will be removed from this device.';
+      'This can\'t be undone. The note will be removed from all your devices.';
 
   @override
   String get deletedForeverSuccess => 'Note permanently deleted.';
@@ -1017,12 +1021,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appSection => 'App';
-
-  @override
-  String get nameLabel => 'Name';
-
-  @override
-  String get notSet => 'Not set';
 
   @override
   String get pinStatusLabel => 'Vault PIN';
@@ -1052,33 +1050,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signOut => 'Sign out';
 
   @override
-  String get editProfile => 'Edit profile';
-
-  @override
-  String get saveChanges => 'Save changes';
-
-  @override
-  String get profileUpdated => 'Profile updated.';
-
-  @override
-  String get profileUpdateFailed => 'Couldn\'t update profile. Try again.';
-
-  @override
-  String get firstNameLabel => 'First name';
-
-  @override
-  String get lastNameLabel => 'Last name';
-
-  @override
-  String get optional => 'Optional';
-
-  @override
-  String get usernameHelper => 'Use a name you\'ll recognize.';
-
-  @override
-  String get nameValidation => 'Name can only contain letters and spaces.';
-
-  @override
   String get usernameMinValidation => 'Username must be at least 3 characters.';
 
   @override
@@ -1089,7 +1060,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensitiveKeyWarning =>
-      'Your encryption key is stored locally on this device. Changing it may make older notes unreadable.';
+      'The algorithm applies to new notes. Notes you already have keep theirs, and still open.';
 
   @override
   String get algorithmHelper => 'The algorithm used to encrypt new notes.';
@@ -1114,7 +1085,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get generateKeyBody =>
-      'A new key will be stored on this device. Make sure you understand the impact before continuing.';
+      'All your notes on this device will be locked with the new key. They still open as before.';
 
   @override
   String get newKeyGenerated => 'New encryption key generated.';
@@ -1249,7 +1220,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncSkippedMessage =>
-      'Another sync was already running, or this device isn\'t signed in to sync. Try again, and sign in again if this keeps happening.';
+      'Another sync was already running. Try again in a moment.';
+
+  @override
+  String get syncSignedOutTitle => 'Not signed in to sync';
+
+  @override
+  String get syncSignedOutMessage =>
+      'Sign in again while you\'re online to start syncing. Until then your notes stay on this device only.';
 
   @override
   String get syncSessionTitle => 'Couldn\'t connect to sync';
@@ -1294,4 +1272,68 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncPrivacy =>
       'Only encrypted data is synced. Your secret key is never sent unencrypted.';
+
+  @override
+  String get couldNotUnlockNoteBody => 'Please go back and try again.';
+
+  @override
+  String get noteKeyMissingBody =>
+      'The key for this note is no longer on this device. If the note was synced, it comes back after the next sync.';
+
+  @override
+  String get keyDontShare =>
+      'This key locks your notes on this device. It stays in secure storage, so Reveal shows only its fingerprint.';
+
+  @override
+  String get exactReminderTitle => 'Get reminders on time?';
+
+  @override
+  String get exactReminderBody =>
+      'Android may deliver reminders late, after the 5-minute unlock window has closed. Allow alarms and reminders for Cotton to get them on time.';
+
+  @override
+  String get notNow => 'Not now';
+
+  @override
+  String get openSettings => 'Open settings';
+
+  @override
+  String get reminderSoonTitle => 'Scheduled note';
+
+  @override
+  String get reminderSoonBody =>
+      'A scheduled note will be ready to decrypt in 10 minutes.';
+
+  @override
+  String get reminderReadyTitle => 'Scheduled note ready';
+
+  @override
+  String reminderReadyBody(String time) {
+    return 'Open it before $time. After that it is permanently erased.';
+  }
+
+  @override
+  String get versionLabel => 'Version';
+
+  @override
+  String get updateAvailableTitle => 'Update available';
+
+  @override
+  String updateAvailableBody(String version) {
+    return 'Version $version is ready. Download it in your browser, then open the file to install it. Your notes stay on this device.';
+  }
+
+  @override
+  String get downloadUpdate => 'Download update';
+
+  @override
+  String get appUpToDate => 'You have the latest version.';
+
+  @override
+  String get updateCheckFailed => 'Couldn\'t check for updates.';
+
+  @override
+  String updateOpenFailed(String url) {
+    return 'Couldn\'t open the download. Open this address in a browser: $url';
+  }
 }

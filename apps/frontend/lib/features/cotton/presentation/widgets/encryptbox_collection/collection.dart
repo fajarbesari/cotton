@@ -1,10 +1,13 @@
-﻿import 'package:cotton/core/utils/responsive.dart';
+import 'dart:async';
+
+import 'package:cotton/core/utils/responsive.dart';
 import 'package:cotton/features/cotton/providers/decryption_controller.dart';
 import 'package:cotton/features/cotton/providers/encryptbox_collection_controller.dart';
 import 'package:cotton/features/cotton/domain/entities/encryptbox.dart';
 import 'package:cotton/features/cotton/presentation/widgets/encryptbox_collection/encryptbox_tile.dart';
 import 'package:cotton/features/cotton/presentation/widgets/encryptbox_collection/pin_dialog.dart';
 import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/widgets/pull_to_sync.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -17,7 +20,8 @@ class CollectionView extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final collection = ref.watch(encryptBoxCollectionControllerProvider);
-    final notifier = ref.watch(decryptionControllerProvider.notifier);
+    // Keeps the provider alive from the dialog to the unlocked note.
+    ref.watch(decryptionControllerProvider.notifier);
     final validated = useState<bool?>(null);
     final l10n = AppLocalizations.of(context);
 
@@ -27,28 +31,39 @@ class CollectionView extends HookConsumerWidget {
         builder: (context) => const PinDialogDecryption(),
       );
 
-      if (validated.value == true && context.mounted) {
-        notifier.decryption(encryptBox);
-        context.push('/decryption');
+      if (!context.mounted) return;
+      if (validated.value != true) {
+        // However the dialog was closed, the next one starts without the
+        // error of this one.
+        ref.invalidate(decryptionControllerProvider);
+        return;
       }
+      unawaited(ref.read(decryptionControllerProvider.notifier).decryption(encryptBox));
+      unawaited(context.push('/decryption'));
     }
 
     final items = collection.encryptBoxCollection;
-    if (items == null || items.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: CottonEmptyState(
-            icon: Icons.shield_outlined,
-            title: l10n?.emptycollection ?? 'No encrypted notes yet',
-            message: l10n?.trustLocalEncrypted ??
-                'Encrypted and stored on this device.',
+    if (items == null) {
+      // Not loaded yet, which is not the same as having no notes.
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (items.isEmpty) {
+      return PullToSync.fill(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: CottonEmptyState(
+              icon: Icons.shield_outlined,
+              title: l10n?.emptycollection ?? 'No encrypted notes yet',
+              message: l10n?.trustLocalEncrypted ??
+                  'Encrypted and stored on this device.',
+            ),
           ),
         ),
       );
     }
 
-    return LayoutBuilder(
+    final list = LayoutBuilder(
       builder: (context, constraints) {
         final windowWidth = MediaQuery.sizeOf(context).width;
         final showBottomNav = CottonLayout.showBottomNav(windowWidth);
@@ -57,6 +72,7 @@ class CollectionView extends HookConsumerWidget {
 
         if (useGrid) {
           return GridView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(12, 8, 12, bottomPadding),
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 480,
@@ -76,6 +92,7 @@ class CollectionView extends HookConsumerWidget {
         }
 
         return ListView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.only(top: 8, bottom: bottomPadding),
           itemCount: items.length,
           itemBuilder: (context, index) {
@@ -88,6 +105,7 @@ class CollectionView extends HookConsumerWidget {
         );
       },
     );
+    return PullToSync(child: list);
   }
 }
 

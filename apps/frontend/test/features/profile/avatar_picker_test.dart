@@ -1,7 +1,27 @@
+import 'package:cotton/core/exceptions/cotton_exception.dart';
 import 'package:cotton/features/profile/domain/avatar_pick_registry.dart';
 import 'package:cotton/features/profile/domain/avatar_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
+
+class _Gallery implements ImagePicker {
+  _Gallery(this.file);
+  final XFile file;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<XFile?>.value(file);
+}
+
+class _File implements XFile {
+  _File(this.bytes);
+  final Uint8List? bytes;
+  @override
+  String get path => '';
+  @override
+  Future<Uint8List> readAsBytes() async => bytes ?? (throw Exception('blocked'));
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -50,6 +70,22 @@ void main() {
     test('returns null instead of throwing when no plugin is registered', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       expect(await picker.pickFromFile(), isNull);
+    });
+  });
+
+  group('a chosen file', () {
+    // Web and other sources without a path are read right away.
+    Future<String?> pick(XFile file) =>
+        AvatarPicker(imagePicker: _Gallery(file)).pickFromGallery();
+
+    test('is kept for the preview', () async {
+      final id = await pick(_File(Uint8List.fromList([1, 2, 3])));
+      expect(AvatarPickRegistry.take(id!), [1, 2, 3]);
+    });
+
+    test('that cannot be read is reported instead of ignored', () async {
+      await expectLater(pick(_File(null)), throwsA(isA<CottonException>()));
+      await expectLater(pick(_File(Uint8List(0))), throwsA(isA<CottonException>()));
     });
   });
 

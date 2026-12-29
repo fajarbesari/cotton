@@ -5,6 +5,7 @@ import {
   ApiError, api, loadMe, onGate, session,
 } from './api.js';
 import { roleName } from './format.js';
+import { forgetRecoveryCodes } from './mfa.js';
 import { forgetNames } from './names.js';
 import {
   announce, button, closeDialogs, errorText, h, icon, noAccess, toast,
@@ -149,10 +150,11 @@ function route() {
     screen = { title: page.label, view: [h('h1', { tabindex: '-1' }, page.label), noAccess(page.label === 'Overview' ? 'the overview' : `“${page.label}”`)] };
   } else {
     screen = (id ? page.detail : page.view)({
-      id, query, signal: controller.signal, go: (next) => {
+      id, query, signal: controller.signal, go: (next, { replace = false } = {}) => {
         const hash = toHash(name, next);
         // Searching for the same thing again means "check again".
         if (hash === window.location.hash) route();
+        else if (replace) window.location.replace(hash);
         else window.location.hash = hash;
       },
     });
@@ -175,6 +177,7 @@ function showSignIn(message) {
   closeDialogs();
   session.clear();
   forgetNames();
+  forgetRecoveryCodes();
   document.getElementById('toast').replaceChildren();
   showAlone(signIn({ message, onsignedin: enter }));
   if (message) announce(`${message.title}. ${message.text}`);

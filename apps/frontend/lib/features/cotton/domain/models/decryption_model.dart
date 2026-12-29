@@ -27,7 +27,15 @@ class DecryptionModel {
     int encryptBoxId,
     EncryptBox updatedEncryptBox,
   ) async {
-    return _encryptBoxRepository.updateById(encryptBoxId, updatedEncryptBox);
+    // The caller's copy may be older than the stored note, so take only the
+    // date from it. Content and key stay as they are now.
+    final current = await _encryptBoxRepository.getById(encryptBoxId);
+    return _encryptBoxRepository.updateById(
+      encryptBoxId,
+      current.copyWith(
+        latestDecryptionAt: updatedEncryptBox.latestDecryptionAt,
+      ),
+    );
   }
 
   Future<EncryptBox> updatedCompletation(

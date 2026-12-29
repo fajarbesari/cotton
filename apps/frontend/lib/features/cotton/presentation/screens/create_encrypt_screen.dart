@@ -14,12 +14,14 @@ class CreateCottonScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    ref.listen(currentEncryptionControllerProvider, (_, value) {
-      if (value.encryptBox != null && value.error == null) {
+    ref.listen(currentEncryptionControllerProvider, (previous, value) {
+      // The state also changes for other reasons, such as a new priority.
+      if (value.encryptBox != null &&
+          value.encryptBox != previous?.encryptBox) {
         context.showSnackBar(
             l10n?.noteEncryptedSuccess ?? 'Note encrypted successfully.');
       }
-      if (value.error != null) {
+      if (value.error != null && value.error != previous?.error) {
         context.showSnackBar(
             l10n?.noteEncryptFailed ?? "Couldn't encrypt note. Try again.");
       }
@@ -39,7 +41,7 @@ class CreateCottonScreen extends ConsumerWidget {
                 CottonInlineAlert(
                   type: CottonInlineAlertType.info,
                   message: l10n?.createNoteTrust ??
-                      'Your note will be encrypted and stored only on this device.',
+                      'Your note is encrypted on this device before it is saved or synced.',
                 ),
                 const SizedBox(height: 16),
                 const FormEncryption(),

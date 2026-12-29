@@ -180,6 +180,36 @@ void main() {
       expect(((list2['body'] as Map)['items'] as List), isEmpty);
     });
 
+    test('resetting two-step sign-in also removes the passkeys', () async {
+      seedAdmin();
+      seedAdmin(id: 'ops-1', username: 'ops', role: 'ops');
+      for (final id in ['admin-1', 'ops-1']) {
+        app.db.insertAdminWebAuthnCredential(
+          id: 'cred-$id',
+          adminUserId: id,
+          credentialIdB64: 'AAAA$id',
+          publicKeyCborB64: base64Encode([1, 2, 3]),
+          publicKeyAlg: -7,
+          signCount: 0,
+          name: 'Lost phone',
+        );
+      }
+      final res = await app.requestJson(
+        'POST',
+        '/admin/v1/admin-users/ops-1/reset-mfa',
+        bearerToken: await loginToken(),
+        body: {'reason': 'lost phone'},
+      );
+      expect(res['status'], 200);
+      expect(app.db.listAdminWebAuthnCredentials('ops-1'), isEmpty);
+      expect(app.db.listAdminWebAuthnCredentials('admin-1'), hasLength(1));
+
+      final login = await app.requestJson(
+          'POST', '/admin/v1/auth/passkey/login/options',
+          body: {'username': 'ops', 'password': 'owner-password-123'});
+      expect((login['body'] as Map)['code'], 'passkey_not_registered');
+    });
+
     test('disabled returns 404', () async {
       final disabled = TestApp.create(adminConsoleEnabled: true);
       addTearDown(disabled.close);

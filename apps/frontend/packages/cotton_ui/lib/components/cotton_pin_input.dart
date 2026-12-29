@@ -6,131 +6,159 @@ import '../theme/app_typography.dart';
 import '../theme/cotton_palette.dart';
 
 /// A segmented PIN/OTP input for vault unlock flows.
+///
+/// The boxes only draw the value. A single text field on top of them takes the
+/// input, so fast typing never loses a digit to a focus change and backspace
+/// works with every on-screen keyboard. The boxes shrink to fit narrow screens.
 class CottonPinInput extends StatefulWidget {
   /// Creates a [CottonPinInput].
   const CottonPinInput({
     super.key,
     this.length = 6,
+    this.controller,
     this.onCompleted,
     this.onChanged,
+    this.onSubmitted,
     this.obscureText = true,
     this.enabled = true,
+    this.autofocus = false,
+    this.semanticLabel,
   });
 
   final int length;
+
+  /// Holds the digits, for example to clear them after a wrong PIN.
+  final TextEditingController? controller;
+
+  /// Called once each time the last digit is entered.
   final ValueChanged<String>? onCompleted;
   final ValueChanged<String>? onChanged;
+
+  /// Called when Enter or "Done" is pressed on the keyboard.
+  final ValueChanged<String>? onSubmitted;
   final bool obscureText;
   final bool enabled;
+  final bool autofocus;
+
+  /// Name of the field for screen readers.
+  final String? semanticLabel;
 
   @override
   State<CottonPinInput> createState() => _CottonPinInputState();
 }
 
 class _CottonPinInputState extends State<CottonPinInput> {
-  late final List<TextEditingController> _controllers;
-  late final List<FocusNode> _nodes;
+  static const double _boxSize = 48;
+  static const double _gap = 6;
 
-  @override
-  void initState() {
-    super.initState();
-    _controllers = List.generate(widget.length, (_) => TextEditingController());
-    _nodes = List.generate(widget.length, (_) => FocusNode());
-  }
+  TextEditingController? _ownController;
+  final _node = FocusNode();
+
+  TextEditingController get _controller =>
+      widget.controller ?? (_ownController ??= TextEditingController());
 
   @override
   void dispose() {
-    for (final c in _controllers) {
-      c.dispose();
-    }
-    for (final n in _nodes) {
-      n.dispose();
-    }
+    _ownController?.dispose();
+    _node.dispose();
     super.dispose();
   }
 
-  String get _value => _controllers.map((c) => c.text).join();
-
-  void _onChanged(int index, String value) {
-    if (value.length > 1) {
-      final chars = value.replaceAll(RegExp(r'\D'), '').split('');
-      for (var i = 0; i < widget.length; i++) {
-        _controllers[i].text = i < chars.length ? chars[i] : '';
-      }
-      final last = (chars.length - 1).clamp(0, widget.length - 1);
-      _nodes[last].requestFocus();
-      setState(() {});
-      widget.onChanged?.call(_value);
-      if (_value.length == widget.length) widget.onCompleted?.call(_value);
-      return;
-    }
-
-    if (value.isNotEmpty && index < widget.length - 1) {
-      _nodes[index + 1].requestFocus();
-    }
-    setState(() {});
-    widget.onChanged?.call(_value);
-    if (_value.length == widget.length && !_value.contains('')) {
-      widget.onCompleted?.call(_value);
-    }
+  void _onChanged(String value) {
+    widget.onChanged?.call(value);
+    if (value.length == widget.length) widget.onCompleted?.call(value);
   }
+
+  // Digits are only added and removed at the end.
+  void _moveCursorToEnd() => _controller.selection = TextSelection.collapsed(
+        offset: _controller.text.length,
+      );
 
   @override
   Widget build(BuildContext context) {
-    final p = CottonPalette.of(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(widget.length, (index) {
-        final focused = _nodes[index].hasFocus;
-        return SizedBox(
-          width: 48,
-          child: KeyboardListener(
-            focusNode: FocusNode(skipTraversal: true),
-            onKeyEvent: (event) {
-              if (event is KeyDownEvent &&
-                  event.logicalKey == LogicalKeyboardKey.backspace &&
-                  _controllers[index].text.isEmpty &&
-                  index > 0) {
-                _nodes[index - 1].requestFocus();
-                _controllers[index - 1].clear();
-                setState(() {});
-              }
-            },
-            child: TextField(
-              controller: _controllers[index],
-              focusNode: _nodes[index],
-              enabled: widget.enabled,
-              textAlign: TextAlign.center,
-              obscureText: widget.obscureText,
-              keyboardType: TextInputType.number,
-              maxLength: 1,
-              style: AppTypography.titleMedium.copyWith(color: p.textPrimary),
-              decoration: InputDecoration(
-                counterText: '',
-                filled: true,
-                fillColor: p.surfaceDim,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide:
-                      BorderSide(color: focused ? AppColors.primary : p.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide:
-                      const BorderSide(color: AppColors.primary, width: 1.4),
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: p.border),
-                ),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: widget.length * (_boxSize + _gap) - _gap,
+      ),
+      child: Stack(
+        children: [
+          ExcludeSemantics(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([_controller, _node]),
+              builder: (context, _) => Row(
+                children: [
+                  for (var i = 0; i < widget.length; i++) ...[
+                    if (i > 0) const SizedBox(width: _gap),
+                    Expanded(child: _box(context, i)),
+                  ],
+                ],
               ),
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (v) => _onChanged(index, v),
             ),
           ),
-        );
-      }),
+          Positioned.fill(
+            child: Semantics(
+              label: widget.semanticLabel,
+              child: TextField(
+                controller: _controller,
+                focusNode: _node,
+                enabled: widget.enabled,
+                autofocus: widget.autofocus,
+                obscureText: widget.obscureText,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                enableInteractiveSelection: false,
+                showCursor: false,
+                expands: false,
+                style: const TextStyle(color: Colors.transparent),
+                decoration: const InputDecoration(
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(widget.length),
+                ],
+                onTap: _moveCursorToEnd,
+                onChanged: _onChanged,
+                onSubmitted: widget.onSubmitted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _box(BuildContext context, int index) {
+    final p = CottonPalette.of(context);
+    final text = _controller.text;
+    final active =
+        _node.hasFocus && index == text.length.clamp(0, widget.length - 1);
+    final digit = index >= text.length
+        ? ''
+        : widget.obscureText
+            ? '•'
+            : text[index];
+
+    return Container(
+      height: _boxSize,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: p.surfaceDim,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: active ? AppColors.primary : p.border,
+          width: active ? 1.4 : 1,
+        ),
+      ),
+      child: Text(
+        digit,
+        textScaler: TextScaler.noScaling,
+        style: AppTypography.titleMedium.copyWith(color: p.textPrimary),
+      ),
     );
   }
 }

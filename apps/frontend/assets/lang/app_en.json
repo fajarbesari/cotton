@@ -59,7 +59,7 @@
   "@applicationVersion": {
     "description": "label application version"
   },
-  "applicationLegalese": "? 2026 Cotton. All rights reserved.",
+  "applicationLegalese": "© 2026 Cotton. All rights reserved.",
   "@applicationLegalese": {
     "description": "label legale and lisence"
   },
@@ -667,8 +667,8 @@
       }
     }
   },
-  "fiveMinuteWarning": "You?ll have 5 minutes to decrypt before the note is permanently erased.",
-  "decryptBeforeErased": "Decrypt before it?s erased",
+  "fiveMinuteWarning": "You'll have 5 minutes to decrypt before the note is permanently erased.",
+  "decryptBeforeErased": "Decrypt before it's erased",
   "autoErasesIn": "Auto-erases in",
   "decryptNow": "Decrypt now",
   "scheduledBadge": "Scheduled",

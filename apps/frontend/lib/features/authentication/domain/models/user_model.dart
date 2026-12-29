@@ -18,55 +18,12 @@ class UserModel {
     return await _userRepository.getById(id);
   }
 
-  final int _usernameLength = 5;
-  String? usernameValidator(String? value, String empty, String char) {
-    if (value == null || value.isEmpty) {
-      return empty;
-    } else if (value.length <= _usernameLength) {
-      return char;
-    }
-    return null;
-  }
-
-  Future<User> modifyUsername(int id, String username) async {
-    try {
-      await Future.delayed(Duration(seconds: 4));
-
-      // fetch user by id
-      final user = await _userRepository.getById(id);
-
-      // if no return throw an exception
-      if (user == null) {
-        Logging.messages('user not found when modify');
-        throw CottonException('could not find user with id $id');
-      }
-
-      // make a copy to the existing data
-      final modifiedField = user.login.copyWith(username: username);
-
-      final updatedUser = user.copyWith(login: modifiedField);
-
-      // and return the modify user model
-      await _userRepository.updateUser(updatedUser);
-
-      Logging.messages(
-        'modify user with id $id field username successful',
-        LoggingInfo.success,
-      );
-      return updatedUser;
-    } catch (e) {
-      rethrow;
-    }
-  }
-
   Future<User> modifyName({
     required int id,
     String? firstname,
     String? lastname,
   }) async {
     try {
-      await Future.delayed(Duration(seconds: 3));
-
       // fetch user by id to be modified
       final user = await _userRepository.getById(id);
 
@@ -115,7 +72,10 @@ class UserModel {
       await _secureStorage.save(tokenPin, tokenPin);
       // if valid update to current user
       // store to database
-      final pinnedUser = user.copyWith(pin: Pin(pin: tokenPin));
+      // The name may have changed since [user] was read: another device's
+      // changes arrive at any time.
+      final current = await _userRepository.getById(user.id!) ?? user;
+      final pinnedUser = current.copyWith(pin: Pin(pin: tokenPin));
 
       // create unique key token from tokenpin to store plain text
       final key = await Tokenize.generate(tokenPin);

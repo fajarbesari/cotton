@@ -7,7 +7,7 @@ import {
 } from '../format.js';
 import { loadAdmins, lookUpUsers, nameOf, remember } from '../names.js';
 import {
-  announce, askFirst, badge, busy, button, card, emptyState, errorText, facts, field, fill, h, icon, pageHead, pager,
+  announce, askFirst, badge, busy, button, card, emptyState, errorText, facts, field, fill, h, icon, lastPage, pageHead, pager,
   saveFile, time, toast,
 } from '../ui.js';
 
@@ -99,6 +99,11 @@ export function audit({ query, signal, go }) {
       signal,
       load: () => api(`/audit?${params({ limit: LIMIT, offset })}`, { signal }),
       render: ({ items, total }) => {
+        const last = lastPage({ total, limit: LIMIT, offset, count: items.length });
+        if (last) {
+          go({ ...current, page: last }, { replace: true });
+          return null;
+        }
         announce(`${plural(total ?? items.length, 'entry', 'entries')} found`);
         if (!items.length) {
           return emptyState('Nothing recorded', 'No admin action matches these filters.', chips.childElementCount > 0 && button('Clear filters', { onclick: () => go({}) }));

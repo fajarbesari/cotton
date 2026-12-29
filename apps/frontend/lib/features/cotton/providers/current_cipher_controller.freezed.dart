@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CipherState {
 
- Cipher? get cipher; SecretKey? get secretKey; bool? get isLoading; String? get error;
+ Cipher? get cipher;/// Identifies the account key without revealing it.
+ String? get keyFingerprint; bool? get isLoading; String? get error;
 /// Create a copy of CipherState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +28,20 @@ $CipherStateCopyWith<CipherState> get copyWith => _$CipherStateCopyWithImpl<Ciph
 @override
 bool operator ==(Object other) {
   final _this = this as CipherState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CipherState&&(identical(other.cipher, _this.cipher) || other.cipher == _this.cipher)&&(identical(other.secretKey, _this.secretKey) || other.secretKey == _this.secretKey)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.error, _this.error) || other.error == _this.error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CipherState&&(identical(other.cipher, _this.cipher) || other.cipher == _this.cipher)&&(identical(other.keyFingerprint, _this.keyFingerprint) || other.keyFingerprint == _this.keyFingerprint)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.error, _this.error) || other.error == _this.error));
 }
 
 
 @override
 int get hashCode {
   final _this = this as CipherState;
-  return Object.hash(runtimeType,_this.cipher,_this.secretKey,_this.isLoading,_this.error);
+  return Object.hash(runtimeType,_this.cipher,_this.keyFingerprint,_this.isLoading,_this.error);
 }
 
 @override
 String toString() {
   final _this = this as CipherState;
-  return 'CipherState(cipher: ${_this.cipher}, secretKey: ${_this.secretKey}, isLoading: ${_this.isLoading}, error: ${_this.error})';
+  return 'CipherState(cipher: ${_this.cipher}, keyFingerprint: ${_this.keyFingerprint}, isLoading: ${_this.isLoading}, error: ${_this.error})';
 }
 
 
@@ -51,7 +52,7 @@ abstract mixin class $CipherStateCopyWith<$Res>  {
   factory $CipherStateCopyWith(CipherState value, $Res Function(CipherState) _then) = _$CipherStateCopyWithImpl;
 @useResult
 $Res call({
- Cipher? cipher, SecretKey? secretKey, bool? isLoading, String? error
+ Cipher? cipher, String? keyFingerprint, bool? isLoading, String? error
 });
 
 
@@ -68,11 +69,11 @@ class _$CipherStateCopyWithImpl<$Res>
 
 /// Create a copy of CipherState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? cipher = freezed,Object? secretKey = freezed,Object? isLoading = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? cipher = freezed,Object? keyFingerprint = freezed,Object? isLoading = freezed,Object? error = freezed,}) {
   return _then(CipherState(
 cipher: freezed == cipher ? _self.cipher : cipher // ignore: cast_nullable_to_non_nullable
-as Cipher?,secretKey: freezed == secretKey ? _self.secretKey : secretKey // ignore: cast_nullable_to_non_nullable
-as SecretKey?,isLoading: freezed == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
+as Cipher?,keyFingerprint: freezed == keyFingerprint ? _self.keyFingerprint : keyFingerprint // ignore: cast_nullable_to_non_nullable
+as String?,isLoading: freezed == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
 as bool?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
@@ -156,10 +157,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Cipher? cipher,  SecretKey? secretKey,  bool? isLoading,  String? error)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Cipher? cipher,  String? keyFingerprint,  bool? isLoading,  String? error)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CipherState() when $default != null:
-return $default(_that.cipher,_that.secretKey,_that.isLoading,_that.error);case _:
+return $default(_that.cipher,_that.keyFingerprint,_that.isLoading,_that.error);case _:
   return orElse();
 
 }
@@ -177,10 +178,10 @@ return $default(_that.cipher,_that.secretKey,_that.isLoading,_that.error);case _
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Cipher? cipher,  SecretKey? secretKey,  bool? isLoading,  String? error)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Cipher? cipher,  String? keyFingerprint,  bool? isLoading,  String? error)  $default,) {final _that = this;
 switch (_that) {
 case _CipherState():
-return $default(_that.cipher,_that.secretKey,_that.isLoading,_that.error);}
+return $default(_that.cipher,_that.keyFingerprint,_that.isLoading,_that.error);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -194,10 +195,10 @@ return $default(_that.cipher,_that.secretKey,_that.isLoading,_that.error);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Cipher? cipher,  SecretKey? secretKey,  bool? isLoading,  String? error)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Cipher? cipher,  String? keyFingerprint,  bool? isLoading,  String? error)?  $default,) {final _that = this;
 switch (_that) {
 case _CipherState() when $default != null:
-return $default(_that.cipher,_that.secretKey,_that.isLoading,_that.error);case _:
+return $default(_that.cipher,_that.keyFingerprint,_that.isLoading,_that.error);case _:
   return null;
 
 }
@@ -209,11 +210,12 @@ return $default(_that.cipher,_that.secretKey,_that.isLoading,_that.error);case _
 
 
 class _CipherState implements CipherState {
-  const _CipherState({this.cipher, this.secretKey, this.isLoading, this.error});
+  const _CipherState({this.cipher, this.keyFingerprint, this.isLoading, this.error});
   
 
 @override final  Cipher? cipher;
-@override final  SecretKey? secretKey;
+/// Identifies the account key without revealing it.
+@override final  String? keyFingerprint;
 @override final  bool? isLoading;
 @override final  String? error;
 
@@ -227,18 +229,18 @@ _$CipherStateCopyWith<_CipherState> get copyWith => __$CipherStateCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CipherState&&(identical(other.cipher, cipher) || other.cipher == cipher)&&(identical(other.secretKey, secretKey) || other.secretKey == secretKey)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CipherState&&(identical(other.cipher, cipher) || other.cipher == cipher)&&(identical(other.keyFingerprint, keyFingerprint) || other.keyFingerprint == keyFingerprint)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,cipher,secretKey,isLoading,error);
+    return Object.hash(runtimeType,cipher,keyFingerprint,isLoading,error);
 }
 
 @override
 String toString() {
-    return 'CipherState(cipher: $cipher, secretKey: $secretKey, isLoading: $isLoading, error: $error)';
+    return 'CipherState(cipher: $cipher, keyFingerprint: $keyFingerprint, isLoading: $isLoading, error: $error)';
 }
 
 
@@ -249,7 +251,7 @@ abstract mixin class _$CipherStateCopyWith<$Res> implements $CipherStateCopyWith
   factory _$CipherStateCopyWith(_CipherState value, $Res Function(_CipherState) _then) = __$CipherStateCopyWithImpl;
 @override @useResult
 $Res call({
- Cipher? cipher, SecretKey? secretKey, bool? isLoading, String? error
+ Cipher? cipher, String? keyFingerprint, bool? isLoading, String? error
 });
 
 
@@ -266,11 +268,11 @@ class __$CipherStateCopyWithImpl<$Res>
 
 /// Create a copy of CipherState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? cipher = freezed,Object? secretKey = freezed,Object? isLoading = freezed,Object? error = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? cipher = freezed,Object? keyFingerprint = freezed,Object? isLoading = freezed,Object? error = freezed,}) {
   return _then(_CipherState(
 cipher: freezed == cipher ? _self.cipher : cipher // ignore: cast_nullable_to_non_nullable
-as Cipher?,secretKey: freezed == secretKey ? _self.secretKey : secretKey // ignore: cast_nullable_to_non_nullable
-as SecretKey?,isLoading: freezed == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
+as Cipher?,keyFingerprint: freezed == keyFingerprint ? _self.keyFingerprint : keyFingerprint // ignore: cast_nullable_to_non_nullable
+as String?,isLoading: freezed == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
 as bool?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,
   ));

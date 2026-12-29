@@ -1,4 +1,5 @@
 import 'package:cotton/core/utils/extensions_date_time.dart';
+import 'package:cotton/features/cotton/domain/models/nearest_encryptbox_model.dart';
 import 'package:cotton/features/cotton/providers/current_nearest_encryptbox_controller.dart';
 import 'package:cotton/l10n/app_localization.dart';
 import 'package:cotton/widgets/countdown.dart';
@@ -16,6 +17,9 @@ class NearestWaitingCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final schedule = state.encryptBox?.scheduleAt;
     if (schedule == null) return const SizedBox.shrink();
+
+    // The window opens before the expiry time that the note is scheduled for.
+    final opensAt = schedule.subtract(NearestEncryptBoxModel.readyWindow);
 
     return CottonCard(
       padding: const EdgeInsets.all(16),
@@ -53,7 +57,7 @@ class NearestWaitingCard extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           Countdown(
-            dateTime: schedule,
+            dateTime: opensAt,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   color: p.primaryOnSurface,
                   fontWeight: FontWeight.w700,
@@ -66,7 +70,7 @@ class NearestWaitingCard extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  l10n.unlockWindowOpens(schedule.formattedDateMonth, schedule.formattedTime),
+                  l10n.unlockWindowOpens(opensAt.formattedDateMonth, opensAt.formattedTime),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.textSecondary),
                 ),
               ),

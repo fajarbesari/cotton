@@ -35,16 +35,23 @@ class DashboardModel {
     final cottons = await cottonsRepository.getById(userId);
 
     return cottons
-        .where((e) => e.importanceLevel == ImportanceLevel.levelOne)
+        .where(
+          (e) =>
+              e.importanceLevel == ImportanceLevel.levelThree ||
+              e.importanceLevel == ImportanceLevel.levelFour,
+        )
         .toList()
         .length;
   }
 
+  /// The note that was unlocked last.
   Future<EncryptBox?> latest(int userId) async {
-    final encryptBoxes = await _encryptBoxRepository.get(userId);
-    for (final box in encryptBoxes.reversed) {
-      if (box.latestDecryptionAt != null) return box;
+    EncryptBox? latest;
+    for (final box in await _encryptBoxRepository.get(userId)) {
+      final at = box.latestDecryptionAt;
+      if (at == null) continue;
+      if (latest == null || at.isAfter(latest.latestDecryptionAt!)) latest = box;
     }
-    return null;
+    return latest;
   }
 }

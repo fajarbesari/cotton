@@ -8,6 +8,10 @@ String loginErrorText(String error, AppLocalizations? l10n) {
         'Email or password is incorrect. Check both and try again.';
   }
   if (has('backend_unreachable')) return _offlineText(l10n);
+  if (has('account_disabled')) {
+    return l10n?.loginErrorDisabled ??
+        'This account has been disabled. Contact the people who run this service.';
+  }
   if (has('backend_failed')) {
     return l10n?.loginErrorServer ??
         "The server couldn't sign you in right now. Try again in a few minutes.";

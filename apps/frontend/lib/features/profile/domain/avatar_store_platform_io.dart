@@ -64,26 +64,7 @@ class AvatarStorePlatformImpl implements AvatarStorePlatform {
       final file = _file(await _resolveAvatarsDirectory(), fileName);
       if (await file.exists()) await file.delete();
     } catch (_) {
-      // Best effort: a leftover file is swept on the next save anyway.
-    }
-  }
-
-  @override
-  Future<void> deleteAllExcept(String? keepFileName) async {
-    try {
-      final dir = await _resolveAvatarsDirectory();
-      await for (final entity in dir.list()) {
-        if (entity is! File) continue;
-        final name = p.basename(entity.path);
-        if (name == keepFileName) continue;
-        try {
-          await entity.delete();
-        } catch (_) {
-          // Best effort cleanup.
-        }
-      }
-    } catch (_) {
-      // Directory may not exist yet — nothing to clean.
+      // Best effort: a leftover file only takes some space.
     }
   }
 

@@ -2,9 +2,12 @@ import 'package:cotton/core/services/cotton_sync_service.dart';
 
 /// Why a sync did nothing, as far as [CottonSyncResult] tells.
 enum SyncSkipReason {
-  /// No reason given: another sync was running, or there is no session. The
-  /// service reports both the same way.
+  /// No reason given: another sync was running.
   unspecified,
+
+  /// This device has no session, for example because the account was created
+  /// offline. Only a login starts one.
+  signedOut,
 
   /// The session could not be renewed: offline, or rejected by the server.
   session,
@@ -25,6 +28,8 @@ sealed class SyncStatus {
       return SyncSkipped(
         error.startsWith('Encryption key unavailable')
             ? SyncSkipReason.key
+            : error.startsWith('Not signed in')
+            ? SyncSkipReason.signedOut
             : error.startsWith('No backend session')
             ? SyncSkipReason.session
             : SyncSkipReason.unspecified,

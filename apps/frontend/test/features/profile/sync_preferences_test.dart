@@ -10,6 +10,7 @@ import 'package:cotton/features/authentication/providers/auth_controller.dart';
 import 'package:cotton/features/profile/domain/sync_status.dart';
 import 'package:cotton/features/profile/presentation/widgets/sync_preferences.dart';
 import 'package:cotton/l10n/app_localization.dart';
+import 'package:cotton/services/note_key_vault.dart';
 import 'package:cotton/services/secure_storage.dart';
 import 'package:cotton_ui/cotton_ui.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
@@ -28,7 +29,7 @@ class _Sync implements CottonSyncService {
   var calls = 0;
 
   @override
-  Future<CottonSyncResult> syncNowAuto() {
+  Future<CottonSyncResult> syncLatest() {
     calls++;
     return pending.future;
   }
@@ -86,6 +87,7 @@ const _states = <String, SyncStatus>{
   'unchanged': SyncDone(),
   'conflicts': SyncDone(pushed: 1200, pulled: 3400, conflicts: 2),
   'skipped': SyncSkipped(SyncSkipReason.unspecified),
+  'signed out': SyncSkipped(SyncSkipReason.signedOut),
   'session': SyncSkipped(SyncSkipReason.session),
   'key': SyncSkipped(SyncSkipReason.key),
   'failed': SyncFailed(),
@@ -541,6 +543,7 @@ void main() {
           baseUrl: 'http://test',
         ),
         secureStorage: _Storage({...store}),
+        vault: NoteKeyVault(secureStorage: _Storage({})),
       );
       return SyncStatus.fromResult(await service.syncNow(_Database()));
     }
@@ -549,7 +552,7 @@ void main() {
         isA<SyncSkipped>().having((s) => s.reason, 'reason', reason);
 
     test('signed out', () async {
-      expect(await run({}), skipped(SyncSkipReason.unspecified));
+      expect(await run({}), skipped(SyncSkipReason.signedOut));
     });
     test('session not renewed', () async {
       expect(await run(account), skipped(SyncSkipReason.session));
